@@ -242,7 +242,9 @@
 
 ## 安装
 
-1.10.3 的完整插件包含 **3 个技能、统一 CLI `scripts/sanmu.mjs` 和 24 个 MCP 工具**，在 DeepSeek Harness 中通过原生入口复用完整 ZCode 工作台，在其他终端宿主中提供浏览器工作台。通用运行环境为 **Node.js ≥22.20、Python ≥3.10**；从 GitHub 安装还需 Git。支持 DSH 0.2.1-rc.3 桌面端及其 Electron Node.js 22.20.0。下载版本以 [Release 页面](https://github.com/luffysolution-svg/sanmu-skills/releases/latest)实际提供的资产为准。
+1.10.4 fix：修复 DeepSeek Harness 工具批处理报错及面板操作刷入聊天记录，补全 Zotero 工具摘要，并支持长文件分段读取以减少上下文占用。检索记录与收藏仍保存在插件数据目录，新对话可继续读取。
+
+1.10.4 的完整插件包含 **3 个技能、统一 CLI `scripts/sanmu.mjs` 和 24 个 MCP 工具**，在 DeepSeek Harness 中通过原生入口复用完整 ZCode 工作台，在其他终端宿主中提供浏览器工作台。通用运行环境为 **Node.js ≥22.20、Python ≥3.10**；从 GitHub 安装还需 Git。支持 DSH 0.2.1-rc.3 桌面端及其 Electron Node.js 22.20.0。下载版本以 [Release 页面](https://github.com/luffysolution-svg/sanmu-skills/releases/latest)实际提供的资产为准。
 
 ### 安装渠道一览
 
@@ -342,7 +344,7 @@ github:luffysolution-svg/sanmu-skills
 也可输入 [Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest) 中完整 TGZ 的下载地址，例如：
 
 ```text
-https://github.com/luffysolution-svg/sanmu-skills/releases/download/v1.10.3/sanmu-skills-1.10.3.tgz
+https://github.com/luffysolution-svg/sanmu-skills/releases/download/v1.10.4/sanmu-skills-1.10.4.tgz
 ```
 
 安装确认后启用 `sanmu-skills`，即可直接在对话头部或右侧栏打开完整工作台。桌面端保留的 `desktop` profile 通过这个界面管理，普通 `dsh` CLI 不管理该 profile。已有的其他 profile 可使用：

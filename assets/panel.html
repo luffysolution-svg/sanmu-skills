@@ -933,7 +933,7 @@
           <line x1="294" y1="310" x2="336" y2="352" stroke="#F59E0B" stroke-width="22" stroke-linecap="round"/>
         </svg>
         <h1 class="brand-title">三木文献检索</h1>
-        <span class="brand-sub">v1.10.3</span>
+        <span class="brand-sub">v1.10.4</span>
       </div>
       <div class="status-strip" id="statusStrip">
         <span class="pill info" id="btnToggleConfig">⚙ 设置与API</span>
@@ -2092,7 +2092,7 @@
           try {
             const res = await sendRpcRequest("ui/initialize", {
               appCapabilities: {},
-              appInfo: { name: "sanmu-paper-search", version: "1.10.3" },
+              appInfo: { name: "sanmu-paper-search", version: "1.10.4" },
               protocolVersion: "2026-01-26"
             }, 10000);
             if (res?.hostContext) applyHostContext(res.hostContext);
@@ -3544,7 +3544,7 @@
       }
 
       async function inspectRunFile(runId, relPath) {
-        const res = await callTool("read_run_file", { runId, relativePath: relPath }, "正在读取文件...");
+        const res = await callTool("read_run_file", { runId, relativePath: relPath, maxChars: 120000 }, "正在读取文件...");
         if (!res) return;
         const html = `
           <div class="section-box">
@@ -3560,6 +3560,7 @@
           </div>
           <div class="section-box">
             <h4>内容预览</h4>
+            ${res.truncated ? `<p>仅预览前 ${res.nextOffset.toLocaleString()} 字符（共 ${res.totalChars.toLocaleString()} 字符）。完整内容请用本机默认程序打开。</p>` : ""}
             <pre class="pre-viewer" style="max-height:62vh;">${esc(res.content || "")}</pre>
           </div>
         `;

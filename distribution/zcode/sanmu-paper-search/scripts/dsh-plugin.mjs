@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -315,7 +316,9 @@ export async function apply(ctx, config = {}) {
           || request.name.startsWith('mcp__')) throw new Error('sanmu-skills: name must be an unqualified Sanmu tool name.');
         const args = request.arguments ?? {};
         if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('sanmu-skills: arguments must be a JSON object.');
-        const outcome = await tools.execute({ name: toolPrefix + request.name, callId: commandId, arguments: args, agent, signal });
+        const batch = await tools.execute({ calls: [{ id: commandId, name: toolPrefix + request.name, arguments: JSON.stringify(args) }], agent, signal });
+        const outcome = batch.results[0]?.result;
+        if (!outcome) throw new Error('sanmu-skills: the host returned no tool result.');
         if (outcome.isError) return { kind: 'error', text: outcome.error?.message || outcome.content?.filter(block => block.type === 'text').map(block => block.text).join('\n') || 'Sanmu tool failed.' };
         return { kind: 'success', text: JSON.stringify(outcome.value) };
       } catch (error) { return { kind: 'error', text: errorText(error) }; }
@@ -324,6 +327,31 @@ export async function apply(ctx, config = {}) {
   // Optional in CLI/headless profiles; a native Desktop command is available
   // before MCP startup settles and remains registered after startup failure.
   ctx.inject(['commands'], inner => inner.commands.register(command));
+  // The workbench uses the authenticated native carrier, without command/run or
+  // command/done events. Agent lookup still scopes permissions and tool policy.
+  ctx.inject(['typert'], async inner => {
+    const { bindTypertRemote } = await hostPlugin(ctx, '@deepseek-ai/dsh-typert-protocol');
+    const workbench = {
+      ctx: inner,
+      async request(agent, request, signal) {
+        return { result: await command.handler({ agent, rawInput: JSON.stringify(request), commandId: randomUUID(), signal }) };
+      }
+    };
+    workbench.typertRemote = bindTypertRemote(workbench, 'sanmuWorkbench');
+    inner.provide('sanmuWorkbench', workbench);
+    inner.typert.register({
+      package: 'sanmu-skills', face: 'host', model: {}, schemas: [],
+      invocations: [{
+        id: 'sanmu-skills#sanmuWorkbench/request', service: 'sanmuWorkbench',
+        namespace: 'sanmuWorkbench', method: 'request', invocation: { kind: 'direct' },
+        parameters: [
+          { name: 'agent', wire: 'agentId', source: 'lookup', lookup: 'agent', codec: { mode: 'src-json' } },
+          { name: 'request', wire: 'request', source: 'json', codec: { mode: 'src-json' } }
+        ],
+        cancellation: { parameter: 'signal' }, result: { mode: 'src-json' }
+      }]
+    });
+  });
   ctx.inject(['webServer', 'connection'], inner => inner.webServer.register({
     kind: 'exact', path: '/sanmu-paper-search/workbench',
     async handler(request, response) {

@@ -229,7 +229,9 @@ class DistributionTests(unittest.TestCase):
                     self.assertIn("window.__ModuleLoader__.load", client)
                     self.assertRegex(client, rf"\bid:\s*['\"]{package['name']}['\"]")
                     self.assertIn("srcDoc", client)
-                    self.assertIn("/sanmu-paper-search/workbench", client)
+                    self.assertIn("sanmuWorkbench/request", client)
+                    self.assertIn("ctx.connection.rpc.call", client)
+                    self.assertNotIn("remote.commands.execute", client)
                     self.assertNotRegex(client, r"https?://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?")
                     self.assertNotRegex(client, r"[?&]token=|\b55497\b|SANMU_ALLOW_ANONYMOUS_LOOPBACK")
                     for transport in ("startPanelServer", "node:http", "Access-Control-Allow-Origin"):

@@ -54,7 +54,35 @@ export async function executeZoteroLibrary(input, { baseUrl = "http://127.0.0.1:
     if (authorized.serverId !== serverId || !authorized.key) throw new Error("Zotero write authorization identity mismatch.");
     Object.assign(headers, { "Zotero-Server-ID": serverId, "Zotero-API-Key": authorized.key });
   };
-  const answer = (text, data) => ({ text, structured: { library, ...data } });
+  const previewItem = (item, includeText = false) => {
+    const data = item.data || {};
+    return {
+      key: item.key, version: item.version ?? data.version, itemType: data.itemType,
+      title: data.title, DOI: data.DOI, date: data.date, publicationTitle: data.publicationTitle,
+      parentItem: data.parentItem, creators: data.creators?.slice(0, 12), tags: data.tags?.slice(0, 20),
+      ...(includeText ? {
+        abstractNote: data.abstractNote?.slice(0, 2000), note: data.note?.slice(0, 4000),
+        textTruncated: (data.abstractNote?.length || 0) > 2000 || (data.note?.length || 0) > 4000
+      } : {})
+    };
+  };
+  const answer = (text, data) => {
+    const summary = { library };
+    if (data.item) summary.item = previewItem(data.item, true);
+    for (const field of ['items', 'children']) if (data[field]) {
+      summary[field] = data[field].slice(0, 20).map(item => previewItem(item));
+      summary[`${field}Total`] = data[field].length;
+    }
+    const collections = data.collections || (data.collection ? [data.collection] : undefined);
+    if (collections) {
+      summary.collections = collections.slice(0, 20).map(collection => ({
+        key: collection.key, version: collection.version ?? collection.data?.version,
+        name: collection.data?.name, parentCollection: collection.data?.parentCollection
+      }));
+      summary.collectionsTotal = collections.length;
+    }
+    return { text: `${text}\n${JSON.stringify(summary)}${Object.values(summary).some(value => typeof value === 'number' && value > 20) ? '\n列表仅显示前 20 项；请缩小检索范围或在工作台查看完整列表。' : ''}`, structured: { library, ...data } };
+  };
   if (input.action === "list_collections") return answer("Zotero 分类读取完成。", { collections: await list("/collections") });
   if (input.action === "search") return answer("Zotero 条目检索完成。", { items: await list(`/items?itemType=-attachment%20%7C%7C%20note&qmode=everything&q=${encodeURIComponent(input.query || "")}`) });
   if (input.action === "get_item") return answer("Zotero 条目及子条目读取完成。", { item: await getItem(input.key), children: await list(`/items/${checkKey(input.key)}/children`) });

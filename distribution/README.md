@@ -98,7 +98,7 @@ SANMU_TEST_HOSTS=1 python tests/harnesses/test_marketplace_hosts.py
 
 宿主测试使用隔离配置，不改当前用户安装。
 
-DSH 的原生 React 容器默认通过现有同源认证连接，GET Host 只读资源 `/sanmu-paper-search/workbench`，获取随包 `assets/panel.html` 的完整原文和版本，再以 `srcDoc` 文档复用原 DOM、CSS 和交互逻辑。`/sanmu` 的 `panel/read` 可作为回退或测试入口。受控 `postMessage` 将 `tools/call` 送入同一宿主策略桥接，将 `ui/message` 送入当前会话，并同步初始化信息、主题和语言环境。这个加载路径复用 DSH 现有连接，无需另建 HTTP 服务、端口、浏览器启动令牌或跨源 CORS 放行。
+DSH 的原生 React 容器通过现有认证连接的 `sanmuWorkbench/request` RPC 获取完整 `assets/panel.html`，并以 `srcDoc` 复用原 DOM、CSS 和交互。面板工具调用复用此通道，经过会话权限与工具策略检查，不产生 `/sanmu` 命令记录。`GET /sanmu-paper-search/workbench` 与手动 `/sanmu` 保留兼容入口。受控 `postMessage` 同步主题和语言，并仅在用户发送精读指令时通过 `ui/message` 写入当前会话。无需额外 HTTP 服务或端口。
 
 分发回归检查合集 ZIP、TGZ、ZCode ZIP 中客户端、模块 ID、图标和中英文元数据齐全，核对根包与独立包的面板内容和源码逐字节一致，保留力导向物理引擎与时间轴，并检查客户端无固定回环地址、启动令牌或 CORS 服务依赖。
 

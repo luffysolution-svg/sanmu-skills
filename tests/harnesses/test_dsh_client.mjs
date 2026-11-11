@@ -39,7 +39,7 @@ test('the full packaged document is preserved with only a restrictive embedding 
   assert.match(result, /renderTimelineChronicle/);
   assert.match(result, /id="qSearch"/);
   assert.throws(() => plugin.preparePanelDocument('<html>broken</html>'), /incomplete/);
-  for (const required of ['remote', 'remote.commands', 'remote.session', 'theme']) assert.ok(plugin.inject.includes(required));
+  for (const required of ['remote', 'connection', 'remote.session', 'theme']) assert.ok(plugin.inject.includes(required));
 });
 
 test('the bridge accepts only the exact sandboxed workbench and requires initialization', async () => {

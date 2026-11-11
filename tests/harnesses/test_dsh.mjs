@@ -80,7 +80,18 @@ function fixtureContext({ failMcp = false, failSkills = false } = {}) {
     register() {},
     get(name, agent) { return visible(agent).get(name); },
     schemas(agent) { return [...visible(agent).values()].map(({ name, description, parameters }) => structuredClone({ name, description, parameters })); },
-    async execute(exec) {
+    async execute({ calls: batch, agent, signal }) {
+      assert.ok(Array.isArray(batch), 'the native API accepts a batch of raw tool calls');
+      const results = [];
+      for (const call of batch) {
+        assert.equal(typeof call.arguments, 'string');
+        const exec = { name: call.name, callId: call.id, arguments: JSON.parse(call.arguments), agent, signal };
+        results.push({ callId: call.id, result: await invoke(exec) });
+      }
+      return { results, additionalContexts: [], concluded: false };
+    }
+  };
+  async function invoke(exec) {
       executions.push(exec);
       try {
         exec.signal.throwIfAborted();
@@ -99,8 +110,7 @@ function fixtureContext({ failMcp = false, failSkills = false } = {}) {
         };
         return await dispatch(0);
       } catch (error) { return failure(error); }
-    }
-  };
+  }
   function context(scope) {
     const effects = new Set();
     const ctx = {
@@ -434,8 +444,8 @@ test('model and native commands use committed Session directories, share ancesto
   assert.equal(ctx.calls.filter(call => call.kind === 'mcp').length, 2);
   assert.equal(ctx.calls.at(-1).scope, agent);
   assert.equal(ctx.calls.at(-1).config.env.SANMU_WORKSPACE_ROOT, agent.session.header.cwd);
-  const model = await ctx.tools.execute({ name: prefix + 'open_panel', callId: 'model-first-call', arguments: {}, agent, signal: new AbortController().signal });
-  assert.equal(model.value.structuredContent.settings.workspaceRoot, agent.session.header.cwd);
+  const model = await ctx.tools.execute({ calls: [{ name: prefix + 'open_panel', id: 'model-first-call', arguments: '{}' }], agent, signal: new AbortController().signal });
+  assert.equal(model.results[0].result.value.structuredContent.settings.workspaceRoot, agent.session.header.cwd);
   const child = ctx.agent(agent.session.header.cwd, agent);
   await ctx.announce(child);
   assert.equal(ctx.calls.filter(call => call.kind === 'mcp').length, 2, 'same-directory descendant reuses its visible ancestor bridge');
@@ -613,9 +623,9 @@ test('official runtime discovers packaged skills, executes real MCP via native c
     import { randomUUID } from 'node:crypto';
     const require = createRequire(${JSON.stringify(runtimeAnchor)});
     const load = name => import(pathToFileURL(require.resolve(name)).href);
-    const [{ Context }, { default: SystemPrompt }, { default: Tools }, { default: Skills }, Boot, { Session }, Scope] = await Promise.all([
+    const [{ Context }, { default: SystemPrompt }, { default: Tools }, { default: Skills }, Boot, { Session }, Scope, Native, Typert, Gateway] = await Promise.all([
       load('@deepseek-ai/cordis'), load('@deepseek-ai/dsh-system-prompt'), load('@deepseek-ai/dsh-tools'), load('@deepseek-ai/dsh-skill'),
-      load('@deepseek-ai/dsh-app-boot'), load('@deepseek-ai/dsh-session'), load('@deepseek-ai/dsh-scope')
+      load('@deepseek-ai/dsh-app-boot'), load('@deepseek-ai/dsh-session'), load('@deepseek-ai/dsh-scope'), load('@deepseek-ai/dsh-tool-executor-native'), load('@deepseek-ai/dsh-typert-registry'), load('@deepseek-ai/dsh-api-gateway')
     ]);
     const ctx = new Context();
     const profile = { cwd: ${JSON.stringify(workspace)}, home: process.env.DSH_HOME, dir: ${JSON.stringify(directory)}, installAnchor: ${JSON.stringify(runtimeAnchor)} };
@@ -635,6 +645,10 @@ test('official runtime discovers packaged skills, executes real MCP via native c
     try {
       await ctx.plugin(SystemPrompt);
       await ctx.plugin(Tools);
+      await ctx.plugin(Native);
+      await ctx.plugin(Typert.default);
+      ctx.provide('remoteAccess', { decide: () => ({ kind: 'deny', reason: 'test-session-policy' }) });
+      await ctx.plugin(Gateway.default);
       await ctx.plugin(Skills);
       if (commands) await ctx.plugin(commands.default);
       const entries = Boot.composeEntries([Boot.loadOverlayPatches('sanmu-test', ${JSON.stringify(join(root, 'cordis.patch.yml'))})]);
@@ -650,13 +664,43 @@ test('official runtime discovers packaged skills, executes real MCP via native c
       const second = agentAt(${JSON.stringify(secondWorkspace)});
       await announce(first);
       await announce(second);
-      const result = await ctx.tools.execute({ name: '${prefix}open_panel', callId: 'model-call', arguments: {}, agent: second, signal: AbortSignal.timeout(20000) });
+      const batch = await ctx.tools.execute({ calls: [{ name: '${prefix}open_panel', id: 'model-call', arguments: '{}' }], agent: second, signal: AbortSignal.timeout(20000) });
+      const result = batch.results[0].result;
       assert.equal(result.isError, false, JSON.stringify(result));
       assert.equal(result.value.structuredContent.settings.workspaceRoot, ${JSON.stringify(secondWorkspace)});
       assert.equal(result.value.structuredContent.configStatus.exa_api_key.configured, true);
       assert.ok(!JSON.stringify(result).includes('SANMU_FIXTURE_EXA_KEY'));
       assert.equal(ctx.tools.schemas(second).filter(tool => tool.name.startsWith('${prefix}')).length,
         ctx.tools.schemas().filter(tool => tool.name.startsWith('${prefix}')).length);
+      ctx.typert.lookups.register('agent', {
+        parameter: 'agent', wire: 'agentId', hostTypeSymbol: 'Agent', wireTypeSymbol: 'string',
+        resource: 'session', resolve: async id => {
+          const agent = [first, second].find(candidate => candidate.session.id === id);
+          assert.ok(agent, 'RPC must resolve the requested Session');
+          return agent;
+        }
+      });
+      const owner = { principal: { kind: 'owner' }, signal: new AbortController().signal };
+      const rpc = (request, peer = owner) => ctx.typertGateway.invokeRpc('sanmuWorkbench/request',
+        { args: { agentId: second.session.id, request } }, AbortSignal.timeout(20000), peer);
+      const before = JSON.stringify(second.session.ownEvents());
+      for (const request of [{ action: 'panel/read' }, { action: 'tools/list' }, { name: 'open_panel', arguments: {} }]) {
+        const response = await rpc(request);
+        assert.equal(response.ok, true, JSON.stringify(response));
+        assert.equal(response.value.result.kind, 'success', response.value.result.text);
+        const value = JSON.parse(response.value.result.text);
+        if (request.action === 'panel/read') assert.match(value.html, /<!doctype html>/i);
+        if (request.name) assert.equal(value.structuredContent.settings.workspaceRoot, ${JSON.stringify(secondWorkspace)});
+      }
+      const denyUi = ctx.tools.guard(exec => exec.name === '${prefix}save_config' ? 'UI policy denial' : undefined);
+      const deniedUi = await rpc({ name: 'save_config', arguments: {} });
+      assert.equal(deniedUi.value.result.kind, 'error');
+      assert.match(deniedUi.value.result.text, /UI policy denial/);
+      denyUi();
+      const deniedPeer = await rpc({ action: 'tools/list' }, { ...owner, principal: { kind: 'remote' } });
+      assert.equal(deniedPeer.ok, false, 'non-owner RPC must pass the host Session access policy');
+      assert.equal(JSON.stringify(second.session.ownEvents()), before, 'UI HTML and tool traffic must not append conversation events');
+      console.log('official DSH: workbench RPC, canonical values, Session policy and zero chat events passed');
       if (commands) {
         const run = request => ctx.commands.execute(second, '/sanmu ' + JSON.stringify(request), [], AbortSignal.timeout(20000));
         const list = await run({ action: 'tools/list' });

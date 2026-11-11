@@ -7083,7 +7083,7 @@ const TOOLS = [
   {
     name: "read_run_file",
     description:
-      "读取或在本机默认程序/资源管理器中打开指定文件或保存目录（支持打开已下载的 PDF、SI 补充材料文件夹或批次产物）。",
+      "读取或在本机默认程序/资源管理器中打开指定文件或保存目录。文本默认每次读取 12000 字符；长文件按返回的 nextOffset 继续读取，避免整篇内容占满上下文。",
     visibility: ["model", "app"],
     inputSchema: {
       $schema: "http://json-schema.org/draft-07/schema#",
@@ -7091,6 +7091,8 @@ const TOOLS = [
       properties: {
         runId: { type: "string" },
         relativePath: { type: "string", description: "批次目录内的相对路径，或已保存的本地文件/文件夹路径" },
+        offset: { type: "integer", minimum: 0, default: 0, description: "文本起始字符偏移；续读使用上次返回的 nextOffset" },
+        maxChars: { type: "integer", minimum: 1, maximum: 120000, default: 12000, description: "本次最多读取的字符数，默认 12000" },
         openInSystem: {
           type: "boolean",
           description: "是否直接用本机系统默认阅读器/资源管理器打开该文件或目录"
@@ -7151,19 +7153,20 @@ const TOOLS = [
       const isText = [".json", ".md", ".xml", ".txt", ".csv", ".html", ".bib", ".ris"].includes(ext);
       let content = "";
       let truncated = false;
+      const offset = input.offset ?? 0;
+      let totalChars = 0;
+      let nextOffset = null;
       if (isText) {
         const raw = readFileSync(target, "utf8");
-        if (raw.length > 120000) {
-          content = raw.slice(0, 120000);
-          truncated = true;
-        } else {
-          content = raw;
-        }
+        totalChars = raw.length;
+        content = raw.slice(offset, offset + (input.maxChars ?? 12000));
+        truncated = offset + content.length < totalChars;
+        if (truncated) nextOffset = offset + content.length;
       } else {
         content = `[文件: ${basename(target)}, 大小=${st.size.toLocaleString()} 字节]\n本地保存路径: ${target}\n可点击上方「🖥 用本机默认程序打开」直接查看此文件。`;
       }
       return {
-        text: content,
+        text: (truncated || offset > 0 ? `文本范围 ${Math.min(offset, totalChars)}–${Math.min(offset + content.length, totalChars)} / ${totalChars} 字符；${truncated ? `续读请传 offset=${nextOffset}` : "已读至末尾"}。\n\n` : "") + content,
         structured: {
           runId: input.runId,
           relativePath: input.relativePath,
@@ -7171,6 +7174,9 @@ const TOOLS = [
           size: st.size,
           isText,
           truncated,
+          offset,
+          totalChars,
+          nextOffset,
           content
         }
       };
@@ -8671,7 +8677,7 @@ async function handleRequest(message) {
         },
         serverInfo: {
           name: "sanmu-paper-search",
-          version: "1.10.3"
+          version: "1.10.4"
         }
       }
     };

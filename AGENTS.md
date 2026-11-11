@@ -20,8 +20,8 @@
 - **DeepSeek Harness 原生 1:1 对齐机制**：
   - Host 适配器：`distribution/zcode/sanmu-paper-search/scripts/dsh-plugin.mjs`。
   - Client 适配器：`scripts/dsh-client.js`（独立外壳为 `distribution/zcode/sanmu-paper-search/scripts/dsh-client.js`）。
-  - 通过 Host 只读路由 `/sanmu-paper-search/workbench`（带签名 Cookie 校验）提供 HTML，由原生 React 容器以 `iframe srcDoc` 呈现，不启动额外 HTTP 服务/端口。
-  - 工具调用走 `/sanmu` 经过会话策略流水线并绑定工作区；会话消息通过受控 `postMessage` 提交到当前会话；主题与字体从 `document.body` 自动同步。
+  - 通过既有认证连接的 `sanmuWorkbench/request` RPC 提供 HTML，由原生 React 容器以 `iframe srcDoc` 呈现，不启动额外 HTTP 服务/端口；原只读路由保留兼容。
+  - 面板工具调用走上述 RPC 和宿主批量工具接口，经过会话策略流水线并绑定工作区，不写入聊天日志；会话消息通过受控 `postMessage` 提交到当前会话；主题与字体从 `document.body` 自动同步。
   - 必须保持旧的 `dsh-plugin-sanmu-sidebar` 处于禁用状态。
 - **ZCode 挂载机制**：通过 `.zcode-plugin/plugin.json` 挂载 `ui://sanmu-paper-search/panel.html`，MCP Server 键名严格保持单一 `sanmu`。用户现有 ZCode 插件缓存与配置严禁破坏。
 

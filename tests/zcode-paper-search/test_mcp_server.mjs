@@ -177,6 +177,26 @@ test("MCP offline regressions", async (t) => {
     assert.equal(report.structuredContent.fullPath, join(dir, "papers.json"));
   });
 
+  await t.test("long run files are paged without gaps and expose continuation in model text", async () => {
+    reset();
+    const dir = makeRun();
+    const source = '研究数据 abc\n'.repeat(2700);
+    writeFileSync(join(dir, 'long.md'), source);
+    const first = await call('read_run_file', { runId: 'fixture-run', relativePath: 'long.md' });
+    assert.equal(first.structuredContent.content.length, 12000);
+    assert.equal(first.structuredContent.nextOffset, 12000);
+    assert.equal(first.structuredContent.totalChars, source.length);
+    assert.match(first.content[0].text, /offset=12000/);
+    const second = await call('read_run_file', { runId: 'fixture-run', relativePath: 'long.md', offset: 12000, maxChars: 120000 });
+    assert.equal(first.structuredContent.content + second.structuredContent.content, source);
+    assert.equal(second.structuredContent.nextOffset, null);
+    assert.equal(second.structuredContent.truncated, false);
+    const eof = await call('read_run_file', { runId: 'fixture-run', relativePath: 'long.md', offset: source.length + 10 });
+    assert.equal(eof.structuredContent.content, '');
+    expectError(await call('read_run_file', { runId: 'fixture-run', relativePath: 'long.md', offset: -1 }));
+    expectError(await call('read_run_file', { runId: 'fixture-run', relativePath: 'long.md', maxChars: 120001 }));
+  });
+
   await t.test("damaged state cannot be silently replaced by an empty basket", async () => {
     reset(); const corrupt = '{"basket": [';
     writeFileSync(join(data, "state.json"), corrupt);

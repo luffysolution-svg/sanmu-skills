@@ -242,7 +242,9 @@ The three skills can be used separately or chained: **search** → get the PDF /
 
 ## Installation
 
-Version 1.10.3 packages **three complete skills, a portable CLI and 24 MCP tools**, with the complete ZCode workbench embedded through native DeepSeek Harness entry points and a browser workbench for terminal hosts. Requirements: Node.js ≥22.20 and Python ≥3.10; Git is needed for Git installation. DSH Desktop 0.2.1-rc.3 is supported with its Electron Node.js 22.20.0 runtime.
+1.10.4 fix: correct DeepSeek Harness batch tool calls, keep workbench traffic out of chat logs, include usable Zotero summaries, and page long files to reduce context usage. Search history and saved papers remain available from the plugin data directory across conversations.
+
+Version 1.10.4 packages **three complete skills, a portable CLI and 24 MCP tools**, with the complete ZCode workbench embedded through native DeepSeek Harness entry points and a browser workbench for terminal hosts. Requirements: Node.js ≥22.20 and Python ≥3.10; Git is needed for Git installation. DSH Desktop 0.2.1-rc.3 is supported with its Electron Node.js 22.20.0 runtime.
 
 ### Installation channels
 
@@ -357,7 +359,7 @@ github:luffysolution-svg/sanmu-skills
 You can also enter the complete TGZ download URL from [GitHub Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest), for example:
 
 ```text
-https://github.com/luffysolution-svg/sanmu-skills/releases/download/v1.10.3/sanmu-skills-1.10.3.tgz
+https://github.com/luffysolution-svg/sanmu-skills/releases/download/v1.10.4/sanmu-skills-1.10.4.tgz
 ```
 
 Confirm installation and enable `sanmu-skills` to open the complete workbench directly from the conversation header or right sidebar. Manage the reserved `desktop` profile through this UI; the ordinary `dsh` CLI does not manage that profile. For an existing profile with another name, use:

@@ -6,8 +6,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     const NS = 'sanmuWorkbench';
     const KIND = 'sanmu-paper-search';
-    const VERSION = '1.10.3';
-    const RESOURCE = '/sanmu-paper-search/workbench';
+    const VERSION = '1.10.4';
     const dictionaries = {
       en: { title: 'Sanmu Paper Search', open: 'Open Sanmu Paper Search', loading: 'Loading the complete workbench…', retry: 'Reload workbench', reconnect: 'Reconnect research tools', error: 'Unable to load the workbench.', unavailable: 'The host did not accept this operation.' },
       zh: { title: '三木文献检索', open: '打开三木文献检索', loading: '正在加载完整工作台…', retry: '重新加载工作台', reconnect: '重新连接科研工具', error: '工作台加载失败。', unavailable: '宿主未接收此操作。' },
@@ -134,7 +133,7 @@ window.__ModuleLoader__.load({
       const controllers = React.useRef(new Set());
       const tabInfo = props.useTabInfo();
       const command = async (request, signal) => {
-        const execution = unwrapRemote(await ctx.remote.commands.execute(sessionId, '/sanmu ' + JSON.stringify(request), [], signal));
+        const execution = unwrapRemote(await ctx.connection.rpc.call('/api', 'sanmuWorkbench/request', { args: { agentId: sessionId, request } }, signal));
         if (execution?.result?.kind !== 'success') throw new Error(execution?.result?.text || t('unavailable'));
         return JSON.parse(execution.result.text);
       };
@@ -143,14 +142,7 @@ window.__ModuleLoader__.load({
         let active = true;
         setHtml(null); setLoading(true); setError('');
         void (async () => {
-          let resource;
-          if (['http:', 'https:'].includes(location.protocol)) {
-            const response = await fetch(RESOURCE, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
-            if (!response.ok) throw new Error(`${t('error')} HTTP ${response.status}`);
-            resource = await response.json();
-          } else {
-            resource = await command({ action: 'panel/read' }, controller.signal);
-          }
+          const resource = await command({ action: 'panel/read' }, controller.signal);
           if (active) setHtml(preparePanelDocument(resource.html));
         })().catch(failure => { if (active && !controller.signal.aborted) { setError(failure.message); setLoading(false); } });
         return () => { active = false; controller.abort(); for (const pending of controllers.current) pending.abort(); controllers.current.clear(); };
@@ -192,7 +184,7 @@ window.__ModuleLoader__.load({
         html ? h('iframe', { key: generation, ref: frameRef, title: t('title'), srcDoc: html, sandbox: 'allow-scripts allow-downloads', referrerPolicy: 'no-referrer', allow: 'clipboard-write', 'data-sanmu-workbench': 'full' }) : null);
     }
     return {
-      inject: ['slots', 'locale', 'theme', 'remote', 'remote.commands', 'remote.session', 'sidebarRight', 'sidebarRightTabs'],
+      inject: ['slots', 'locale', 'theme', 'connection', 'remote', 'remote.session', 'sidebarRight', 'sidebarRightTabs'],
       createPanelBridge, preparePanelDocument, unwrapRemote,
       apply(ctx) {
         for (const [locale, dictionary] of Object.entries(dictionaries)) ctx.effect(() => ctx.locale.register(NS, locale, dictionary));

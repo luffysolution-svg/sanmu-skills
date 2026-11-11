@@ -69,10 +69,10 @@
   - Cordis 补丁：`cordis.patch.yml` 必须使用**包名**（合集为 `sanmu-skills`，独立外壳为 `sanmu-paper-search`），不能写相对路径，以便 DSH 客户端发现 `./client` 导出与 locale 元数据。
 - **1:1 原生 UI 还原架构**：
   - 原生 React 容器挂载于右侧栏 `sidebar.right.pane.tab`（Kind `sanmu-paper-search`）并在会话操作栏 `conversation.session.header.actions` 注册快捷按钮。
-  - **不启动额外的 HTTP 监听器/端口**：Host 端通过 DSH 既有的 `webServer` 注册精确只读路由 `GET /sanmu-paper-search/workbench`，经过 DSH `connection.requestRejection` 强校验同源签名 Cookie，返回带安全 CSP 的完整 `panel.html` 原文及版本信息。
+  - **不启动额外的 HTTP 监听器/端口**：通过既有认证连接的 `sanmuWorkbench/request` RPC 获取完整 `panel.html`，经 Agent lookup 绑定会话、权限和工作区；不经过命令日志。只读 `GET /sanmu-paper-search/workbench` 保留兼容入口，仍校验同源签名 Cookie。
   - 原生容器使用 `iframe srcDoc` 加载该完整文档，完全保留 ZCode 相同的 DOM 结构、CSS 样式、力导向物理引擎、时间轴与全部交互。
 - **受控消息桥接（Message Bridge）**：
-  - `tools/call`：通过 Host 内部 `/sanmu` 命令管道调用，严格经过 Harness 的会话权限与工作区策略流水线，并动态绑定当前会话的 `workingDirectory`。
+  - `tools/call`：通过上述 RPC 调用 `tools.execute({ calls: [{ id, name, arguments: JSON.stringify(args) }], agent, signal })`，读取 `results[0].result`。保留会话与工具策略检查及 `workingDirectory` 绑定；面板操作不写入聊天日志。
   - `ui/message`：通过 DSH `ctx.remote.session.prompt` 提交，直接进入当前活跃会话，避免在命令日志中堆积大文本。
   - **上下文消费防串染原则**：会话交接（sendToChat）在 dispatch 时立即消费当前 `modelContext` snapshot 并清空，失败不恢复全局缓存，防止前一篇论文的元数据残留至下一条无关消息。
   - **主题与字体同步**：从宿主 `document.body` 读取计算样式（`--dsw-alias-bg-base`、`--dsw-font-family`），通过 `theme/change` 在 `requestAnimationFrame` 之后同步至 iframe，确保深色/浅色与正文字体无缝跟随。

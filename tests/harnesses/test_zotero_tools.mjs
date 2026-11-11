@@ -38,6 +38,29 @@ test("metadata writes use a fresh version, authorization, and verified readback"
   assert.equal(JSON.stringify(result).includes("private-test-key"), false);
 });
 
+test("model text contains usable Zotero identities while large lists stay bounded", async () => {
+  const f = fixture();
+  const detail = await executeZoteroLibrary({ action: 'get_item', key }, f);
+  assert.match(detail.text, /ABCD2345/);
+  assert.match(detail.text, /"version":7/);
+  assert.match(detail.text, /Before/);
+  const items = Array.from({ length: 25 }, (_, index) => ({ key: `ITEM${index}`, version: index, data: {
+    title: `Paper ${index}`, DOI: `10.1234/${index}`, abstractNote: 'x'.repeat(10000)
+  } }));
+  const list = await executeZoteroLibrary({ action: 'search', query: 'paper' }, { fetchImpl: async () => Response.json(items) });
+  assert.equal(list.structured.items.length, 25);
+  assert.match(list.text, /"itemsTotal":25/);
+  assert.match(list.text, /ITEM19/);
+  assert.doesNotMatch(list.text, /ITEM20|xxxxx/);
+  assert.match(list.text, /前 20 项/);
+  assert.ok(list.text.length < 5000);
+  const collections = await executeZoteroLibrary({ action: 'list_collections' }, {
+    fetchImpl: async () => Response.json([{ key, version: 7, data: { name: 'Research', parentCollection: false } }])
+  });
+  assert.match(collections.text, /Research/);
+  assert.match(collections.text, /ABCD2345/);
+});
+
 test("stale versions and different server identities never write", async () => {
   for (const extra of [{ expectedVersion: 6 }, { expectedVersion: 7, expectedServerId: "wrong-server" }]) {
     const f = fixture();
