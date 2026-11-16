@@ -148,17 +148,18 @@ python -m unittest discover -s tests/sanmu-paper-reader -v
 ```bash
 python distribution/build.py build --out dist/release-<version>-<date>
 ```
-产出必须包含以下 **10 项标准发布资产**（8 个 ZIP + 1 个 TGZ + `SHA256SUMS`）：
+产出必须包含以下 **11 项标准发布资产**（8 个 ZIP + 2 个 TGZ + `SHA256SUMS`）：
 1. `sanmu-skills-<version>.zip`（全合集完整包）
 2. `sanmu-skills-<version>.tgz`（npm / Pi / DSH 规范 tarball）
-3. `sanmu-paper-search-zcode-plugin-<version>.zip`（ZCode 独立完整插件包）
-4. `sanmu-doc2md-<version>.zip`（SkillHub 专用包）
-5. `sanmu-doc2md-paid-<version>.zip`（WorkBuddy 专用包）
-6. `sanmu-paper-reader-<version>.zip`（SkillHub 专用包）
-7. `sanmu-paper-reader-paid-<version>.zip`（WorkBuddy 专用包）
-8. `sanmu-paper-search-<version>.zip`（SkillHub 专用包）
-9. `sanmu-paper-search-paid-<version>.zip`（WorkBuddy 专用包）
-10. `SHA256SUMS`（包含上述 9 个归档的平铺哈希清单，LF 换行）
+3. `sanmu-skills.tgz`（与版本号 TGZ 逐字节一致；固定名称供 dshmarket 跟踪最新 Release）
+4. `sanmu-paper-search-zcode-plugin-<version>.zip`（ZCode 独立完整插件包）
+5. `sanmu-doc2md-<version>.zip`（SkillHub 专用包）
+6. `sanmu-doc2md-paid-<version>.zip`（WorkBuddy 专用包）
+7. `sanmu-paper-reader-<version>.zip`（SkillHub 专用包）
+8. `sanmu-paper-reader-paid-<version>.zip`（WorkBuddy 专用包）
+9. `sanmu-paper-search-<version>.zip`（SkillHub 专用包）
+10. `sanmu-paper-search-paid-<version>.zip`（WorkBuddy 专用包）
+11. `SHA256SUMS`（包含上述 10 个归档的平铺哈希清单，LF 换行）
 
 ### 5. 源码提交与 DeepSeek 市场索引两阶段固定
 DeepSeek 市场索引（`distribution/deepseek/index.json`）遵守官方 Format 1，其 `commit` 字段必须精确指向包含完整包的真实 40 位 Git Commit SHA。为避免自引用死锁，必须采用**两阶段提交**：
@@ -185,7 +186,7 @@ git tag -a v<version> -m "sanmu-skills v<version> release"
 # 原子推送 main 分支与 tag
 git push --atomic origin main refs/tags/v<version>
 
-# 平铺上传全部 10 项发布资产至 GitHub Release
+# 平铺上传全部 11 项发布资产至 GitHub Release
 gh release create v<version> <平铺资产目录>/* \
   --repo luffysolution-svg/sanmu-skills \
   --verify-tag \

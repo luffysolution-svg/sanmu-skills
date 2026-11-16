@@ -344,7 +344,7 @@ github:luffysolution-svg/sanmu-skills
 也可输入 [Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest) 中完整 TGZ 的下载地址，例如：
 
 ```text
-https://github.com/luffysolution-svg/sanmu-skills/releases/download/v1.10.4/sanmu-skills-1.10.4.tgz
+https://github.com/luffysolution-svg/sanmu-skills/releases/latest/download/sanmu-skills.tgz
 ```
 
 安装确认后启用 `sanmu-skills`，即可直接在对话头部或右侧栏打开完整工作台。桌面端保留的 `desktop` profile 通过这个界面管理，普通 `dsh` CLI 不管理该 profile。已有的其他 profile 可使用：

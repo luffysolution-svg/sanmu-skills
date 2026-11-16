@@ -74,7 +74,8 @@ Under `dist/<version>/`:
 | `workbuddy/<skill-name>-<version>.zip` | WorkBuddy skill packages, with `SKILL.md` at the root |
 | `zcode/sanmu-paper-search-zcode-plugin-<version>.zip` | ZCode Desktop side-panel plugin package for `sanmu-paper-search` (assembled from `distribution/zcode/` and all three skill sources) |
 | `npm/sanmu-skills-<version>.tgz` | Standard npm `package/` tarball for Pi, DSH and npm installers; same complete runtime as the collection ZIP |
-| `SHA256SUMS` | SHA-256 of all 8 ZIPs and 1 TGZ, LF line endings |
+| `npm/sanmu-skills.tgz` | Byte-identical copy with a stable filename for the DSH market's latest Release |
+| `SHA256SUMS` | SHA-256 of all 8 ZIPs and 2 TGZs, LF line endings |
 
 **Platform-specific metadata is applied only at build time.** The source `SKILL.md` stays in the standard format, and the body and resources are identical across channels:
 
@@ -125,7 +126,7 @@ Install in the existing DSH Desktop Plugins → Add Plugin UI using `github:luff
 
 ## GitHub Release
 
-Files on the Release page are flat, without `skillhub/` or `workbuddy/` subdirectories. The WorkBuddy packages use their own `-paid` names, so keep the file names when uploading and generate a checksum file that matches the flat file names:
+Files on the Release page are flat, without `skillhub/` or `workbuddy/` subdirectories. Every Release must include both the versioned TGZ and the identical `sanmu-skills.tgz` so dshmarket can follow `releases/latest/download/sanmu-skills.tgz`. The WorkBuddy packages use their own `-paid` names, so keep the file names when uploading and generate a checksum file that matches the flat file names:
 
 ```bash
 V=<version>; D=dist/$V; R=$D/release; mkdir $R

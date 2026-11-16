@@ -359,7 +359,7 @@ github:luffysolution-svg/sanmu-skills
 You can also enter the complete TGZ download URL from [GitHub Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest), for example:
 
 ```text
-https://github.com/luffysolution-svg/sanmu-skills/releases/download/v1.10.4/sanmu-skills-1.10.4.tgz
+https://github.com/luffysolution-svg/sanmu-skills/releases/latest/download/sanmu-skills.tgz
 ```
 
 Confirm installation and enable `sanmu-skills` to open the complete workbench directly from the conversation header or right sidebar. Manage the reserved `desktop` profile through this UI; the ordinary `dsh` CLI does not manage that profile. For an existing profile with another name, use:

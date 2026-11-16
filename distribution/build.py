@@ -540,6 +540,9 @@ def build(output, root=ROOT):
     npm_archive = npm_directory / f"{release['name']}-{release['version']}.tgz"
     write_npm_tgz(npm_archive, {path: bundle[path] for path in npm_files(root, files)})
     archives.append(npm_archive)
+    floating_archive = npm_directory / f"{release['name']}.tgz"
+    floating_archive.write_bytes(npm_archive.read_bytes())
+    archives.append(floating_archive)
     checksums = []
     for path in archives:
         checksums.append(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(output).as_posix()}")

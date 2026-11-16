@@ -74,7 +74,8 @@ node --test tests/zcode-paper-search/test_mcp_server.mjs tests/zcode-paper-searc
 | `workbuddy/<技能名>-<版本>.zip` | WorkBuddy 技能包，根部是 `SKILL.md` |
 | `zcode/sanmu-paper-search-zcode-plugin-<版本>.zip` | ZCode 桌面端「三木文献检索」侧栏插件包（由 `distribution/zcode/` 外壳与三技能源码自动同源组装） |
 | `npm/sanmu-skills-<版本>.tgz` | Pi / DSH / npm 安装器接受的标准 `package/` tarball，与完整合集同源 |
-| `SHA256SUMS` | 以上 8 个 ZIP 与 1 个 TGZ 的 SHA-256，LF 换行 |
+| `npm/sanmu-skills.tgz` | 与版本包逐字节一致；固定文件名供 DSH 市场跟踪最新 Release |
+| `SHA256SUMS` | 以上 8 个 ZIP 与 2 个 TGZ 的 SHA-256，LF 换行 |
 
 **平台专用元数据只在构建时注入**，源码 `SKILL.md` 保持标准格式，正文和资源在各渠道完全一致：
 
@@ -125,7 +126,7 @@ DSH 桌面端通过现有「插件 → 添加插件」输入 GitHub 仓库标识
 
 ## GitHub Release
 
-Release 页面上的文件是平铺的，没有 `skillhub/`、`workbuddy/` 子目录。WorkBuddy 包使用独立的 `-paid` 名称，上传时保留文件名，并生成一份与平铺文件名对应的校验文件：
+Release 页面上的文件是平铺的，没有 `skillhub/`、`workbuddy/` 子目录。每个 Release 必须同时上传版本号 TGZ 和同内容的 `sanmu-skills.tgz`，以便 dshmarket 的 `releases/latest/download/sanmu-skills.tgz` 跟踪新版本。WorkBuddy 包使用独立的 `-paid` 名称，上传时保留文件名，并生成一份与平铺文件名对应的校验文件：
 
 ```bash
 V=<版本>; D=dist/$V; R=$D/release; mkdir $R

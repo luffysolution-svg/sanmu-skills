@@ -58,7 +58,7 @@ python -m unittest discover -s tests/sanmu-paper-reader -v
    ```bash
    python distribution/build.py build --out dist/release-<version>-<date>
    ```
-   确认产出完整的 10 项发布资产（8 个 ZIP + 1 个 TGZ + `SHA256SUMS`）。
+   确认产出完整的 11 项发布资产（8 个 ZIP + 2 个内容相同的 TGZ + `SHA256SUMS`）；固定文件名 `sanmu-skills.tgz` 必须随每个 Release 上传供 dshmarket 跟踪。
 4. **两阶段提交（固定 DeepSeek 市场索引）**：
    - 第一阶段：`git commit -m "fix/feat: ..."` 提交源码。
    - 第二阶段：运行 `python distribution/deepseek/generate_index.py --commit <刚刚的源码SHA>` 生成索引并单独提交 `chore(dsh): pin v<version> marketplace to verified source`。

@@ -118,15 +118,20 @@ class DistributionTests(unittest.TestCase):
             root = Path(temporary)
             first = build.build(root / "first")
             second = build.build(root / "second")
-            self.assertEqual(len(first), 9)
+            floating = root / "first" / "npm" / f"{release['name']}.tgz"
+            versioned = root / "first" / "npm" / f"{release['name']}-{release['version']}.tgz"
+            self.assertTrue(floating.is_file(), "market update needs a stable Release filename")
+            self.assertEqual(floating.read_bytes(), versioned.read_bytes())
+            self.assertEqual(len(first), 10)
             self.assertEqual(sum(path.suffix == ".zip" for path in first), 8)
-            self.assertEqual(sum(path.suffix == ".tgz" for path in first), 1)
+            self.assertEqual(sum(path.suffix == ".tgz" for path in first), 2)
             checksums = (root / "first" / "SHA256SUMS").read_bytes()
             self.assertNotIn(b"\r", checksums)
-            self.assertEqual(len(checksums.splitlines()), 9)
+            self.assertEqual(len(checksums.splitlines()), 10)
             for left, right in zip(first, second):
                 self.assertEqual(left.read_bytes(), right.read_bytes())
-                self.assertIn(release["version"], left.name)
+                if left != floating:
+                    self.assertIn(release["version"], left.name)
                 digest = hashlib.sha256(left.read_bytes()).hexdigest()
                 self.assertIn(f"{digest}  {left.relative_to(root / 'first').as_posix()}\n".encode(), checksums)
                 entries = self.archive_entries(left)
