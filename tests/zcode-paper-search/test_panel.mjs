@@ -1602,3 +1602,74 @@ test('document records show only measured progress and preserve disclosures duri
   assert.equal(list.querySelector('details[data-job-id="ready"]').getAttribute('open'), '');
   p.window.dispatchEvent({ type: 'pagehide' });
 });
+
+test('paper drafts follow the reader across host refreshes and late save acknowledgements', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const seed = { ...paper('seed'), user_note: 'old' };
+  const data = { ...emptyState(), activeRun: { runId: 'main', papers: [seed] } };
+  p.notify(data);
+  const type = (field, value) => {
+    field.value = value;
+    field.dispatchEvent({ type: 'input' });
+  };
+  type(p.document.querySelector('#mainPapersList .inline-note-input'), 'draft');
+  p.inspectPaper(seed);
+  p.document.querySelector('[data-reader="record"]').click();
+  const field = id => p.document.getElementById(id);
+  assert.equal(field('drwUserNoteInput').value, 'draft');
+  type(field('drwUserTagsInput'), 'A');
+  await click(p, 'drwSaveNoteTagsBtn');
+  assert.equal(tools(p).at(-1).params.arguments.user_note, 'draft');
+  type(field('drwUserNoteInput'), 'newer');
+  answer(p, data);
+  await flush();
+  assert.equal(p.state.draftNotesByPaperKey.get(seed.paper_key), 'newer');
+  assert.equal(p.state.draftTagsByPaperKey.has(seed.paper_key), false);
+  p.notify({ ...data, activeRun: { runId: 'main', papers: [{ ...seed, title: 'Updated' }] } });
+  assert.equal(field('detailTitle').textContent, 'Updated');
+  assert.equal(field('drwUserNoteInput').value, 'newer');
+  assert.equal(field('reader-record').classList.contains('hidden'), false);
+  p.closeDetailView();
+  assert.equal(p.document.querySelector('#mainPapersList .inline-note-input').value, 'newer');
+});
+
+test('the reader follows ambiguous author matches using their source and ID', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const seed = { ...paper('A'), authors: [{ name: 'Lin', identifiers: { openalex: ['A100'] } }] };
+  const data = { ...emptyState(), activeRun: { runId: 'main', papers: [seed] } };
+  p.updatePanelData(data);
+  p.inspectPaper(seed);
+  p.document.querySelector('.anchor-author-btn[data-prov="semantic-scholar"]').click();
+  await flush();
+  const match = { name: 'Lin', provider: 'semantic-scholar', author_id: '532' };
+  answer(p, { ...data, subRun: { runId: 'authors', run: { author_candidates: [match] } } });
+  await flush();
+  p.document.querySelector('#drwInlineRelatedMount .sub-cand-works-btn').click();
+  await flush();
+  const args = tools(p).at(-1).params.arguments;
+  assert.equal(args.authorId, '532');
+  assert.equal(args.provider, 'semantic-scholar');
+  answer(p, { ...data, subRun: { runId: 'works', papers: [paper('chosen')] } });
+  await flush();
+  assert.match(p.document.getElementById('drwInlineRelatedMount').textContent, /Title chosen/);
+});
+
+test('switching runs dispatches immediately and discards an outstanding reference response', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const data = { ...emptyState(), activeRun: { runId: 'main', papers: [paper('A')] } };
+  p.updatePanelData(data);
+  p.document.querySelector('#mainPapersList .rel-quick-btn').click();
+  await flush();
+  const first = tools(p).at(-1);
+  const loaded = p.callTool('manage_runs', { operation: 'load', runId: 'other' });
+  await flush();
+  assert.equal(tools(p).length, 2);
+  answer(p, { ...data, activeRun: { runId: 'other', papers: [] } });
+  await loaded;
+  p.reply(first, { structuredContent: { ...data, subRun: { runId: 'late', papers: [] } } });
+  await flush();
+  assert.equal(p.state.panelData.activeRun.runId, 'other');
+});

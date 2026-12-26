@@ -242,9 +242,7 @@
 
 ## 安装
 
-1.10.4 fix：修复 DeepSeek Harness 工具批处理报错及面板操作刷入聊天记录，补全 Zotero 工具摘要，并支持长文件分段读取以减少上下文占用。检索记录与收藏仍保存在插件数据目录，新对话可继续读取。
-
-1.10.4 的完整插件包含 **3 个技能、统一 CLI `scripts/sanmu.mjs` 和 24 个 MCP 工具**，在 DeepSeek Harness 中通过原生入口复用完整 ZCode 工作台，在其他终端宿主中提供浏览器工作台。通用运行环境为 **Node.js ≥22.20、Python ≥3.10**；从 GitHub 安装还需 Git。支持 DSH 0.2.1-rc.3 桌面端及其 Electron Node.js 22.20.0。下载版本以 [Release 页面](https://github.com/luffysolution-svg/sanmu-skills/releases/latest)实际提供的资产为准。
+完整插件包含 **3 个技能、统一 CLI 和 24 个 MCP 工具**。ZCode 和 DeepSeek Harness 内嵌同一工作台，其他终端宿主可打开浏览器工作台。需要 **Node.js ≥22.20、Python ≥3.10**，从 GitHub 安装还需 Git。下载见 [最新 Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest)。
 
 ### 安装渠道一览
 
@@ -271,7 +269,7 @@
 请帮我安装并配置三木的 sanmu-skills：
 https://github.com/luffysolution-svg/sanmu-skills
 
-1. 检查 Git、Node.js ≥22.20、Python ≥3.10；支持 DSH 0.2.1-rc.3 的 Electron Node.js 22.20.0。
+1. 检查 Git、Node.js ≥22.20、Python ≥3.10。
    已有安装时先检查本地修改，按当前宿主选择一种完整安装方式：
    Claude Code：claude plugin install sanmu-skills --marketplace luffysolution-svg/sanmu-skills
    Codex：codex plugin marketplace add luffysolution-svg/sanmu-skills && codex plugin add sanmu-skills@sanmu-skills
@@ -331,7 +329,7 @@ pi install git:github.com/luffysolution-svg/sanmu-skills
 
 ### DeepSeek Harness（DSH）
 
-支持 **DSH 0.2.1-rc.3 桌面端**，兼容其 Electron 内置的 **Node.js 22.20.0**；独立 Node.js 环境需 **≥22.20**，文档解析另需 Python ≥3.10。
+已验证 **DSH 0.2.1-rc.3、0.2.2-rc.5、0.3.0-rc.5** 等运行时。兼容范围见 [package.json](package.json) 的 `engines.dsh`。独立 Node.js 环境需 **≥22.20**，文档解析另需 Python ≥3.10。
 
 #### 桌面端安装
 
