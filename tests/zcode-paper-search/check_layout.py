@@ -36,7 +36,7 @@ addEventListener("message", ({source, data: req}) => {
 MEASURE = """() => {
   const rect = selector => document.querySelector(selector).getBoundingClientRect();
   const edge = rect('#tab-search .card');
-  const controls = ['#qTopicSort', '#qSearchYearFrom', '#qSearchYearTo', '#qSearchLimit', '#btnExecSearch'];
+  const controls = ['#qTopicSort', '#qSearchYearFrom', '#qSearchYearTo', '#qSearchLimit'];
   const buttons = [...document.querySelectorAll('.tab-btn, #searchModeBar button, #btnExecSearch')];
   return {
     overflow: document.documentElement.scrollWidth - innerWidth,
@@ -45,6 +45,7 @@ MEASURE = """() => {
     heights: controls.map(s => rect(s).height),
     clipped: buttons.filter(b => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1)
                     .map(b => b.textContent.trim()),
+    queryHeights: ['#qSearch', '#btnExecSearch'].map(s => rect(s).height),
     font: getComputedStyle(document.body).fontFamily,
     wrapped: buttons.filter(b => [...b.childNodes].some(n => {
       if (n.nodeType !== Node.TEXT_NODE || !n.textContent.trim()) return false;
@@ -133,12 +134,19 @@ def main():
         frame = page.frame_locator("iframe")
         frame.locator("#btnJumpFullResults").wait_for()
         frame.locator("#qSearch").fill("single atom nickel photocatalytic hydrogen evolution")
+        if frame.locator("#filterToggle").count():
+            frame.locator("#filterToggle").click()
         for width in (1440, 960, 959, 768, 720, 719, 390, 320):
             page.set_viewport_size({"width": width, "height": 900})
             metrics[width] = frame.locator("body").evaluate(MEASURE)
-            if width in (1440, 390):
-                page.screenshot(path=args.out / f"search-{width}.png", animations="disabled")
+            if width in (1440, 768, 390):
+                page.screenshot(path=args.out / f"filters-{width}.png", animations="disabled")
         if not args.measure_only:
+            frame.locator("#filterToggle").click()
+            for width in (1440, 768, 390):
+                page.set_viewport_size({"width": width, "height": 900})
+                frame.locator("#qSearch").focus()
+                page.screenshot(path=args.out / f"search-{width}.png", animations="disabled")
             page.set_viewport_size({"width": 1440, "height": 900})
             frame.locator("#btnJumpFullResults").press("Enter")
             frame.locator("#mainPapersList").wait_for()
@@ -167,6 +175,7 @@ def main():
             left, right = row["margins"]
             assert abs(left - right) < 1 and left >= 12, (width, row)
             assert row["overflow"] == row["navScroll"] == 0 and not row["clipped"] and not row["wrapped"], (width, row)
+            assert min(row["queryHeights"]) >= 44, (width, row)
             assert min(row["heights"]) >= 36, (width, row)
             assert "Times New Roman" not in row["font"], (width, row)
             if width >= 720:

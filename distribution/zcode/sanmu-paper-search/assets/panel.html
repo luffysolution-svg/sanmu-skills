@@ -8,15 +8,15 @@
   <style>
     :root {
       --bg-primary: var(--color-background-primary, #ffffff);
-      --bg-secondary: var(--color-background-secondary, #f6f8fa);
+      --bg-secondary: var(--color-background-secondary, #f8f9fb);
       --bg-tertiary: var(--color-background-tertiary, #eef1f5);
-      --text-primary: var(--color-text-primary, #1f2328);
-      --text-secondary: var(--color-text-secondary, #57606a);
-      --text-tertiary: var(--color-text-tertiary, #6e7781);
+      --text-primary: var(--color-text-primary, #16191e);
+      --text-secondary: var(--color-text-secondary, #545d69);
+      --text-tertiary: var(--color-text-tertiary, #65707c);
       --border-primary: var(--color-border-primary, #d0d7de);
       --border-secondary: var(--color-border-secondary, #e5e9f0);
-      --accent: #0969da;
-      --accent-soft: rgba(9, 105, 218, 0.1);
+      --accent: #174fc7;
+      --accent-soft: rgba(23, 79, 199, .08);
       --success: #1a7f37;
       --success-soft: rgba(26, 127, 55, 0.12);
       --warning: #9a6700;
@@ -25,11 +25,11 @@
       --danger-soft: rgba(207, 34, 46, 0.12);
       --purple: #8250df;
       --purple-soft: rgba(130, 80, 223, 0.12);
-      --radius-sm: 6px;
-      --radius-md: 8px;
-      --radius-lg: 10px;
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       --type-caption: 12px;
       --type-body: 13px;
       --type-input: 14px;
@@ -46,26 +46,30 @@
       --control-lg: 44px;
       --gutter: var(--space-6);
       --panel-pad: var(--space-6);
-      --content-max: 1160px;
-      --mode-width: 208px;
+      --content-max: 1040px;
+      --font-display: "Songti SC", "STSong", "Noto Serif CJK SC", SimSun, serif;
+      --type-display: 32px;
+      --space-8: 32px;
+      --motion: 180ms;
+      --ease: cubic-bezier(.22, .82, .28, 1.04);
       --on-accent: #fff;
-      --glass-radius: 20px;
-      --glass-fill: rgba(205, 221, 237, .44);
+      --glass-radius: 28px;
+      --glass-fill: rgba(226, 231, 238, .58);
       --glass-edge: rgba(255, 255, 255, .92);
       --glass-active: rgba(255, 255, 255, .72);
-      --glass-shadow: rgba(36, 73, 112, .14);
+      --glass-shadow: rgba(27, 46, 73, .19);
     }
     [data-theme="dark"] {
-      --bg-primary: var(--color-background-primary, #0d1117);
-      --bg-secondary: var(--color-background-secondary, #161b22);
+      --bg-primary: var(--color-background-primary, #090b0f);
+      --bg-secondary: var(--color-background-secondary, #13161b);
       --bg-tertiary: var(--color-background-tertiary, #21262d);
       --text-primary: var(--color-text-primary, #e6edf3);
-      --text-secondary: var(--color-text-secondary, #8b949e);
+      --text-secondary: var(--color-text-secondary, #a7afbb);
       --text-tertiary: var(--color-text-tertiary, #6e7681);
       --border-primary: var(--color-border-primary, #30363d);
       --border-secondary: var(--color-border-secondary, #21262d);
-      --accent: #58a6ff;
-      --on-accent: #0d1117;
+      --accent: #8bbaff;
+      --on-accent: #090b0f;
       --glass-fill: rgba(35, 49, 66, .62);
       --glass-edge: rgba(222, 240, 255, .17);
       --glass-active: rgba(50, 69, 91, .78);
@@ -120,9 +124,9 @@
       flex-wrap: wrap;
       min-width: 0;
     }
-    .topbar { gap: var(--space-4); }
+    .topbar { gap: var(--space-4); width: min(100%, 880px); margin-inline: auto; }
     .brand { margin-right: auto; }
-    .brand-logo { width: 32px; height: 32px; }
+    .brand-logo { width: 28px; height: 28px; }
     .brand-title { font-size: var(--type-title); margin: 0; }
     .brand-sub, .save-dir-bar {
       font-size: var(--type-caption);
@@ -206,16 +210,27 @@
       color: var(--purple);
       border-color: rgba(130, 80, 223, 0.35);
     }
-    /* A single glass navigation layer. The text and form surfaces stay opaque. */
+    /* Navigation stays a single continuous control in a narrow host. */
     .tabs {
+      position: relative;
       display: grid;
       grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: var(--space-1);
-      margin-bottom: var(--space-6);
       padding: var(--space-1);
+      margin: 0 auto var(--space-6);
+      max-width: 880px;
+      border-radius: var(--glass-radius);
       background: var(--bg-secondary);
       border: 1px solid var(--border-secondary);
-      border-radius: var(--glass-radius);
+      isolation: isolate;
+    }
+    @supports (backdrop-filter: blur(1px)) {
+      .tabs {
+        background: var(--glass-fill);
+        backdrop-filter: blur(18px) saturate(120%);
+        border-color: var(--glass-edge);
+        box-shadow: 0 1px 3px var(--glass-shadow), 0 8px 24px -12px var(--glass-shadow),
+                    inset 0 0 0 1px var(--glass-edge);
+      }
     }
     .tab-btn, .mode-chip {
       display: inline-flex;
@@ -228,109 +243,147 @@
       cursor: pointer;
       min-width: 0;
       font-size: var(--type-body);
-      font-weight: 600;
-      border: 1px solid transparent;
-      transition: background-color .16s, color .16s, box-shadow .16s;
+      font-weight: 500;
+      border: 0;
     }
     .tab-btn {
+      position: relative;
       min-height: var(--control-lg);
       border-radius: calc(var(--glass-radius) - var(--space-1));
     }
     .tab-btn span {
-      font-size: var(--type-caption);
-      font-weight: 400;
+      font: var(--type-caption) var(--font-mono);
       font-variant-numeric: tabular-nums;
     }
-    .tab-btn:hover, .mode-chip:hover { color: var(--text-primary); background-color: var(--bg-tertiary); }
+    .tab-btn:hover, .mode-chip:hover { color: var(--text-primary); background-color: var(--accent-soft); }
     .tab-btn.active, .mode-chip.active {
+      font-weight: 600;
       color: var(--accent);
-      background-color: var(--bg-primary);
-      border-color: var(--border-primary);
+      background-color: var(--glass-active);
+      box-shadow: 0 1px 5px var(--glass-shadow);
     }
-    @supports (backdrop-filter: blur(1px)) {
-      .tabs {
-        background: linear-gradient(115deg, var(--glass-edge), transparent 26%, var(--glass-fill) 72%, transparent),
-                    linear-gradient(176deg, transparent 50%, var(--glass-edge) 80%, transparent),
-                    var(--glass-fill);
-        backdrop-filter: blur(18px) saturate(140%);
-        border-color: var(--glass-edge);
-        box-shadow: 0 0 0 1px var(--glass-shadow), 0 5px 16px -7px var(--glass-shadow),
-                    inset 0 -2px 4px var(--glass-shadow), inset 0 2px 2px var(--glass-edge);
-      }
-      .tab-btn.active, .mode-chip.active {
-        background: linear-gradient(160deg, var(--glass-edge), transparent 46%, var(--glass-active)),
-                    var(--glass-active);
-        border-color: var(--glass-edge);
-        box-shadow: 0 1px 4px var(--glass-shadow), inset 0 1px 2px var(--glass-edge),
-                    inset 0 -1px 2px var(--glass-shadow);
-      }
+    #landscape { mask-image: linear-gradient(90deg, transparent, #000 26%, #000 95%, transparent); }
+    .tab-btn.active .ui-icon { stroke-width: 2.2; }
+    #navLens { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
+    .tabs.optical .tab-btn.active { background: transparent; box-shadow: none; }
+    button, .btn, summary {
+      transition: transform var(--motion) var(--ease), color var(--motion), background-color var(--motion),
+                  border-color var(--motion), box-shadow var(--motion);
     }
+    button:active:not(:disabled), summary:active { transform: scale(.97); }
+    .tab-pane:not(.hidden), .mode-form:not(.hidden), dialog[open], #configPanel:not(.hidden) {
+      animation: reveal var(--motion) var(--ease);
+    }
+    @keyframes reveal { from { opacity: .32; transform: translateY(3px); } }
     .card {
-      background: var(--bg-secondary);
+      background: var(--bg-primary);
       border: 1px solid var(--border-secondary);
-      border-radius: var(--radius-md);
-      padding: var(--space-3);
+      border-radius: var(--radius-lg);
+      padding: var(--panel-pad);
     }
     .card-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: var(--space-2);
-      margin-bottom: var(--space-2);
+      margin-bottom: var(--space-4);
       flex-wrap: wrap;
     }
-    .card-title { font-size: var(--type-body); font-weight: 700; margin: 0; }
-    .search-layout {
-      display: grid;
-      grid-template-columns: var(--mode-width) minmax(0, 1fr);
-      padding: 0;
-      border-radius: var(--radius-lg);
-      background: var(--bg-primary);
-    }
-    .mode-bar {
-      display: grid;
-      gap: var(--space-1);
-      align-content: start;
-      margin-bottom: var(--space-2);
-    }
-    #searchModeBar {
-      background: var(--bg-secondary);
-      border-radius: var(--radius-lg) 0 0 var(--radius-lg);
-      border-right: 1px solid var(--border-secondary);
-      padding: var(--space-4);
-      margin: 0;
-    }
-    .mode-chip { border-radius: var(--radius-md); min-height: var(--control); }
-    #searchModeBar .mode-chip {
-      text-align: left;
-      justify-content: flex-start;
-      padding: var(--space-3);
-    }
-    .mode-form { padding: var(--panel-pad); min-width: 0; align-self: center; }
-    #form-search .form-grid { gap: var(--space-5); }
-    .query-heading {
+    .card-title { font-size: var(--type-heading); font-weight: 600; margin: 0; }
+    #tab-search { max-width: 880px; margin-inline: auto; }
+    .search-layout { padding: 0; border: 0; background: transparent; }
+    .frontispiece {
+      position: relative;
       display: flex;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: var(--space-1) var(--space-3);
-      margin-bottom: var(--space-2);
+      align-items: end;
+      justify-content: space-between;
+      min-height: 128px;
+      margin-bottom: var(--space-3);
+      border-bottom: 1px solid var(--border-secondary);
     }
-    .field .query-heading label { color: var(--text-primary); font-weight: 700; font-size: var(--type-heading); }
-    .query-heading span { color: var(--text-secondary); font-size: var(--type-caption); }
-    #qSearch { font-size: var(--type-input); min-height: var(--control-lg); padding-inline: var(--space-3); }
+    .frontispiece h2 {
+      margin: 0 0 var(--space-5);
+      font: 600 var(--type-display)/1.35 var(--font-display);
+      letter-spacing: .06em;
+    }
+    #landscape {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: min(65%, 480px);
+      height: auto;
+      pointer-events: none;
+      color: var(--text-primary);
+    }
+    .mode-bar { display: grid; gap: var(--space-1); margin-bottom: var(--space-2); }
+    .mode-chip { border-radius: var(--radius-md); min-height: var(--control); }
+    #searchModeBar {
+      display: flex;
+      gap: var(--space-5);
+      margin-bottom: var(--space-4);
+    }
+    #searchModeBar .mode-chip {
+      position: relative;
+      padding: var(--space-1) 0;
+      background: transparent;
+      box-shadow: none;
+      font-size: var(--type-input);
+    }
+    #searchModeBar .mode-chip:hover { color: var(--accent); }
+    #searchModeBar .active { color: var(--text-primary); }
+    #searchModeBar .active::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 2px;
+      background: currentColor;
+    }
+    .mode-form { min-width: 0; }
+    #form-epmc .checkbox-group { flex: 1 1 360px; }
+    #form-epmc .epmc-submit { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: flex-end; }
+    .mode-form .form-grid, #configPanel .form-grid { gap: var(--space-4); }
+    .query-box {
+      display: flex;
+      align-items: center;
+      padding: var(--space-2);
+      gap: var(--space-2);
+      border: 1px solid var(--border-primary);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 3px 12px -6px var(--glass-shadow);
+      background: var(--bg-primary);
+      transition: border-color var(--motion), box-shadow var(--motion);
+    }
+    .query-box:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    #qSearch {
+      flex: 1;
+      border: 0;
+      padding: var(--space-2);
+      font-size: var(--type-heading);
+      min-height: var(--control-lg);
+      box-shadow: none;
+    }
+    #btnExecSearch { border-radius: var(--radius-md); min-height: var(--control-lg); padding-inline: var(--space-5); gap: var(--space-2); }
+    #form-search .form-grid { gap: var(--space-3); }
+    #form-search .checkbox-group { gap: var(--space-4); }
+    #form-search .checkbox-label { min-height: var(--control-sm); gap: 6px; color: var(--text-secondary); }
+    .query-options { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+    .query-options .btn { background: transparent; border-color: transparent; color: var(--text-secondary); }
+    .query-options .btn.has-filters { box-shadow: inset 0 -2px var(--accent); }
+    .query-options .btn[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft); }
     .search-filters {
       display: grid;
       gap: var(--space-3);
-      grid-template-columns: minmax(128px, 1.4fr) repeat(3, minmax(0, 1fr)) auto;
+      grid-template-columns: minmax(128px, 1.4fr) repeat(3, minmax(0, 1fr));
       align-items: end;
     }
     .search-filters .field { min-width: 0; }
-    .search-filters input, .search-filters select, #btnExecSearch { min-height: var(--control); }
-    #btnExecSearch { padding-inline: var(--space-5); gap: var(--space-2); }
-    .source-label { color: var(--text-secondary); font-size: var(--type-caption); font-weight: 600; }
-    #quickStatusBarCard {
-      margin-top: var(--space-6);
-      cursor: pointer;
+    .search-filters input, .search-filters select { min-height: var(--control); }
+    .search-filters:not(.hidden) { animation: reveal var(--motion) var(--ease); }
+    #quickStatusBarCard, .sample-heading {
+      margin-top: var(--space-8);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -339,22 +392,23 @@
       padding-bottom: var(--space-3);
       border-bottom: 1px solid var(--border-primary);
     }
+    #quickStatusBarCard { cursor: pointer; }
     .batch-links, .batch-title {
       display: flex;
       align-items: center;
       gap: var(--space-3);
       flex-wrap: wrap;
     }
-    .batch-title strong { font-size: var(--type-heading); }
-    .batch-title span, .batch-paper span { font-size: var(--type-caption); color: var(--text-secondary); }
-    .batch-paper {
+    .batch-title strong { font-size: var(--type-heading); font-weight: 600; }
+    .batch-title span, .batch-paper span, .sample-query span, .sample-heading { font-size: var(--type-caption); color: var(--text-secondary); }
+    .batch-paper, .sample-query {
       width: 100%;
       display: grid;
       align-items: baseline;
       grid-template-columns: 4ch minmax(0, 1fr) minmax(0, 26%);
       text-align: left;
       gap: var(--space-5);
-      padding: var(--space-4) 0;
+      padding: var(--space-5) 0;
       border: 0;
       border-bottom: 1px solid var(--border-secondary);
       background: transparent;
@@ -362,9 +416,16 @@
       color: var(--text-primary);
       font-size: var(--type-input);
     }
-    .batch-paper:hover, .batch-paper:focus-visible { color: var(--accent); }
+    .sample-query:hover, .sample-query:focus-visible, .batch-paper:hover, .batch-paper:focus-visible { color: var(--accent); }
     .batch-paper span:last-child { text-align: right; }
-    .batch-paper span:first-child { font-variant-numeric: tabular-nums; }
+    .batch-paper span:first-child { font-family: var(--font-mono); }
+    .batch-links .btn { border: 0; background: transparent; font-weight: 500; }
+    #btnJumpFullResults { color: var(--accent); }
+    .sample-list .sample-query { grid-template-columns: 6ch minmax(0, 1fr) auto; align-items: center; }
+    .sample-list .ui-icon { color: var(--text-secondary); }
+    .sample-heading { font-weight: 500; }
+    .sample-list:has(+ #searchTabQuickResults:not(:empty)),
+    #tab-search:has(#form-search.hidden) .sample-list { display: none; }
     .form-grid {
       display: flex;
       flex-direction: column;
@@ -1049,44 +1110,65 @@
       flex-wrap: wrap;
       gap: 6px;
     }
-    @media (min-width: 720px) and (min-height: 600px) {
+    @media (min-height: 560px) {
       .tabs { position: sticky; top: var(--space-2); z-index: 5; }
-      html { scroll-padding-top: 72px; }
+      html { scroll-padding-top: 84px; }
     }
     @media (max-width: 959px) {
-      .search-layout { grid-template-columns: minmax(0, 1fr); }
-      #searchModeBar {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-        border-right: 0;
-        border-bottom: 1px solid var(--border-secondary);
-        padding: var(--space-2);
-      }
-      #searchModeBar .mode-chip { justify-content: center; padding: var(--space-2) var(--space-1); }
-      #searchModeBar .ui-icon, .tab-btn .ui-icon { display: none; }
       .tab-btn { padding-inline: var(--space-1); gap: var(--space-1); }
       .topbar { gap: var(--space-2); }
-      .save-dir-bar { order: 1; width: 100%; justify-content: space-between; }
+      .brand-sub { display: none; }
     }
     @media (max-width: 719px) {
-      :root { --gutter: var(--space-3); --panel-pad: var(--space-3); }
+      :root { --gutter: var(--space-4); --panel-pad: var(--space-3); --type-display: 25px; --glass-radius: 19px; }
       .app-shell { padding-block: var(--space-3); gap: var(--space-3); }
-      .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: var(--space-4); }
-      .tab-btn { padding: var(--space-1) 0; gap: var(--space-1); font-size: var(--type-caption); }
+      .brand-title { font-size: var(--type-heading); }
+      .brand-logo { width: 24px; height: 24px; }
+      .tabs { margin-bottom: var(--space-4); }
+      .tab-btn {
+        padding: var(--space-1) 0;
+        flex-direction: column;
+        gap: 2px;
+        min-height: 48px;
+        font-size: var(--type-caption);
+      }
+      .tab-btn span, #searchModeBar .ui-icon, #statusStrip #apiStatus, #btnExecSearch span { display: none; }
+      .frontispiece { min-height: clamp(76px, 19vw, 120px); margin-bottom: var(--space-2); }
+      .frontispiece h2 { margin-bottom: var(--space-3); }
+      #landscape { width: min(64%, 100% - 116px); }
       #form-search .checkbox-group { gap: var(--space-2); }
-      #form-search .source-label { flex-basis: 100%; }
-      #searchModeBar, .search-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      #searchModeBar .mode-chip:last-child, #btnExecSearch { grid-column: 1 / -1; }
-      #statusStrip, .save-dir-bar { width: 100%; justify-content: space-between; gap: var(--space-1); }
-      #globalZoteroColSelect { max-width: min(142px, 42vw); }
-      #form-search .form-grid { gap: var(--space-3); }
-      .batch-paper { grid-template-columns: 4ch minmax(0, 1fr); gap: var(--space-1) var(--space-3); }
+      #form-search .checkbox-label { gap: var(--space-1); }
+      .search-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #searchModeBar { justify-content: space-between; gap: var(--space-1); margin-bottom: var(--space-3); }
+      #searchModeBar .mode-chip { padding: var(--space-1); font-size: var(--type-body); }
+      .query-box { padding: 5px; }
+      #qSearch { font-size: var(--type-input); }
+      #btnExecSearch { width: var(--control-lg); padding: 0; }
+      #btnExecSearch .ui-icon { width: 20px; height: 20px; }
+      #statusStrip, .save-dir-bar { gap: var(--space-1); }
+      #globalZoteroColSelect { max-width: min(156px, 44vw); }
+      #form-search .form-grid { gap: var(--space-2); }
+      .batch-paper, .sample-query { grid-template-columns: 4ch minmax(0, 1fr); gap: var(--space-1) var(--space-3); padding: var(--space-4) 0; }
       .batch-paper span:last-child { grid-column: 2; text-align: left; }
+      .batch-title { flex-direction: column; align-items: start; gap: var(--space-1); }
+      .batch-links { gap: var(--space-2); }
+      .batch-links .btn { padding: 0; }
       .btn { white-space: normal; max-width: 100%; }
     }
+    @media (max-width: 420px) {
+      #statusStrip #zoteroStatus, .query-options .btn span { display: none; }
+      .query-options .btn { padding-inline: var(--space-1); }
+    }
+    @media (max-width: 359px) {
+      :root { --gutter: var(--space-3); }
+      #form-search .checkbox-group { gap: var(--space-1); }
+      #form-search .checkbox-label { gap: 2px; }
+      #searchModeBar .mode-chip { font-size: var(--type-caption); }
+    }
     @media (pointer: coarse) {
-      .tab-btn, .mode-chip, .search-filters :is(button, input, select), #btnExecSearch,
-      #statusStrip button, .save-dir-bar button, #globalZoteroColSelect { min-height: var(--control-lg); }
+      .mode-chip, .search-filters :is(button, input, select), #btnExecSearch,
+      #statusStrip button, .save-dir-bar button, #globalZoteroColSelect,
+      #form-search .checkbox-label, .query-options .btn { min-height: var(--control-lg); }
     }
     @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
       .tabs, .tab-btn.active, .mode-chip.active {
@@ -1095,10 +1177,12 @@
         background: var(--bg-secondary);
         border-color: var(--border-primary);
       }
-      .tab-btn.active, .mode-chip.active { background: var(--bg-primary); border-color: currentColor; }
+      .tab-btn.active, .mode-chip.active { background: var(--bg-primary); font-weight: 700; }
+      .tab-btn.active { border: 1px solid var(--border-primary); }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; animation: none !important; }
+      button:active:not(:disabled), summary:active { transform: none; }
     }
     .hidden { display: none !important; }
   </style>
@@ -1163,6 +1247,7 @@ SOFTWARE.
     <symbol id="ui-pen-tool" viewBox="0 0 24 24"><path d="m18 13-.654-4.736a4 4 0 0 0-2.756-3.266l-9.163-2.9a2 2 0 0 0-2.017.493l-.82.819a2 2 0 0 0-.492 2.017l2.9 9.163a4 4 0 0 0 3.266 2.756L13 18" /> <path d="M18.648 12.352a1.205 1.205 0 0 1 1.704 0l1.296 1.296a1.205 1.205 0 0 1 0 1.704l-6.296 6.296a1.205 1.205 0 0 1-1.704 0l-1.296-1.296a1.205 1.205 0 0 1 0-1.704z" /> <path d="m3 3 6.586 6.586" /> <circle cx="11" cy="11" r="2" /></symbol>
     <symbol id="ui-settings-2" viewBox="0 0 24 24"><path d="M14 17H5" /> <path d="M19 7h-9" /> <circle cx="17" cy="17" r="3" /> <circle cx="7" cy="7" r="3" /></symbol>
     <symbol id="ui-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol>
+    <symbol id="ui-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10" /> <path d="M7 17 17 7" /></symbol>
   </svg>
   <div class="app-shell" id="appRoot">
     <!-- Top Header & Compact Status Strip -->
@@ -1180,16 +1265,6 @@ SOFTWARE.
         </svg>
         <h1 class="brand-title">三木文献检索</h1>
         <span class="brand-sub">v1.10.4</span>
-      </div>
-      <div class="save-dir-bar">
-        <div id="zoteroTargetColWrap">
-          <label for="globalZoteroColSelect">Zotero 分类</label>
-          <select id="globalZoteroColSelect">
-            <option value="">我的文库 (根目录)</option>
-          </select>
-          <button class="hidden" id="btnGlobalUndoZotero" title="撤销最近一次导入到 Zotero 的文献条目">撤销上次导入</button>
-        </div>
-        <button id="btnOpenSaveDir" title="在系统资源管理器中打开 PDF/SI 默认下载目录"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-folder-open"/></svg>下载目录</button>
       </div>
       <div class="status-strip" id="statusStrip">
         <button class="hidden" data-cfg-pill="1" aria-controls="configPanel" aria-expanded="false" id="pythonStatus">缺少 Python</button>
@@ -1216,6 +1291,16 @@ SOFTWARE.
         <button class="btn sm" id="btnCloseConfig">收起</button>
       </div>
       <div class="form-grid">
+        <div class="save-dir-bar">
+          <div id="zoteroTargetColWrap">
+            <label for="globalZoteroColSelect">Zotero 分类</label>
+            <select id="globalZoteroColSelect">
+              <option value="">我的文库 (根目录)</option>
+            </select>
+            <button class="hidden" id="btnGlobalUndoZotero" title="撤销最近一次导入到 Zotero 的文献条目">撤销上次导入</button>
+          </div>
+          <button id="btnOpenSaveDir" title="在系统资源管理器中打开 PDF/SI 默认下载目录"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-folder-open"/></svg>下载目录</button>
+        </div>
         <div class="api-fields" id="apiFields"></div>
         <div class="form-row">
           <div class="field">
@@ -1249,34 +1334,37 @@ SOFTWARE.
     <div id="mainViewContainer">
       <!-- Main Navigation Tabs -->
       <nav class="tabs" aria-label="文献工作台">
-        <button class="tab-btn active" data-tab="search" aria-pressed="true" aria-controls="tab-search"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-search"/></svg>检索发现</button>
-        <button class="tab-btn" data-tab="results" aria-pressed="false" aria-controls="tab-results"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-files"/></svg>检索结果 <span id="tabCountResults">0</span></button>
-        <button class="tab-btn" data-tab="graph" aria-pressed="false" aria-controls="tab-graph"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-network"/></svg>关系图谱 <span id="tabCountGraph">0</span></button>
-        <button class="tab-btn" data-tab="basket" aria-pressed="false" aria-controls="tab-basket"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-bookmark"/></svg>收藏篮 <span id="tabCountBasket">0</span></button>
-        <button class="tab-btn" data-tab="runs" aria-pressed="false" aria-controls="tab-runs"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-history"/></svg>搜索历史 <span id="tabCountRuns">0</span></button>
-        <button class="tab-btn" data-tab="doc2md" aria-pressed="false" aria-controls="tab-doc2md"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-file-text"/></svg>文档解析 <span id="tabCountDoc2md">0</span></button>
+        <canvas id="navLens" aria-hidden="true"></canvas>
+        <button class="tab-btn active" data-tab="search" aria-pressed="true" aria-controls="tab-search" title="检索发现"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-search"/></svg>检索</button>
+        <button class="tab-btn" data-tab="results" aria-pressed="false" aria-controls="tab-results" title="检索结果"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-files"/></svg>结果<span id="tabCountResults">0</span></button>
+        <button class="tab-btn" data-tab="graph" aria-pressed="false" aria-controls="tab-graph" title="关系图谱"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-network"/></svg>图谱<span id="tabCountGraph">0</span></button>
+        <button class="tab-btn" data-tab="basket" aria-pressed="false" aria-controls="tab-basket" title="收藏篮"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-bookmark"/></svg>收藏<span id="tabCountBasket">0</span></button>
+        <button class="tab-btn" data-tab="runs" aria-pressed="false" aria-controls="tab-runs" title="搜索历史"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-history"/></svg>历史<span id="tabCountRuns">0</span></button>
+        <button class="tab-btn" data-tab="doc2md" aria-pressed="false" aria-controls="tab-doc2md" title="文档解析"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-file-text"/></svg>解析<span id="tabCountDoc2md">0</span></button>
       </nav>
 
       <!-- TAB 1: SEARCH & DISCOVERY -->
       <div id="tab-search" class="tab-pane">
         <div class="card search-layout">
+          <div class="frontispiece">
+            <h2>文献检索</h2>
+            <canvas id="landscape" aria-hidden="true" width="1440" height="375"></canvas>
+          </div>
           <div class="mode-bar" id="searchModeBar" role="group" aria-label="检索方式">
-            <button class="mode-chip active" data-mode="search" aria-pressed="true" aria-controls="form-search" title="关键词与 DOI、arXiv、PMID 等论文标识符"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-scan-search"/></svg>主题与 DOI</button>
-            <button class="mode-chip" data-mode="serper" aria-pressed="false" aria-controls="form-serper" title="SciVerse、谷歌学术、专利与 AI 语义检索"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-globe"/></svg>扩展检索</button>
-            <button class="mode-chip" data-mode="author" aria-pressed="false" aria-controls="form-author" title="按学者或论文查找代表作"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-user-round"/></svg>学者代表作</button>
-            <button class="mode-chip" data-mode="epmc" aria-pressed="false" aria-controls="form-epmc" title="通过 Europe PMC 获取全文与 SI"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-paperclip"/></svg>全文与补充材料</button>
-            <button class="mode-chip" data-mode="ai4s-studio" aria-pressed="false" aria-controls="form-ai4s-studio" title="科研绘图与自动引文"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-pen-tool"/></svg>绘图与自动引文</button>
+            <button class="mode-chip active" data-mode="search" aria-pressed="true" aria-controls="form-search" title="关键词与 DOI、arXiv、PMID 等论文标识符"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-scan-search"/></svg>主题 / DOI</button>
+            <button class="mode-chip" data-mode="serper" aria-pressed="false" aria-controls="form-serper" title="SciVerse、谷歌学术、专利与 AI 语义检索"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-globe"/></svg>扩展</button>
+            <button class="mode-chip" data-mode="author" aria-pressed="false" aria-controls="form-author" title="按学者或论文查找代表作"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-user-round"/></svg>学者</button>
+            <button class="mode-chip" data-mode="epmc" aria-pressed="false" aria-controls="form-epmc" title="通过 Europe PMC 获取全文与 SI"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-paperclip"/></svg>全文 / SI</button>
+            <button class="mode-chip" data-mode="ai4s-studio" aria-pressed="false" aria-controls="form-ai4s-studio" title="科研绘图与自动引文"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-pen-tool"/></svg>绘图 / 引文</button>
           </div>
 
           <!-- Mode 1: Smart Unified Topic Search & DOI/ID Lookup -->
           <div class="mode-form" id="form-search">
             <div class="form-grid">
-              <div class="field">
-                <div class="query-heading">
-                  <label for="qSearch">检索文献</label>
-                  <span id="queryHelp">输入英文关键词、DOI、arXiv 或 PMID，按 Enter 检索</span>
-                </div>
-                <input type="text" id="qSearch" aria-describedby="queryHelp" placeholder="例如 photocatalytic water splitting" />
+              <div class="query-box">
+                <input type="text" id="qSearch" aria-label="文献检索" aria-describedby="queryHelp" placeholder="英文关键词、DOI、arXiv 或 PMID" />
+                <span id="queryHelp" hidden>按 Enter 检索，也可填写下方示例或展开筛选。</span>
+                <button class="btn primary exec-btn" id="btnExecSearch" aria-label="开始检索" title="开始检索 (Enter)"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-search"/></svg><span>检索</span></button>
               </div>
               <div id="zhQueryNotice" class="notice warn hidden" style="margin-top:2px;">
                 <span style="flex:1; font-size:11.5px;">💡 检测到中文检索词：OpenAlex / S2 / Crossref 以英文题录为主，直接搜中文易漏检。建议：</span>
@@ -1285,15 +1373,15 @@ SOFTWARE.
                   <button type="button" class="btn sm" id="btnSwitchExaForZh">🌐 改用 Exa AI 语义直接搜中文</button>
                 </div>
               </div>
-              <div class="form-row">
+              <div class="query-options">
                 <div class="checkbox-group" role="group" aria-label="检索来源">
-                  <span class="source-label">检索来源</span>
                   <label class="checkbox-label"><input type="checkbox" class="src-chk" value="openalex" checked /> OpenAlex</label>
                   <label class="checkbox-label"><input type="checkbox" class="src-chk" value="semantic-scholar" checked /> Semantic Scholar</label>
                   <label class="checkbox-label"><input type="checkbox" class="src-chk" value="crossref" checked /> Crossref</label>
                 </div>
+                <button type="button" class="btn sm" id="filterToggle" aria-controls="queryFilters" aria-expanded="false" aria-label="筛选条件" title="排序、年份与每源条数"><svg class="ui-icon" aria-hidden="true"><use href="#ui-settings-2"/></svg><span>筛选</span></button>
               </div>
-              <div class="search-filters">
+              <div class="search-filters hidden" id="queryFilters">
                 <div class="field">
                   <label for="qTopicSort">排序方式</label>
                   <select id="qTopicSort">
@@ -1314,7 +1402,6 @@ SOFTWARE.
                   <label for="qSearchLimit">每源条数 (1-20)</label>
                   <input type="number" id="qSearchLimit" value="10" min="1" max="20" />
                 </div>
-                <button class="btn primary exec-btn" id="btnExecSearch"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-search"/></svg>开始检索</button>
               </div>
             </div>
           </div>
@@ -1513,9 +1600,9 @@ SOFTWARE.
                   <label class="checkbox-label"><input type="checkbox" id="qEpmcFulltext" /> 收录免费全文</label>
                   <label class="checkbox-label"><input type="checkbox" id="qEpmcPreprints" /> 仅看预印本</label>
                 </div>
-                <div style="display:flex; gap:8px; align-items:flex-end;">
-                  <div class="field" style="max-width:110px;">
-                    <label>条数 (1-20)</label>
+                <div class="epmc-submit">
+                  <div class="field" style="flex:0 0 110px;">
+                    <label for="qEpmcLimit">条数 (1-20)</label>
                     <input type="number" id="qEpmcLimit" value="10" min="1" max="20" />
                   </div>
                   <div class="field" style="flex:0 0 auto;justify-content:flex-end;">
@@ -1623,6 +1710,12 @@ SOFTWARE.
         </div>
 
         <!-- Quick Preview of Current Active Run inside Search Tab -->
+        <section class="sample-list" aria-label="检索示例">
+          <h3 class="sample-heading">检索示例 <span>选择后填入检索框</span></h3>
+          <button type="button" class="sample-query" data-example="photocatalytic water splitting"><span>主题</span>photocatalytic water splitting<svg class="ui-icon" aria-hidden="true"><use href="#ui-arrow-up-right"/></svg></button>
+          <button type="button" class="sample-query" data-example="10.1038/nature14539"><span>DOI</span>10.1038/nature14539<svg class="ui-icon" aria-hidden="true"><use href="#ui-arrow-up-right"/></svg></button>
+          <button type="button" class="sample-query" data-example="arXiv:1706.03762"><span>arXiv</span>1706.03762<svg class="ui-icon" aria-hidden="true"><use href="#ui-arrow-up-right"/></svg></button>
+        </section>
         <div id="searchTabQuickResults"></div>
       </div>
 
@@ -1671,10 +1764,10 @@ SOFTWARE.
           </div>
           <div class="graph-legend">
             <span><i class="legend-dot" style="background:#8250df;"></i>🎯 中心/种子文献</span>
-            <span><i class="legend-dot" style="background:#0969da;"></i>⬅ 参考文献 (溯源)</span>
+            <span><i class="legend-dot" style="background:#174fc7;"></i>⬅ 参考文献 (溯源)</span>
             <span><i class="legend-dot" style="background:#1a7f37;"></i>➡ 施引文献 (最新)</span>
             <span><i class="legend-dot" style="background:#d29922;"></i>✨ 相似推荐</span>
-            <span><i class="legend-dot" style="background:#57606a;"></i>🔍 检索/收藏文献</span>
+            <span><i class="legend-dot" style="background:#545d69;"></i>🔍 检索/收藏文献</span>
             <span>🌉 双虚线紫环 = 桥梁文献 (Bridge) | 🏛 金虚线环 = 共被引基石 (Co-cited Hub) | ⭕ 金圈 = 📚 Zotero已收录 | ⭐ = 收藏篮</span>
           </div>
         </div>
@@ -2173,6 +2266,202 @@ SOFTWARE.
         });
       }
 
+      // The canvas refracts a procedural light field. The DOM retains the text, hit areas and focus.
+      function installNavLens() {
+        const canvas = document.getElementById("navLens");
+        if (!window.matchMedia || !canvas.getContext || !window.ResizeObserver) return;
+        const nav = canvas.parentElement;
+        const staticMode = matchMedia("(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)");
+        let gl, program, sizeLoc, lensLoc, colorLoc, frame, last;
+        let width, height, radius, halfWidth, dark;
+        let x, target, pressure = 0, pressed = 0, light = 0, pointer = 0;
+        function init() {
+          gl = canvas.getContext("webgl2", { alpha: true, antialias: false, failIfMajorPerformanceCaveat: true });
+          if (!gl) return false;
+          program = gl.createProgram();
+          function compile(type, source) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, source);
+            gl.compileShader(shader);
+            gl.attachShader(program, shader);
+            gl.deleteShader(shader);
+          }
+          compile(gl.VERTEX_SHADER, `#version 300 es
+            out vec2 uv;
+            void main() {
+              uv = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+              gl_Position = vec4(uv * 2. - 1., 0., 1.);
+            }`);
+          compile(gl.FRAGMENT_SHADER, `#version 300 es
+            precision highp float;
+            in vec2 uv;
+            uniform vec2 size;
+            uniform vec4 lens;
+            uniform vec2 light;
+            out vec4 pixel;
+            float field(vec2 p) {
+              return .5 + .27 * sin(p.x * .05 + p.y * .09) + .23 * cos(p.y * .26 - p.x * .025);
+            }
+            void main() {
+              vec2 p = uv * size - vec2(lens.x, size.y * .5);
+              float r = lens.z;
+              vec2 q = abs(p) - vec2(lens.y, size.y * .5 - 4.) + r + lens.w * 1.5;
+              vec2 side = max(q, 0.);
+              float distanceToRim = r - length(side) - min(max(q.x, q.y), 0.);
+              if (distanceToRim < -1.) { pixel = vec4(0.); return; }
+              float bevel = exp(-max(0., distanceToRim) * .27);
+              vec2 normal = sign(p) * side / max(length(side), .001) * .95 * bevel;
+              vec3 ray = refract(vec3(0., 0., -1.), vec3(normal, sqrt(1. - dot(normal, normal))), .69);
+              vec2 offset = 42. * ray.xy;
+              vec2 pos = vec2(uv.x * size.x - light.x, p.y);
+              vec3 color = vec3(field(pos + offset * .96), field(pos + offset), field(pos + offset * 1.04));
+              float gloss = pow(max(0., dot(normal, vec2(-.6, .8))), 3.);
+              vec3 glass = mix(vec3(.975, .986, 1.), vec3(.165, .206, .267), light.y);
+              glass += (color - .5) * (.045 + bevel * .2) + gloss * .5 - .07 * bevel;
+              float a = smoothstep(-.6, .75, distanceToRim) * .95;
+              pixel = vec4(glass * a, a);
+            }`);
+          gl.linkProgram(program);
+          if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
+          gl.useProgram(program);
+          sizeLoc = gl.getUniformLocation(program, "size");
+          lensLoc = gl.getUniformLocation(program, "lens");
+          colorLoc = gl.getUniformLocation(program, "light");
+          return true;
+        }
+        function paint(now) {
+          frame = 0;
+          const t = 1 - Math.exp(-Math.min(now - last || 16, 40) / 52);
+          last = now;
+          x += (target - x) * t;
+          pressure += (pressed - pressure) * t;
+          light += (pointer - light) * t;
+          gl.uniform2f(sizeLoc, width, height);
+          gl.uniform4f(lensLoc, x, halfWidth, radius, pressure);
+          gl.uniform2f(colorLoc, light, dark);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          if (Math.abs(x - target) + Math.abs(pressure - pressed) + Math.abs(light - pointer) > .08) schedule();
+        }
+        function schedule() {
+          if (!frame && nav.classList.contains("optical")) frame = requestAnimationFrame(paint);
+        }
+        function reset() {
+          cancelAnimationFrame(frame);
+          frame = 0;
+          nav.classList.remove("optical");
+          canvas.hidden = true;
+          const active = nav.querySelector(".active");
+          if (staticMode.matches || !active?.offsetWidth || gl?.isContextLost()) return;
+          if (!gl && !init()) { gl = null; return; }
+          canvas.hidden = false;
+          width = nav.clientWidth;
+          height = nav.clientHeight;
+          const dpr = Math.min(devicePixelRatio, 2);
+          canvas.width = Math.round(width * dpr);
+          canvas.height = Math.round(height * dpr);
+          gl.viewport(0, 0, canvas.width, canvas.height);
+          halfWidth = active.offsetWidth / 2;
+          radius = Math.min(height / 2 - 4, parseFloat(getComputedStyle(active).borderRadius));
+          dark = Number(document.documentElement.dataset.theme === "dark");
+          x = target = active.offsetLeft + halfWidth;
+          pointer = light = x;
+          nav.classList.add("optical");
+          schedule();
+        }
+        nav.addEventListener("pointermove", e => { pointer = e.clientX - nav.getBoundingClientRect().left; schedule(); });
+        nav.addEventListener("pointerdown", () => { pressed = 1; schedule(); });
+        for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
+          nav.addEventListener(type, () => { pressed = 0; pointer = target; schedule(); });
+        }
+        new MutationObserver(() => {
+          const active = nav.querySelector(".active");
+          if (active) { target = active.offsetLeft + halfWidth; schedule(); }
+        }).observe(nav, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
+        new MutationObserver(reset).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+        new ResizeObserver(reset).observe(nav);
+        staticMode.addEventListener("change", reset);
+        canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); reset(); });
+        canvas.addEventListener("webglcontextrestored", () => { gl = null; reset(); });
+      }
+
+      // A small, deterministic two-ink landscape. No external image fetch in srcDoc.
+      function drawLandscape() {
+        const canvas = document.getElementById("landscape");
+        const ctx = canvas.getContext?.("2d");
+        if (!ctx) return;
+        const ink = getComputedStyle(canvas).color;
+        const blue = getComputedStyle(canvas).getPropertyValue("--accent");
+        let seed = 231;
+        const noise = () => (seed = 16807 * seed % 2147483647) / 2147483647;
+        ctx.save();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.scale(3, 3);
+        ctx.fillStyle = blue;
+        ctx.beginPath();
+        ctx.arc(296, 44, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ctx.strokeStyle = ink;
+        function line(x, y, dx, dy) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + dx, y + dy);
+          ctx.stroke();
+        }
+        // Broken hatching follows each ridge. Paint the farthest relief first.
+        function ridge(knots, density, tilt) {
+          let rough = 0;
+          for (let i = 1; i < knots.length; i++) {
+            const [x0, y0] = knots[i - 1];
+            const [x1, y1] = knots[i];
+            for (let x = x0; x < x1; x += .5) {
+              rough = rough * .95 + (noise() - .5) * 1.9;
+              const y = y0 + (y1 - y0) * (x - x0) / (x1 - x0) + rough;
+              ctx.globalAlpha = density * (.3 + noise() * .7);
+              ctx.fillRect(x, y, .65, .75);
+              for (let h = 0; h < 52; h += 1 + 3 * noise()) {
+                ctx.globalAlpha = density * noise() * Math.exp(-h / 14);
+                line(x + h * tilt, y + h, 2 * tilt, 2 + 1.5 * noise());
+              }
+            }
+          }
+        }
+        ctx.lineWidth = .45;
+        ridge([[0,116],[93,80],[126,84],[208,32],[222,40],[231,38],[293,82],[361,36],[380,49],[442,25],[480,43]], .38, -.65);
+        ridge([[0,121],[98,94],[150,104],[247,60],[309,90],[357,63],[428,93],[480,75]], .46, .52);
+        ridge([[127,126],[198,103],[220,104],[259,88],[278,91],[326,72],[400,101],[480,88]], .66, -.68);
+        function pine(x, y, height) {
+          ctx.lineWidth = Math.max(.45, height / 74);
+          ctx.globalAlpha = .85;
+          line(x, y, 0, -height);
+          for (let n = 0; n < height * 2; n++) {
+            const t = noise() * .85, side = n % 2 ? -1 : 1;
+            const length = (.025 + t * .22) * height * (.3 + .7 * noise());
+            const base = y - height * (1 - t);
+            ctx.globalAlpha = .48 + noise() * .5;
+            line(x, base, side * length, length * .58);
+            for (let j = 0; j < 6; j++) {
+              const d = noise() * length;
+              line(x + d * side, base + d * .58, side * height * .035, -noise() * height * .047);
+            }
+          }
+        }
+        for (let x = 286; x < 484; x += 1 + noise() * 4) {
+          const y = 127 - (x - 286) * .14 + Math.sin(x / 16) * 4;
+          pine(x, y, noise() * 16 + 4);
+          ctx.globalAlpha = .42;
+          line(x, y - 4, 0, 123 - y);
+        }
+        pine(386, 116, 64);
+        pine(414, 110, 93);
+        pine(437, 111, 54);
+        ctx.lineWidth = .5;
+        for (let i = 0; i < 600; i++) {
+          ctx.globalAlpha = noise() * .6;
+          line(noise() * 480, 107 + noise() * 18, noise() * 22, 0);
+        }
+        ctx.restore();
+      }
+
       function applyHostContext(ctx) {
         if (!ctx) return;
         const root = document.documentElement;
@@ -2182,6 +2471,7 @@ SOFTWARE.
         for (const [k, v] of Object.entries(vars)) {
           if (typeof v === "string") root.style.setProperty(k, v);
         }
+        drawLandscape();
       }
 
       window.addEventListener("message", (event) => {
@@ -4940,6 +5230,12 @@ SOFTWARE.
         }
       }
 
+      function setTabCount(id, count) {
+        const badge = document.getElementById(id);
+        badge.textContent = String(count);
+        badge.classList.toggle("hidden", !count);
+      }
+
       function renderActiveRun(bundle) {
         const headerEl = document.getElementById("activeRunHeader");
         const contentEl = document.getElementById("activeRunContent");
@@ -4950,7 +5246,7 @@ SOFTWARE.
           headerEl.innerHTML = `<div class="card"><p style="margin:0;color:var(--text-secondary);">暂无检索结果，请在「检索发现」标签页输入关键词或 DOI 开始检索。</p></div>`;
           contentEl.innerHTML = "";
           quickEl.innerHTML = "";
-          document.getElementById("tabCountResults").textContent = "0";
+          setTabCount("tabCountResults", 0);
           return;
         }
 
@@ -4974,7 +5270,7 @@ SOFTWARE.
                   : bundle.acquisition || r.draw_result || r.auto_cite_result || r.credits_balance || r.sciverse_content || r.sciverse_materials || r.sciverse_evidence?.length
                     ? 1
                     : 0;
-        document.getElementById("tabCountResults").textContent = String(totalCount);
+        setTabCount("tabCountResults", totalCount);
 
         const srcMap = r.source_status || r.source_statuses || {};
         const srcBadges = Object.entries(srcMap)
@@ -5841,10 +6137,10 @@ SOFTWARE.
 
       function roleColor(role) {
         if (role === "seed") return "#8250df";
-        if (role === "reference") return "#0969da";
+        if (role === "reference") return "#174fc7";
         if (role === "citation") return "#1a7f37";
         if (role === "recommendation") return "#d29922";
-        return "#57606a";
+        return "#545d69";
       }
 
       function computeNodeRadius(n) {
@@ -6121,14 +6417,14 @@ SOFTWARE.
           gEl.style.opacity = String(opacity);
 
           if (circleEl) {
-            const strokeColor = isSelected ? "#cf222e" : isHovered ? "#0969da" : n.inZotero ? "#d29922" : "#ffffff";
+            const strokeColor = isSelected ? "#cf222e" : isHovered ? "#174fc7" : n.inZotero ? "#d29922" : "#ffffff";
             const sw = isSelected ? 3.2 : isHovered ? 2.8 : n.inZotero ? 2.5 : 1.6;
             circleEl.setAttribute("stroke", strokeColor);
             circleEl.setAttribute("stroke-width", String(sw));
           }
           if (ringEl) {
             ringEl.setAttribute("opacity", isSelected || isHovered ? "0.42" : "0");
-            ringEl.setAttribute("stroke", isSelected ? "#cf222e" : "#0969da");
+            ringEl.setAttribute("stroke", isSelected ? "#cf222e" : "#174fc7");
           }
           if (textEl) {
             textEl.setAttribute("font-weight", isSelected || isHovered ? "700" : "500");
@@ -6156,7 +6452,7 @@ SOFTWARE.
           const stroke =
             e.type === "cites"
               ? isConnectedToFocus
-                ? "#0969da"
+                ? "#174fc7"
                 : "rgba(110,119,129,0.58)"
               : e.type === "similar"
                 ? "#d29922"
@@ -6506,14 +6802,14 @@ SOFTWARE.
           const stageDefs = [];
           if (validCols.length === 2) {
             stageDefs.push(
-              { icon: "🌱", name: "早期奠基与溯源", slice: [validCols[0]], color: "#0969da" },
+              { icon: "🌱", name: "早期奠基与溯源", slice: [validCols[0]], color: "#174fc7" },
               { icon: "🔥", name: "最新前沿跟进", slice: [validCols[1]], color: "#1a7f37" }
             );
           } else {
             const p1 = Math.max(1, Math.floor(validCols.length / 3));
             const p2 = Math.max(p1 + 1, Math.floor((validCols.length * 2) / 3));
             stageDefs.push(
-              { icon: "🌱", name: "早期奠基与溯源", slice: validCols.slice(0, p1), color: "#0969da" },
+              { icon: "🌱", name: "早期奠基与溯源", slice: validCols.slice(0, p1), color: "#174fc7" },
               { icon: "🚀", name: "快速演进发展期", slice: validCols.slice(p1, p2), color: "#8250df" },
               { icon: "🔥", name: "最新前沿与爆发", slice: validCols.slice(p2), color: "#1a7f37" }
             );
@@ -6778,7 +7074,7 @@ SOFTWARE.
         const gData = data?.graphData || buildClientFallbackGraph(data);
         const incomingNodes = gData.nodes || [];
         const allEdges = gData.edges || [];
-        document.getElementById("tabCountGraph").textContent = String(incomingNodes.length);
+        setTabCount("tabCountGraph", incomingNodes.length);
 
         const subEl = document.getElementById("graphSummarySubtitle");
         if (subEl) {
@@ -6974,7 +7270,7 @@ SOFTWARE.
               <g class="graph-node-g" data-node-id="${esc(n.id)}" transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})">
                 <circle class="node-hit" r="${(n.r + 5).toFixed(1)}" fill="transparent" stroke="none" />
                 ${intelHaloHtml}
-                <circle class="node-ring" r="${(n.r + 5).toFixed(1)}" fill="none" stroke="#0969da" stroke-width="2" opacity="0" style="pointer-events:none;" />
+                <circle class="node-ring" r="${(n.r + 5).toFixed(1)}" fill="none" stroke="#174fc7" stroke-width="2" opacity="0" style="pointer-events:none;" />
                 <circle class="node-main" r="${n.r.toFixed(1)}" fill="${fill}" stroke="#ffffff" stroke-width="1.6" style="pointer-events:none;" />
                 ${badgeIcon ? `<text x="0" y="3.8" text-anchor="middle" font-size="9.5" fill="#fff" style="pointer-events:none;">${badgeIcon}</text>` : ""}
                 ${intelBadgeText ? `<text class="node-intel-badge" x="0" y="${(-n.r - 5.5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="${n.isBridgeNode ? "var(--purple)" : "var(--warning)"}" style="pointer-events:none;">${esc(intelBadgeText)}</text>` : ""}
@@ -6989,7 +7285,7 @@ SOFTWARE.
         svg.innerHTML = `
           <defs>
             <marker id="arrowCites" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-              <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#0969da" />
+              <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#174fc7" />
             </marker>
           </defs>
           <g id="graphViewport" transform="translate(${z.x.toFixed(2)},${z.y.toFixed(2)}) scale(${z.k.toFixed(3)})">
@@ -7232,7 +7528,7 @@ SOFTWARE.
 
       function renderBasket(data) {
         const basket = data?.basket || [];
-        document.getElementById("tabCountBasket").textContent = String(basket.length);
+        setTabCount("tabCountBasket", basket.length);
         const container = document.getElementById("basketListContainer");
         const tagBar = document.getElementById("basketTagFilterBar");
 
@@ -7303,7 +7599,7 @@ SOFTWARE.
 
       function renderRunsManager(data) {
         const runs = data?.recentRuns || [];
-        document.getElementById("tabCountRuns").textContent = String(runs.length);
+        setTabCount("tabCountRuns", runs.length);
         const container = document.getElementById("runsListContainer");
         document.getElementById("btnConfirmClearAllRuns").classList.add("hidden");
         document.getElementById("btnClearAllRuns").classList.remove("hidden");
@@ -7672,8 +7968,7 @@ SOFTWARE.
 
       function renderDoc2mdJobsList(jobs) {
         const container = document.getElementById("doc2mdJobsListContainer");
-        const countEl = document.getElementById("tabCountDoc2md");
-        if (countEl) countEl.textContent = String((jobs || []).length);
+        setTabCount("tabCountDoc2md", jobs?.length || 0);
         if (!container) return;
 
         if (!Array.isArray(jobs) || jobs.length === 0) {
@@ -8160,6 +8455,26 @@ SOFTWARE.
         }
       });
 
+      const filterToggle = document.getElementById("filterToggle");
+      filterToggle.addEventListener("click", () => {
+        const open = filterToggle.getAttribute("aria-expanded") !== "true";
+        filterToggle.setAttribute("aria-expanded", String(open));
+        document.getElementById("queryFilters").classList.toggle("hidden", !open);
+      });
+      document.getElementById("queryFilters").addEventListener("input", () => {
+        const modified = [...document.querySelectorAll("#queryFilters input, #queryFilters select")].some(el =>
+          el.tagName === "SELECT" ? el.selectedIndex !== 0 : el.value !== el.defaultValue);
+        filterToggle.classList.toggle("has-filters", modified);
+        filterToggle.setAttribute("aria-label", modified ? "筛选条件已修改" : "筛选条件");
+      });
+      document.querySelectorAll("[data-example]").forEach(button => {
+        button.addEventListener("click", () => {
+          const field = document.getElementById("qSearch");
+          field.value = button.dataset.example;
+          field.dispatchEvent(new Event("input", { bubbles: true }));
+          field.focus();
+        });
+      });
       const btnExecSearch = document.getElementById("btnExecSearch");
       onAction(btnExecSearch, "click", async () => {
         const raw = document.getElementById("qSearch").value.trim();
@@ -8801,6 +9116,8 @@ SOFTWARE.
         }
       });
 
+      drawLandscape();
+      installNavLens();
       // Bootstrapping on load
       callTool("open_panel", {}).catch(() => {});
     })();
