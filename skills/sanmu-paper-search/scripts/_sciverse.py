@@ -680,13 +680,7 @@ def _download_figure_resources(client, out_dir, figure_refs, max_figures=8):
     return downloaded
 
 
-def execute(args, client):
-    resolve_api_token(client)
-    resolve_base_url(client)
-    mode = getattr(args, "mode", "meta-search") or "meta-search"
-    if mode not in SCIVERSE_MODES:
-        raise InputError(f"Unsupported SciVerse mode: {mode}")
-
+def _validate_sciverse_inputs(args, mode):
     query_text = (getattr(args, "query", None) or "").strip()
     target_id = (getattr(args, "id", None) or "").strip()
     doc_id = (getattr(args, "doc_id", None) or "").strip()
@@ -723,6 +717,658 @@ def execute(args, client):
     if mode == "schema-in-paper" and not query_text and not getattr(args, "paragraph_ids", None) and not getattr(args, "markers", None):
         raise InputError("schema-in-paper requires a search query (or --paragraph-id / --marker)")
 
+    return {
+        "query_text": query_text,
+        "target_id": target_id,
+        "doc_id": doc_id,
+        "schema_id": schema_id,
+        "collection": collection,
+        "limit": limit,
+        "y_from": y_from,
+        "y_to": y_to,
+        "filters_adv": filters_adv,
+    }
+
+
+def _exec_meta_search(args, client, ctx, out, extra):
+    collection = ctx["collection"]
+    query_text = ctx["query_text"]
+    target_id = ctx["target_id"]
+    limit = ctx["limit"]
+    y_from, y_to = ctx["y_from"], ctx["y_to"]
+    filters_adv = ctx["filters_adv"]
+
+    filters = []
+    if getattr(args, "title_contains", None):
+        filters.append({"field": "title", "operator": "FILTER_OP_CONTAINS", "value": args.title_contains.strip()})
+    if getattr(args, "abstract_contains", None):
+        filters.append({"field": "abstract", "operator": "FILTER_OP_CONTAINS", "value": args.abstract_contains.strip()})
+    authors_filter = [a.strip() for a in (getattr(args, "authors", None) or []) if a and a.strip()]
+    if authors_filter:
+        filters.append({"field": "author", "operator": "FILTER_OP_IN", "value": authors_filter})
+    journals_filter = [j.strip() for j in (getattr(args, "journals", None) or []) if j and j.strip()]
+    if journals_filter:
+        filters.append({"field": "publication_venue_name_unified", "operator": "FILTER_OP_IN", "value": journals_filter})
+    subjects_filter = [s.strip() for s in (getattr(args, "subjects", None) or []) if s and s.strip()]
+    if subjects_filter:
+        filters.append({"field": "subjects", "operator": "FILTER_OP_IN", "value": subjects_filter})
+    if y_from is not None and collection == "papers":
+        filters.append({"field": "publication_published_year", "operator": "FILTER_OP_GTE", "value": y_from})
+    if y_to is not None and collection == "papers":
+        filters.append({"field": "publication_published_year", "operator": "FILTER_OP_LTE", "value": y_to})
+    if target_id:
+        clean_d = doi(target_id)
+        if clean_d:
+            filters.append({"field": "doi", "operator": "FILTER_OP_EQ", "value": clean_d})
+        elif target_id.lower().startswith("paper:"):
+            filters.append({"field": "unique_id", "operator": "FILTER_OP_EQ", "value": target_id})
+        elif re.fullmatch(r"[0-9a-f]{64}", target_id, re.I):
+            filters.append({"field": "doc_id", "operator": "FILTER_OP_EQ", "value": target_id.lower()})
+    if getattr(args, "oa_only", False) and collection == "papers":
+        filters.append({"field": "access_is_oa", "operator": "FILTER_OP_EQ", "value": "true"})
+    if getattr(args, "language", None) and collection == "papers":
+        filters.append({"field": "language", "operator": "FILTER_OP_EQ", "value": args.language.strip()})
+    if isinstance(filters_adv, list):
+        for f_item in filters_adv:
+            if isinstance(f_item, dict) and f_item.get("field") and "value" in f_item:
+                filters.append({"operator": "FILTER_OP_EQ", **f_item})
+
+    page = max(1, int(getattr(args, "page", 1) or 1))
+    page_size = min(50, max(1, limit))
+    body = {"collection": collection, "page": page, "page_size": page_size}
+    if query_text:
+        body["query"] = query_text
+    if filters:
+        body["filters"] = filters
+
+    sort_arg = (getattr(args, "sort", None) or "").strip().lower()
+    sort_list = []
+    if sort_arg in ("cited", "citation_count", "citations"):
+        sort_list.append({"field": "cited_by_count" if collection != "papers" else "citation_count", "order": "SORT_ORDER_DESC"})
+    elif sort_arg in ("date", "year", "newest"):
+        sort_list.append({"field": "publication_published_year", "order": "SORT_ORDER_DESC"})
+    elif sort_arg == "year_asc":
+        sort_list.append({"field": "publication_published_year", "order": "SORT_ORDER_ASC"})
+    elif sort_arg == "fwci":
+        sort_list.append({"field": "fwci", "order": "SORT_ORDER_DESC"})
+    elif sort_arg in ("influential", "influential_citation_count"):
+        sort_list.append({"field": "influential_citation_count", "order": "SORT_ORDER_DESC"})
+    elif sort_arg in ("references", "reference_count"):
+        sort_list.append({"field": "reference_count", "order": "SORT_ORDER_DESC"})
+    elif sort_arg in ("h_index", "h-index") and collection != "papers":
+        sort_list.append({"field": "summary_stats.h_index", "order": "SORT_ORDER_DESC"})
+    elif not query_text and collection == "papers":
+        sort_list.append({"field": "publication_published_year", "order": "SORT_ORDER_DESC"})
+
+    if sort_list:
+        body["sort"] = sort_list
+    elif query_text and collection == "papers":
+        for boost_field in ("freshness_boost", "impact_boost", "language_affinity"):
+            b_val = str(getattr(args, boost_field, "NONE") or "NONE").upper()
+            if b_val in ("MILD", "STRONG"):
+                body[boost_field] = b_val
+
+    data = request_sciverse(client, "POST", "/meta-search", payload=body)
+    raw_items = data.get("results") or []
+    total_count = data.get("total_count")
+    extra["total_count"] = total_count
+    extra["collection"] = collection
+
+    papers = []
+    if collection == "papers":
+        for item in raw_items[:limit]:
+            p = normalize_sciverse_meta_paper(item)
+            if p:
+                papers.append(p)
+        papers = deduplicate(papers)
+    elif collection == "authors":
+        candidates = []
+        for item in raw_items[:limit]:
+            if not isinstance(item, dict):
+                continue
+            aid = str(item.get("id") or "").strip().replace("https://openalex.org/", "")
+            stats = item.get("summary_stats") if isinstance(item.get("summary_stats"), dict) else {}
+            candidates.append({
+                "provider": "sciverse",
+                "author_id": aid,
+                "name": plain_text(item.get("display_name") or item.get("name")) or aid,
+                "orcid": item.get("orcid") or None,
+                "works_count": int(item["works_count"]) if isinstance(item.get("works_count"), (int, float)) else None,
+                "cited_by_count": int(item["cited_by_count"]) if isinstance(item.get("cited_by_count"), (int, float)) else None,
+                "h_index": int(stats["h_index"]) if isinstance(stats.get("h_index"), (int, float)) else None,
+                "affiliations": [plain_text(x) for x in (item.get("last_known_institutions") or []) if plain_text(x)],
+            })
+        extra["author_candidates"] = candidates
+    elif collection == "sources":
+        venues = []
+        for item in raw_items[:limit]:
+            if not isinstance(item, dict):
+                continue
+            stats = item.get("summary_stats") if isinstance(item.get("summary_stats"), dict) else {}
+            venues.append({
+                "id": item.get("id"),
+                "display_name": item.get("display_name"),
+                "type": item.get("type"),
+                "issn": item.get("issn") or [],
+                "issn_l": item.get("issn_l"),
+                "is_oa": item.get("is_oa"),
+                "is_in_doaj": item.get("is_in_doaj"),
+                "works_count": int(item["works_count"]) if isinstance(item.get("works_count"), (int, float)) else None,
+                "cited_by_count": int(item["cited_by_count"]) if isinstance(item.get("cited_by_count"), (int, float)) else None,
+                "h_index": int(stats["h_index"]) if isinstance(stats.get("h_index"), (int, float)) else None,
+                "mean_citedness_2yr": stats.get("2yr_mean_citedness"),
+            })
+        extra["source_venues"] = venues
+
+    status_info = {
+        "status": "ok",
+        "fetched": len(raw_items),
+        "total_count": total_count,
+        "truncated": bool(isinstance(total_count, int) and total_count > len(raw_items)),
+    }
+    return papers, raw_items, status_info
+
+
+def _exec_semantic_search(args, client, ctx, out, extra):
+    sem_mode = getattr(args, "semantic_mode", "balanced") or "balanced"
+    if sem_mode not in SEMANTIC_MODES:
+        raise InputError(f"--semantic-mode must be one of {SEMANTIC_MODES}")
+    body = {
+        **SEMANTIC_MODE_MAP[sem_mode],
+        "query": ctx["query_text"],
+        "top_k": min(100, max(1, ctx["limit"])),
+    }
+    src_types = [s for s in (getattr(args, "source_types", None) or []) if s in ("pdf", "web")]
+    if src_types:
+        body["source_types"] = src_types
+    sem_filters = dict(ctx["filters_adv"]) if isinstance(ctx["filters_adv"], dict) else {}
+    authors_filter = [a.strip() for a in (getattr(args, "authors", None) or []) if a and a.strip()]
+    if authors_filter:
+        sem_filters["author"] = authors_filter
+    journals_filter = [j.strip() for j in (getattr(args, "journals", None) or []) if j and j.strip()]
+    if journals_filter:
+        sem_filters["publication_venue_name_unified"] = journals_filter[0] if len(journals_filter) == 1 else journals_filter
+    y_from, y_to = ctx["y_from"], ctx["y_to"]
+    if y_from is not None or y_to is not None:
+        yr_obj = {}
+        if y_from is not None:
+            yr_obj["gte"] = y_from
+        if y_to is not None:
+            yr_obj["lte"] = y_to
+        sem_filters["publication_published_year"] = yr_obj
+    if getattr(args, "language", None):
+        sem_filters["lang"] = args.language.strip()
+    doc_ids_scope = [d.strip().lower() for d in (getattr(args, "doc_ids", None) or []) if d and d.strip()]
+    if ctx["doc_id"] and ctx["doc_id"].lower() not in doc_ids_scope:
+        doc_ids_scope.append(ctx["doc_id"].lower())
+    if doc_ids_scope:
+        sem_filters["doc_id"] = doc_ids_scope
+    if sem_filters:
+        body["filters"] = sem_filters
+
+    data = request_sciverse(client, "POST", "/agentic-search", payload=body)
+    hits = data.get("hits") or []
+    papers = deduplicate([p for h in hits if (p := normalize_sciverse_semantic_hit(h))])
+    extra["semantic_mode"] = sem_mode
+    extra["chunk_count"] = len(hits)
+    extra["sciverse_chunks"] = [
+        {
+            "chunk_id": h.get("chunk_id"),
+            "doc_id": h.get("doc_id"),
+            "title": plain_text(h.get("title")),
+            "year": h.get("publication_published_year"),
+            "venue": plain_text(h.get("publication_venue_name_unified")),
+            "offset": h.get("offset"),
+            "page_no": h.get("page_no"),
+            "score": round(float(h["score"]), 4) if isinstance(h.get("score"), (int, float)) else None,
+            "chunk": plain_text(h.get("chunk")),
+        }
+        for h in hits[:30]
+        if isinstance(h, dict)
+    ]
+    return papers, hits, {
+        "status": "ok",
+        "fetched": len(hits),
+        "papers": len(papers),
+        "truncated": len(hits) >= body["top_k"],
+    }
+
+
+def _exec_content(args, client, ctx, out, extra):
+    query_text, target_id, doc_id, limit = ctx["query_text"], ctx["target_id"], ctx["doc_id"], ctx["limit"]
+    resolved_doc_id, seed_paper = (doc_id, None) if doc_id else _resolve_doc_id_from_query(client, target_id or query_text)
+    papers = [seed_paper] if seed_paper else []
+    offset = max(0, int(getattr(args, "offset", 0) or 0))
+    chars_limit = min(65536, max(200, int(getattr(args, "chars", 6000) or 6000)))
+    data = request_sciverse(client, "GET", "/content", params={
+        "doc_id": resolved_doc_id,
+        "offset": offset,
+        "limit": chars_limit,
+    })
+    text_content = str(data.get("text") or "")
+    fig_refs = extract_markdown_figures(text_content)
+    downloaded_figs = []
+    if getattr(args, "download_figures", False) and fig_refs:
+        downloaded_figs = _download_figure_resources(client, out, fig_refs, max_figures=min(12, limit))
+    (out / "fulltext_excerpt.md").write_text(text_content + ("\n" if not text_content.endswith("\n") else ""), encoding="utf-8")
+    content_summary = {
+        "doc_id": resolved_doc_id,
+        "title": seed_paper.get("title") if seed_paper else (query_text or target_id or resolved_doc_id),
+        "doi": (seed_paper.get("identifiers", {}).get("doi") or [None])[0] if seed_paper else doi(target_id or query_text),
+        "offset": offset,
+        "limit": chars_limit,
+        "chars_returned": len(text_content),
+        "bytes_returned": data.get("bytes_returned"),
+        "next_offset": data.get("next_offset"),
+        "more": bool(data.get("more")),
+        "text": text_content,
+        "figure_refs": fig_refs,
+        "downloaded_figures": downloaded_figs,
+        "excerpt_file": "fulltext_excerpt.md",
+    }
+    extra["sciverse_content"] = content_summary
+    return papers, [content_summary], {
+        "status": "ok",
+        "fetched": len(text_content),
+        "figures_found": len(fig_refs),
+        "figures_downloaded": len(downloaded_figs),
+        "truncated": bool(data.get("more")),
+    }
+
+
+def _exec_resource(args, client, ctx, out, extra):
+    raw_fname = getattr(args, "file_name", None) or ctx["query_text"]
+    safe_fname = validate_resource_file_name(raw_fname)
+    downloaded = _download_figure_resources(client, out, [{"alt": "resource", "file_name": safe_fname}], max_figures=1)
+    if not downloaded:
+        raise SourceError(f"Failed to download SciVerse resource: {safe_fname}", 404)
+    extra["sciverse_resources"] = downloaded
+    return [], downloaded, {"status": "ok", "fetched": len(downloaded), "truncated": False}
+
+
+def _exec_relations(args, client, ctx, out, extra):
+    raw_seed = ctx["target_id"] or ctx["query_text"]
+    limit = ctx["limit"]
+    clean_d = doi(raw_seed)
+    unique_id = f"paper:{clean_d}" if clean_d else (raw_seed if raw_seed.lower().startswith("paper:") else "")
+    if not unique_id:
+        ms = request_sciverse(client, "POST", "/meta-search", payload={"query": raw_seed, "page_size": 3})
+        for it in (ms.get("results") or []):
+            if isinstance(it, dict) and it.get("unique_id"):
+                unique_id = str(it["unique_id"]).strip()
+                break
+    if not unique_id:
+        raise SourceError(f"Could not resolve SciVerse unique_id for '{raw_seed}'", 404)
+
+    rel_raw = str(getattr(args, "relation", "REFERENCES") or "REFERENCES").strip()
+    rel_upper_map = {
+        "references": "REFERENCES",
+        "citations": "CITATIONS",
+        "recommendations": "RELATED_WORKS",
+        "related_works": "RELATED_WORKS",
+        "REFERENCES": "REFERENCES",
+        "CITATIONS": "CITATIONS",
+        "RELATED_WORKS": "RELATED_WORKS",
+    }
+    api_rel = rel_upper_map.get(rel_raw, "REFERENCES")
+    rel_tag = {"REFERENCES": "references", "CITATIONS": "citations", "RELATED_WORKS": "recommendations"}[api_rel]
+    page = max(1, int(getattr(args, "page", 1) or 1))
+    page_size = min(50, max(1, limit))
+    data = request_sciverse(client, "POST", "/meta-paper-relations", payload={
+        "unique_id": unique_id,
+        "relation": api_rel,
+        "page": page,
+        "page_size": page_size,
+    })
+    rel_items = data.get("items") or []
+    seed_display_id = clean_d or unique_id
+
+    sciverse_uids = [
+        str(it["id"]).strip()
+        for it in rel_items[:limit]
+        if isinstance(it, dict) and str(it.get("id") or "").startswith("paper:")
+    ]
+    hydrated_by_uid = {}
+    if sciverse_uids:
+        try:
+            hyd = request_sciverse(client, "POST", "/meta-search", payload={
+                "filters": [{"field": "unique_id", "operator": "FILTER_OP_IN", "value": sciverse_uids[:50]}],
+                "page_size": min(50, len(sciverse_uids)),
+            })
+            for h_item in (hyd.get("results") or []):
+                if isinstance(h_item, dict) and h_item.get("unique_id"):
+                    hp = normalize_sciverse_meta_paper(h_item)
+                    if hp:
+                        hydrated_by_uid[str(h_item["unique_id"]).strip()] = hp
+        except SourceError:
+            pass
+
+    papers = []
+    for it in rel_items[:limit]:
+        if not isinstance(it, dict):
+            continue
+        rid = str(it.get("id") or "").strip()
+        rtitle = plain_text(it.get("title")) or rid
+        if rid in hydrated_by_uid:
+            p = hydrated_by_uid[rid]
+        else:
+            r_doi = doi(rid.split(":", 1)[1] if rid.lower().startswith("paper:10.") else rid)
+            r_oa = rid.rsplit("/", 1)[-1].upper() if "openalex.org/w" in rid.lower() else None
+            p_ids = ids(doi=r_doi, openalex=r_oa, sciverse=rid if rid.startswith("paper:") else None)
+            p = record("sciverse", rid, rtitle, None, p_ids, [], None, "journal-article")
+            if r_doi:
+                p["url"] = f"https://doi.org/{r_doi}"
+        p["relations"] = unique((p.get("relations") or []) + [{"type": rel_tag, "seed": seed_display_id}])
+        papers.append(p)
+    papers = deduplicate(papers)
+    total_count = data.get("total_count")
+    extra["relation"] = rel_tag
+    extra["seed_unique_id"] = unique_id
+    extra["total_count"] = total_count
+    return papers, rel_items, {
+        "status": "ok",
+        "fetched": len(rel_items),
+        "total_count": total_count,
+        "truncated": bool(isinstance(total_count, int) and total_count > page * page_size),
+    }
+
+
+def _exec_catalog(args, client, ctx, out, extra):
+    collection = ctx["collection"]
+    params = {
+        "collection": collection,
+        "include_sample_values": "true" if getattr(args, "sample_values", False) else "false",
+    }
+    if getattr(args, "field_stats", False):
+        params["include_field_stats"] = "true"
+    data = request_sciverse(client, "GET", "/meta-catalog", params=params)
+    fields_list = data.get("fields") or []
+    extra["sciverse_catalog"] = {
+        "collection": collection,
+        "field_count": len(fields_list),
+        "default_fields": data.get("default_fields") or [],
+        "filter_operators": data.get("filter_operators") or [],
+        "fields": fields_list,
+    }
+    return [], fields_list, {"status": "ok", "fetched": len(fields_list), "truncated": False}
+
+
+def _exec_schema_search(args, client, ctx, out, extra):
+    query_text, target_id, limit = ctx["query_text"], ctx["target_id"], ctx["limit"]
+    y_from, y_to, filters_adv = ctx["y_from"], ctx["y_to"], ctx["filters_adv"]
+    body = {"size": min(50, max(1, limit))}
+    if query_text:
+        body["query"] = query_text
+    ps_filters = dict(filters_adv) if isinstance(filters_adv, dict) else {}
+    if y_from is not None:
+        ps_filters["year_from"] = y_from
+    if y_to is not None:
+        ps_filters["year_to"] = y_to
+    if getattr(args, "has_code", False):
+        ps_filters["has_code"] = True
+    if getattr(args, "has_data", False):
+        ps_filters["has_data"] = True
+    explicit_doi = doi(target_id) if target_id else (doi(query_text) if query_text else None)
+    if target_id and explicit_doi:
+        ps_filters["doi"] = explicit_doi
+    if ps_filters:
+        body["filters"] = ps_filters
+    if not body.get("query") and not body.get("filters"):
+        raise InputError("schema-search requires a query or filter")
+
+    data = request_sciverse(client, "POST", "/paper-schema/search", payload=body)
+    items = data.get("items") or []
+    if explicit_doi:
+        req_arxiv = _extract_arxiv_id(explicit_doi)
+        items = [
+            it for it in items
+            if isinstance(it, dict) and (
+                doi(it.get("doi")) == explicit_doi
+                or (req_arxiv and (_extract_arxiv_id(it.get("doi"), schema_id_val=it.get("schema_id")) or "").lower() == req_arxiv.lower())
+            )
+        ]
+    papers = deduplicate([p for it in items[:limit] if (p := normalize_sciverse_schema_paper(it))])
+    extra["total"] = len(items) if explicit_doi else data.get("total")
+    return papers, items, {
+        "status": "not_found" if (explicit_doi and not papers) else "ok",
+        "fetched": len(items),
+        "truncated": False if explicit_doi else bool(data.get("next_cursor")),
+    }
+
+
+def _exec_schema_materials(args, client, ctx, out, extra):
+    goal = getattr(args, "goal", "reproduction") or "reproduction"
+    if goal not in MATERIAL_GOALS:
+        raise InputError(f"--goal must be one of {MATERIAL_GOALS}")
+    schema_ids = [s.strip() for s in (getattr(args, "schema_ids", None) or []) if s and s.strip()]
+    if ctx["schema_id"] and ctx["schema_id"] not in schema_ids:
+        schema_ids.insert(0, ctx["schema_id"])
+    if not schema_ids:
+        resolved_sid, _ = _resolve_schema_id_from_query(client, ctx["target_id"] or ctx["query_text"])
+        schema_ids = [resolved_sid]
+
+    data = request_sciverse(client, "POST", "/paper-schema/materials", payload={
+        "schema_ids": schema_ids[:20],
+        "goal": goal,
+        "include_relation_context": True,
+        "per_schema_entity_limit": min(100, max(10, int(getattr(args, "entity_limit", 40) or 40))),
+        "per_schema_relation_limit": min(100, max(10, int(getattr(args, "relation_limit", 40) or 40))),
+        "per_schema_attribute_limit": min(150, max(10, int(getattr(args, "evidence_limit", 60) or 60))),
+        "per_schema_term_limit": 25,
+    })
+    mat_items = data.get("items") or []
+    papers = deduplicate([
+        p for m_item in mat_items
+        if isinstance(m_item, dict) and isinstance(m_item.get("schema_paper"), dict)
+        and (p := normalize_sciverse_schema_paper(m_item["schema_paper"]))
+    ])
+    md_text = _format_materials_markdown(mat_items, goal)
+    (out / "schema_materials.md").write_text(md_text, encoding="utf-8")
+    extra["sciverse_materials"] = {
+        "goal": goal,
+        "schema_ids": schema_ids[:20],
+        "markdown_file": "schema_materials.md",
+        "items": [
+            {
+                "schema_id": m.get("schema_id"),
+                "found": m.get("found", True),
+                "schema_paper": m.get("schema_paper"),
+                "counts": m.get("counts"),
+                "entities": (m.get("entities") or [])[:40],
+                "relations": (m.get("relations") or [])[:35],
+                "evidence": (m.get("evidence") or [])[:45],
+                "terms": [t.get("term") if isinstance(t, dict) else str(t) for t in (m.get("terms") or [])[:25]],
+            }
+            for m in mat_items
+            if isinstance(m, dict)
+        ],
+    }
+    return papers, mat_items, {
+        "status": "ok",
+        "fetched": len(mat_items),
+        "truncated": any(
+            bool(c.get("truncated"))
+            for m in mat_items if isinstance(m, dict)
+            for c in (m.get("counts") or {}).values() if isinstance(c, dict)
+        ),
+    }
+
+
+def _exec_schema_entities(args, client, ctx, out, extra):
+    ent_types = [t.strip() for t in (getattr(args, "entity_types", None) or []) if t and t.strip()]
+    schema_id, query_text, limit = ctx["schema_id"], ctx["query_text"], ctx["limit"]
+    if schema_id and not query_text:
+        params = {"size": min(100, max(1, limit))}
+        if ent_types:
+            params["entity_types"] = ent_types
+        data = request_sciverse(client, "GET", f"/paper-schema/schemas/{quote(schema_id, safe='')}/entities", params=params)
+    else:
+        body = {"size": min(100, max(1, limit)), "hydrate_schema_papers": True}
+        if query_text:
+            body["query"] = query_text
+        f_obj = {}
+        if schema_id:
+            f_obj["schema_ids"] = [schema_id]
+        if ent_types:
+            f_obj["entity_types"] = ent_types
+        if f_obj:
+            body["filters"] = f_obj
+        data = request_sciverse(client, "POST", "/paper-schema/entities/search", payload=body)
+    items = data.get("items") or []
+    papers = deduplicate([
+        p for it in items
+        if isinstance(it, dict) and isinstance(it.get("schema_paper"), dict)
+        and (p := normalize_sciverse_schema_paper(it["schema_paper"]))
+    ])
+    extra["sciverse_entities"] = items[:50]
+    return papers, items, {"status": "ok", "fetched": len(items), "truncated": bool(data.get("next_cursor"))}
+
+
+def _exec_schema_evidence(args, client, ctx, out, extra):
+    raw_groups = [g.strip() for g in (getattr(args, "evidence_groups", None) or []) if g and g.strip()]
+    groups = [g for g in raw_groups if g in EVIDENCE_GROUPS] or ["core_claim_result", "table_evidence", "comparison_detail", "formula", "resource"]
+    body = {
+        "groups": groups,
+        "hydrate_schema_papers": True,
+        "size": min(50, max(1, ctx["limit"])),
+    }
+    if ctx["query_text"]:
+        body["query"] = ctx["query_text"]
+    if ctx["schema_id"]:
+        body["schema_ids"] = [ctx["schema_id"]]
+    data = request_sciverse(client, "POST", "/paper-schema/evidence/search", payload=body)
+    items = data.get("items") or []
+    papers = []
+    for it in items:
+        if isinstance(it, dict) and isinstance(it.get("schema_paper"), dict):
+            p = normalize_sciverse_schema_paper(it["schema_paper"])
+            if p:
+                ev_val = plain_text(it.get("value_text"))
+                if ev_val and not p.get("search_snippet"):
+                    p["search_snippet"] = f"[{','.join(it.get('hot_groups') or [])}] {ev_val}"
+                papers.append(p)
+    papers = deduplicate(papers)
+    extra["sciverse_evidence"] = [
+        {
+            "schema_id": it.get("schema_id"),
+            "attribute_id": it.get("attribute_id"),
+            "key": it.get("key"),
+            "path": it.get("path"),
+            "groups": it.get("hot_groups") or it.get("groups") or [],
+            "value_text": plain_text(it.get("value_text")),
+            "paper_title": plain_text((it.get("schema_paper") or {}).get("title")) if isinstance(it.get("schema_paper"), dict) else None,
+        }
+        for it in items[:40]
+        if isinstance(it, dict)
+    ]
+    return papers, items, {"status": "ok", "fetched": len(items), "truncated": bool(data.get("next_cursor"))}
+
+
+def _exec_schema_citations(args, client, ctx, out, extra):
+    schema_id, target_id, query_text, limit = ctx["schema_id"], ctx["target_id"], ctx["query_text"], ctx["limit"]
+    resolved_sid, seed_paper = (schema_id, None) if schema_id else _resolve_schema_id_from_query(client, target_id or query_text)
+    papers = [seed_paper] if seed_paper else []
+    direction = getattr(args, "direction", "outbound") or "outbound"
+    if direction not in ("outbound", "inbound"):
+        direction = "outbound"
+    depth = min(3, max(1, int(getattr(args, "depth", 1) or 1)))
+    summary_data = request_sciverse(client, "GET", f"/paper-schema/schemas/{quote(resolved_sid, safe='')}/citation-summary")
+    graph_data = request_sciverse(client, "GET", f"/paper-schema/schemas/{quote(resolved_sid, safe='')}/citation-graph", params={
+        "direction": direction,
+        "depth": depth,
+        "max_nodes": min(100, max(10, limit * 3)),
+        "max_edges": min(200, max(20, limit * 6)),
+    })
+    nodes = graph_data.get("nodes") or []
+    edges = graph_data.get("edges") or []
+    rel_tag = "references" if direction == "outbound" else "citations"
+    for n in nodes:
+        if not isinstance(n, dict):
+            continue
+        sp = n.get("schema_paper") if isinstance(n.get("schema_paper"), dict) else n
+        p = normalize_sciverse_schema_paper(sp)
+        if p:
+            if n.get("schema_id") != resolved_sid:
+                p["relations"] = unique((p.get("relations") or []) + [{"type": rel_tag, "seed": resolved_sid}])
+            papers.append(p)
+    papers = deduplicate(papers)
+    extra["sciverse_citation_graph"] = {
+        "root_schema_id": resolved_sid,
+        "direction": direction,
+        "depth": depth,
+        "summary": summary_data,
+        "node_count": len(nodes),
+        "edge_count": len(edges),
+        "edges": edges[:100],
+        "truncated": bool(graph_data.get("truncated")),
+    }
+    return papers, nodes, {
+        "status": "ok",
+        "fetched": len(nodes),
+        "edges": len(edges),
+        "truncated": bool(graph_data.get("truncated")),
+    }
+
+
+def _exec_schema_in_paper(args, client, ctx, out, extra):
+    schema_id, target_id, query_text, limit = ctx["schema_id"], ctx["target_id"], ctx["query_text"], ctx["limit"]
+    resolved_sid, seed_paper = (schema_id, None) if schema_id else _resolve_schema_id_from_query(client, target_id)
+    papers = [seed_paper] if seed_paper else []
+    para_ids = [p.strip() for p in (getattr(args, "paragraph_ids", None) or []) if p and p.strip()]
+    markers = [int(m) for m in (getattr(args, "markers", None) or []) if str(m).strip().isdigit()]
+    window = min(5, max(0, int(getattr(args, "window", 1) or 1)))
+    if para_ids or markers:
+        body = {"window": window, "max_segments": min(50, max(5, limit * 2))}
+        if para_ids:
+            body["paragraph_ids"] = para_ids
+        else:
+            body["schema_id"] = resolved_sid
+            body["marker_nums"] = markers
+        data = request_sciverse(client, "POST", "/paper-schema/resolve-provenance", payload=body)
+    else:
+        body = {
+            "schema_id": resolved_sid,
+            "query": query_text,
+            "top_k": min(25, max(1, limit)),
+            "window": window,
+        }
+        if getattr(args, "section_hint", None):
+            body["section_hint"] = args.section_hint.strip()
+        data = request_sciverse(client, "POST", "/paper-schema/search-in-schema", payload=body)
+    segments = data.get("segments") or []
+    extra["sciverse_in_paper"] = {
+        "schema_id": resolved_sid,
+        "query": query_text or None,
+        "segment_count": len(segments),
+        "segments": segments[:40],
+    }
+    return papers, segments, {"status": "ok", "fetched": len(segments), "truncated": False}
+
+
+_SCIVERSE_HANDLERS = {
+    "meta-search": _exec_meta_search,
+    "semantic-search": _exec_semantic_search,
+    "content": _exec_content,
+    "resource": _exec_resource,
+    "relations": _exec_relations,
+    "catalog": _exec_catalog,
+    "schema-search": _exec_schema_search,
+    "schema-materials": _exec_schema_materials,
+    "schema-entities": _exec_schema_entities,
+    "schema-evidence": _exec_schema_evidence,
+    "schema-citations": _exec_schema_citations,
+    "schema-in-paper": _exec_schema_in_paper,
+}
+
+
+def execute(args, client):
+    resolve_api_token(client)
+    resolve_base_url(client)
+    mode = getattr(args, "mode", "meta-search") or "meta-search"
+    if mode not in SCIVERSE_MODES:
+        raise InputError(f"Unsupported SciVerse mode: {mode}")
+
+    ctx = _validate_sciverse_inputs(args, mode)
     out = prepare_out(args.out)
     raw_start = len(client.raw)
     papers = []
@@ -732,621 +1378,7 @@ def execute(args, client):
     extra = {"sciverse_mode": mode}
 
     try:
-        if mode == "meta-search":
-            filters = []
-            if getattr(args, "title_contains", None):
-                filters.append({"field": "title", "operator": "FILTER_OP_CONTAINS", "value": args.title_contains.strip()})
-            if getattr(args, "abstract_contains", None):
-                filters.append({"field": "abstract", "operator": "FILTER_OP_CONTAINS", "value": args.abstract_contains.strip()})
-            authors_filter = [a.strip() for a in (getattr(args, "authors", None) or []) if a and a.strip()]
-            if authors_filter:
-                filters.append({"field": "author", "operator": "FILTER_OP_IN", "value": authors_filter})
-            journals_filter = [j.strip() for j in (getattr(args, "journals", None) or []) if j and j.strip()]
-            if journals_filter:
-                filters.append({"field": "publication_venue_name_unified", "operator": "FILTER_OP_IN", "value": journals_filter})
-            subjects_filter = [s.strip() for s in (getattr(args, "subjects", None) or []) if s and s.strip()]
-            if subjects_filter:
-                filters.append({"field": "subjects", "operator": "FILTER_OP_IN", "value": subjects_filter})
-            if y_from is not None and collection == "papers":
-                filters.append({"field": "publication_published_year", "operator": "FILTER_OP_GTE", "value": y_from})
-            if y_to is not None and collection == "papers":
-                filters.append({"field": "publication_published_year", "operator": "FILTER_OP_LTE", "value": y_to})
-            if target_id:
-                clean_d = doi(target_id)
-                if clean_d:
-                    filters.append({"field": "doi", "operator": "FILTER_OP_EQ", "value": clean_d})
-                elif target_id.lower().startswith("paper:"):
-                    filters.append({"field": "unique_id", "operator": "FILTER_OP_EQ", "value": target_id})
-                elif re.fullmatch(r"[0-9a-f]{64}", target_id, re.I):
-                    filters.append({"field": "doc_id", "operator": "FILTER_OP_EQ", "value": target_id.lower()})
-            if getattr(args, "oa_only", False) and collection == "papers":
-                filters.append({"field": "access_is_oa", "operator": "FILTER_OP_EQ", "value": "true"})
-            if getattr(args, "language", None) and collection == "papers":
-                filters.append({"field": "language", "operator": "FILTER_OP_EQ", "value": args.language.strip()})
-            if isinstance(filters_adv, list):
-                for f_item in filters_adv:
-                    if isinstance(f_item, dict) and f_item.get("field") and "value" in f_item:
-                        filters.append({"operator": "FILTER_OP_EQ", **f_item})
-
-            page = max(1, int(getattr(args, "page", 1) or 1))
-            page_size = min(50, max(1, limit))
-            body = {"collection": collection, "page": page, "page_size": page_size}
-            if query_text:
-                body["query"] = query_text
-            if filters:
-                body["filters"] = filters
-
-            sort_arg = (getattr(args, "sort", None) or "").strip().lower()
-            sort_list = []
-            if sort_arg in ("cited", "citation_count", "citations"):
-                sort_list.append({"field": "cited_by_count" if collection != "papers" else "citation_count", "order": "SORT_ORDER_DESC"})
-            elif sort_arg in ("date", "year", "newest"):
-                sort_list.append({"field": "publication_published_year", "order": "SORT_ORDER_DESC"})
-            elif sort_arg == "year_asc":
-                sort_list.append({"field": "publication_published_year", "order": "SORT_ORDER_ASC"})
-            elif sort_arg == "fwci":
-                sort_list.append({"field": "fwci", "order": "SORT_ORDER_DESC"})
-            elif sort_arg in ("influential", "influential_citation_count"):
-                sort_list.append({"field": "influential_citation_count", "order": "SORT_ORDER_DESC"})
-            elif sort_arg in ("references", "reference_count"):
-                sort_list.append({"field": "reference_count", "order": "SORT_ORDER_DESC"})
-            elif sort_arg in ("h_index", "h-index") and collection != "papers":
-                sort_list.append({"field": "summary_stats.h_index", "order": "SORT_ORDER_DESC"})
-            elif not query_text and collection == "papers":
-                sort_list.append({"field": "publication_published_year", "order": "SORT_ORDER_DESC"})
-
-            if sort_list:
-                body["sort"] = sort_list
-            elif query_text and collection == "papers":
-                for boost_field in ("freshness_boost", "impact_boost", "language_affinity"):
-                    b_val = str(getattr(args, boost_field, "NONE") or "NONE").upper()
-                    if b_val in ("MILD", "STRONG"):
-                        body[boost_field] = b_val
-
-            data = request_sciverse(client, "POST", "/meta-search", payload=body)
-            raw_items = data.get("results") or []
-            results_payload = raw_items
-            total_count = data.get("total_count")
-            extra["total_count"] = total_count
-            extra["collection"] = collection
-
-            if collection == "papers":
-                for item in raw_items[:limit]:
-                    p = normalize_sciverse_meta_paper(item)
-                    if p:
-                        papers.append(p)
-                papers = deduplicate(papers)
-            elif collection == "authors":
-                candidates = []
-                for item in raw_items[:limit]:
-                    if not isinstance(item, dict):
-                        continue
-                    aid = str(item.get("id") or "").strip().replace("https://openalex.org/", "")
-                    stats = item.get("summary_stats") if isinstance(item.get("summary_stats"), dict) else {}
-                    candidates.append({
-                        "provider": "sciverse",
-                        "author_id": aid,
-                        "name": plain_text(item.get("display_name") or item.get("name")) or aid,
-                        "orcid": item.get("orcid") or None,
-                        "works_count": int(item["works_count"]) if isinstance(item.get("works_count"), (int, float)) else None,
-                        "cited_by_count": int(item["cited_by_count"]) if isinstance(item.get("cited_by_count"), (int, float)) else None,
-                        "h_index": int(stats["h_index"]) if isinstance(stats.get("h_index"), (int, float)) else None,
-                        "affiliations": [plain_text(x) for x in (item.get("last_known_institutions") or []) if plain_text(x)],
-                    })
-                extra["author_candidates"] = candidates
-            elif collection == "sources":
-                venues = []
-                for item in raw_items[:limit]:
-                    if not isinstance(item, dict):
-                        continue
-                    stats = item.get("summary_stats") if isinstance(item.get("summary_stats"), dict) else {}
-                    venues.append({
-                        "id": item.get("id"),
-                        "display_name": item.get("display_name"),
-                        "type": item.get("type"),
-                        "issn": item.get("issn") or [],
-                        "issn_l": item.get("issn_l"),
-                        "is_oa": item.get("is_oa"),
-                        "is_in_doaj": item.get("is_in_doaj"),
-                        "works_count": int(item["works_count"]) if isinstance(item.get("works_count"), (int, float)) else None,
-                        "cited_by_count": int(item["cited_by_count"]) if isinstance(item.get("cited_by_count"), (int, float)) else None,
-                        "h_index": int(stats["h_index"]) if isinstance(stats.get("h_index"), (int, float)) else None,
-                        "mean_citedness_2yr": stats.get("2yr_mean_citedness"),
-                    })
-                extra["source_venues"] = venues
-
-            sources[source_key] = {
-                "status": "ok",
-                "fetched": len(raw_items),
-                "total_count": total_count,
-                "truncated": bool(isinstance(total_count, int) and total_count > len(raw_items)),
-            }
-
-        elif mode == "semantic-search":
-            sem_mode = getattr(args, "semantic_mode", "balanced") or "balanced"
-            if sem_mode not in SEMANTIC_MODES:
-                raise InputError(f"--semantic-mode must be one of {SEMANTIC_MODES}")
-            body = {
-                **SEMANTIC_MODE_MAP[sem_mode],
-                "query": query_text,
-                "top_k": min(100, max(1, limit)),
-            }
-            src_types = [s for s in (getattr(args, "source_types", None) or []) if s in ("pdf", "web")]
-            if src_types:
-                body["source_types"] = src_types
-            sem_filters = dict(filters_adv) if isinstance(filters_adv, dict) else {}
-            authors_filter = [a.strip() for a in (getattr(args, "authors", None) or []) if a and a.strip()]
-            if authors_filter:
-                sem_filters["author"] = authors_filter
-            journals_filter = [j.strip() for j in (getattr(args, "journals", None) or []) if j and j.strip()]
-            if journals_filter:
-                sem_filters["publication_venue_name_unified"] = journals_filter[0] if len(journals_filter) == 1 else journals_filter
-            if y_from is not None or y_to is not None:
-                yr_obj = {}
-                if y_from is not None:
-                    yr_obj["gte"] = y_from
-                if y_to is not None:
-                    yr_obj["lte"] = y_to
-                sem_filters["publication_published_year"] = yr_obj
-            if getattr(args, "language", None):
-                sem_filters["lang"] = args.language.strip()
-            doc_ids_scope = [d.strip().lower() for d in (getattr(args, "doc_ids", None) or []) if d and d.strip()]
-            if doc_id and doc_id.lower() not in doc_ids_scope:
-                doc_ids_scope.append(doc_id.lower())
-            if doc_ids_scope:
-                sem_filters["doc_id"] = doc_ids_scope
-            if sem_filters:
-                body["filters"] = sem_filters
-
-            data = request_sciverse(client, "POST", "/agentic-search", payload=body)
-            hits = data.get("hits") or []
-            results_payload = hits
-            for h in hits:
-                p = normalize_sciverse_semantic_hit(h)
-                if p:
-                    papers.append(p)
-            papers = deduplicate(papers)
-            extra["semantic_mode"] = sem_mode
-            extra["chunk_count"] = len(hits)
-            extra["sciverse_chunks"] = [
-                {
-                    "chunk_id": h.get("chunk_id"),
-                    "doc_id": h.get("doc_id"),
-                    "title": plain_text(h.get("title")),
-                    "year": h.get("publication_published_year"),
-                    "venue": plain_text(h.get("publication_venue_name_unified")),
-                    "offset": h.get("offset"),
-                    "page_no": h.get("page_no"),
-                    "score": round(float(h["score"]), 4) if isinstance(h.get("score"), (int, float)) else None,
-                    "chunk": plain_text(h.get("chunk")),
-                }
-                for h in hits[:30]
-                if isinstance(h, dict)
-            ]
-            sources[source_key] = {
-                "status": "ok",
-                "fetched": len(hits),
-                "papers": len(papers),
-                "truncated": len(hits) >= body["top_k"],
-            }
-
-        elif mode == "content":
-            resolved_doc_id, seed_paper = (doc_id, None) if doc_id else _resolve_doc_id_from_query(client, target_id or query_text)
-            if seed_paper:
-                papers.append(seed_paper)
-            offset = max(0, int(getattr(args, "offset", 0) or 0))
-            chars_limit = min(65536, max(200, int(getattr(args, "chars", 6000) or 6000)))
-            data = request_sciverse(client, "GET", "/content", params={
-                "doc_id": resolved_doc_id,
-                "offset": offset,
-                "limit": chars_limit,
-            })
-            text_content = str(data.get("text") or "")
-            fig_refs = extract_markdown_figures(text_content)
-            downloaded_figs = []
-            if getattr(args, "download_figures", False) and fig_refs:
-                downloaded_figs = _download_figure_resources(client, out, fig_refs, max_figures=min(12, limit))
-            (out / "fulltext_excerpt.md").write_text(text_content + ("\n" if not text_content.endswith("\n") else ""), encoding="utf-8")
-            content_summary = {
-                "doc_id": resolved_doc_id,
-                "title": seed_paper.get("title") if seed_paper else (query_text or target_id or resolved_doc_id),
-                "doi": (seed_paper.get("identifiers", {}).get("doi") or [None])[0] if seed_paper else doi(target_id or query_text),
-                "offset": offset,
-                "limit": chars_limit,
-                "chars_returned": len(text_content),
-                "bytes_returned": data.get("bytes_returned"),
-                "next_offset": data.get("next_offset"),
-                "more": bool(data.get("more")),
-                "text": text_content,
-                "figure_refs": fig_refs,
-                "downloaded_figures": downloaded_figs,
-                "excerpt_file": "fulltext_excerpt.md",
-            }
-            extra["sciverse_content"] = content_summary
-            results_payload = [content_summary]
-            sources[source_key] = {
-                "status": "ok",
-                "fetched": len(text_content),
-                "figures_found": len(fig_refs),
-                "figures_downloaded": len(downloaded_figs),
-                "truncated": bool(data.get("more")),
-            }
-
-        elif mode == "resource":
-            raw_fname = getattr(args, "file_name", None) or query_text
-            safe_fname = validate_resource_file_name(raw_fname)
-            downloaded = _download_figure_resources(client, out, [{"alt": "resource", "file_name": safe_fname}], max_figures=1)
-            if not downloaded:
-                raise SourceError(f"Failed to download SciVerse resource: {safe_fname}", 404)
-            extra["sciverse_resources"] = downloaded
-            results_payload = downloaded
-            sources[source_key] = {"status": "ok", "fetched": len(downloaded), "truncated": False}
-
-        elif mode == "relations":
-            raw_seed = target_id or query_text
-            clean_d = doi(raw_seed)
-            unique_id = f"paper:{clean_d}" if clean_d else (raw_seed if raw_seed.lower().startswith("paper:") else "")
-            if not unique_id:
-                ms = request_sciverse(client, "POST", "/meta-search", payload={"query": raw_seed, "page_size": 3})
-                for it in (ms.get("results") or []):
-                    if isinstance(it, dict) and it.get("unique_id"):
-                        unique_id = str(it["unique_id"]).strip()
-                        break
-            if not unique_id:
-                raise SourceError(f"Could not resolve SciVerse unique_id for '{raw_seed}'", 404)
-
-            rel_raw = str(getattr(args, "relation", "REFERENCES") or "REFERENCES").strip()
-            rel_upper_map = {
-                "references": "REFERENCES",
-                "citations": "CITATIONS",
-                "recommendations": "RELATED_WORKS",
-                "related_works": "RELATED_WORKS",
-                "REFERENCES": "REFERENCES",
-                "CITATIONS": "CITATIONS",
-                "RELATED_WORKS": "RELATED_WORKS",
-            }
-            api_rel = rel_upper_map.get(rel_raw, "REFERENCES")
-            rel_norm_map = {
-                "REFERENCES": "references",
-                "CITATIONS": "citations",
-                "RELATED_WORKS": "recommendations",
-            }
-            rel_tag = rel_norm_map[api_rel]
-            page = max(1, int(getattr(args, "page", 1) or 1))
-            page_size = min(50, max(1, limit))
-            data = request_sciverse(client, "POST", "/meta-paper-relations", payload={
-                "unique_id": unique_id,
-                "relation": api_rel,
-                "page": page,
-                "page_size": page_size,
-            })
-            rel_items = data.get("items") or []
-            results_payload = rel_items
-            seed_display_id = clean_d or unique_id
-
-            # Batch-hydrate sciverse unique_ids via /meta-search so papers get full metadata!
-            sciverse_uids = [
-                str(it["id"]).strip()
-                for it in rel_items[:limit]
-                if isinstance(it, dict) and str(it.get("id") or "").startswith("paper:")
-            ]
-            hydrated_by_uid = {}
-            if sciverse_uids:
-                try:
-                    hyd = request_sciverse(client, "POST", "/meta-search", payload={
-                        "filters": [{"field": "unique_id", "operator": "FILTER_OP_IN", "value": sciverse_uids[:50]}],
-                        "page_size": min(50, len(sciverse_uids)),
-                    })
-                    for h_item in (hyd.get("results") or []):
-                        if isinstance(h_item, dict) and h_item.get("unique_id"):
-                            hp = normalize_sciverse_meta_paper(h_item)
-                            if hp:
-                                hydrated_by_uid[str(h_item["unique_id"]).strip()] = hp
-                except SourceError:
-                    pass
-
-            for it in rel_items[:limit]:
-                if not isinstance(it, dict):
-                    continue
-                rid = str(it.get("id") or "").strip()
-                rtype = str(it.get("id_type") or "").strip().lower()
-                rtitle = plain_text(it.get("title")) or rid
-                if rid in hydrated_by_uid:
-                    p = hydrated_by_uid[rid]
-                else:
-                    r_doi = doi(rid.split(":", 1)[1] if rid.lower().startswith("paper:10.") else rid)
-                    r_oa = rid.rsplit("/", 1)[-1].upper() if "openalex.org/w" in rid.lower() else None
-                    p_ids = ids(doi=r_doi, openalex=r_oa, sciverse=rid if rid.startswith("paper:") else None)
-                    p = record("sciverse", rid, rtitle, None, p_ids, [], None, "journal-article")
-                    if r_doi:
-                        p["url"] = f"https://doi.org/{r_doi}"
-                p["relations"] = unique((p.get("relations") or []) + [{"type": rel_tag, "seed": seed_display_id}])
-                papers.append(p)
-            papers = deduplicate(papers)
-            total_count = data.get("total_count")
-            extra["relation"] = rel_tag
-            extra["seed_unique_id"] = unique_id
-            extra["total_count"] = total_count
-            sources[source_key] = {
-                "status": "ok",
-                "fetched": len(rel_items),
-                "total_count": total_count,
-                "truncated": bool(isinstance(total_count, int) and total_count > page * page_size),
-            }
-
-        elif mode == "catalog":
-            params = {
-                "collection": collection,
-                "include_sample_values": "true" if getattr(args, "sample_values", False) else "false",
-            }
-            if getattr(args, "field_stats", False):
-                params["include_field_stats"] = "true"
-            data = request_sciverse(client, "GET", "/meta-catalog", params=params)
-            fields_list = data.get("fields") or []
-            results_payload = fields_list
-            extra["sciverse_catalog"] = {
-                "collection": collection,
-                "field_count": len(fields_list),
-                "default_fields": data.get("default_fields") or [],
-                "filter_operators": data.get("filter_operators") or [],
-                "fields": fields_list,
-            }
-            sources[source_key] = {"status": "ok", "fetched": len(fields_list), "truncated": False}
-
-        elif mode == "schema-search":
-            body = {"size": min(50, max(1, limit))}
-            if query_text:
-                body["query"] = query_text
-            ps_filters = dict(filters_adv) if isinstance(filters_adv, dict) else {}
-            if y_from is not None:
-                ps_filters["year_from"] = y_from
-            if y_to is not None:
-                ps_filters["year_to"] = y_to
-            if getattr(args, "has_code", False):
-                ps_filters["has_code"] = True
-            if getattr(args, "has_data", False):
-                ps_filters["has_data"] = True
-            explicit_doi = doi(target_id) if target_id else (doi(query_text) if query_text else None)
-            if target_id and explicit_doi:
-                ps_filters["doi"] = explicit_doi
-            if ps_filters:
-                body["filters"] = ps_filters
-            if not body.get("query") and not body.get("filters"):
-                raise InputError("schema-search requires a query or filter")
-
-            data = request_sciverse(client, "POST", "/paper-schema/search", payload=body)
-            items = data.get("items") or []
-            if explicit_doi:
-                req_arxiv = _extract_arxiv_id(explicit_doi)
-                items = [
-                    it for it in items
-                    if isinstance(it, dict) and (
-                        doi(it.get("doi")) == explicit_doi
-                        or (req_arxiv and (_extract_arxiv_id(it.get("doi"), schema_id_val=it.get("schema_id")) or "").lower() == req_arxiv.lower())
-                    )
-                ]
-            results_payload = items
-            for it in items[:limit]:
-                p = normalize_sciverse_schema_paper(it)
-                if p:
-                    papers.append(p)
-            papers = deduplicate(papers)
-            extra["total"] = len(items) if explicit_doi else data.get("total")
-            sources[source_key] = {
-                "status": "not_found" if (explicit_doi and not papers) else "ok",
-                "fetched": len(items),
-                "truncated": False if explicit_doi else bool(data.get("next_cursor")),
-            }
-
-        elif mode == "schema-materials":
-            goal = getattr(args, "goal", "reproduction") or "reproduction"
-            if goal not in MATERIAL_GOALS:
-                raise InputError(f"--goal must be one of {MATERIAL_GOALS}")
-            schema_ids = [s.strip() for s in (getattr(args, "schema_ids", None) or []) if s and s.strip()]
-            if schema_id and schema_id not in schema_ids:
-                schema_ids.insert(0, schema_id)
-            if not schema_ids:
-                resolved_sid, _ = _resolve_schema_id_from_query(client, target_id or query_text)
-                schema_ids = [resolved_sid]
-
-            data = request_sciverse(client, "POST", "/paper-schema/materials", payload={
-                "schema_ids": schema_ids[:20],
-                "goal": goal,
-                "include_relation_context": True,
-                "per_schema_entity_limit": min(100, max(10, int(getattr(args, "entity_limit", 40) or 40))),
-                "per_schema_relation_limit": min(100, max(10, int(getattr(args, "relation_limit", 40) or 40))),
-                "per_schema_attribute_limit": min(150, max(10, int(getattr(args, "evidence_limit", 60) or 60))),
-                "per_schema_term_limit": 25,
-            })
-            mat_items = data.get("items") or []
-            results_payload = mat_items
-            for m_item in mat_items:
-                if isinstance(m_item, dict) and isinstance(m_item.get("schema_paper"), dict):
-                    p = normalize_sciverse_schema_paper(m_item["schema_paper"])
-                    if p:
-                        papers.append(p)
-            papers = deduplicate(papers)
-            md_text = _format_materials_markdown(mat_items, goal)
-            (out / "schema_materials.md").write_text(md_text, encoding="utf-8")
-            extra["sciverse_materials"] = {
-                "goal": goal,
-                "schema_ids": schema_ids[:20],
-                "markdown_file": "schema_materials.md",
-                "items": [
-                    {
-                        "schema_id": m.get("schema_id"),
-                        "found": m.get("found", True),
-                        "schema_paper": m.get("schema_paper"),
-                        "counts": m.get("counts"),
-                        "entities": (m.get("entities") or [])[:40],
-                        "relations": (m.get("relations") or [])[:35],
-                        "evidence": (m.get("evidence") or [])[:45],
-                        "terms": [t.get("term") if isinstance(t, dict) else str(t) for t in (m.get("terms") or [])[:25]],
-                    }
-                    for m in mat_items
-                    if isinstance(m, dict)
-                ],
-            }
-            sources[source_key] = {
-                "status": "ok",
-                "fetched": len(mat_items),
-                "truncated": any(
-                    bool(c.get("truncated"))
-                    for m in mat_items if isinstance(m, dict)
-                    for c in (m.get("counts") or {}).values() if isinstance(c, dict)
-                ),
-            }
-
-        elif mode == "schema-entities":
-            ent_types = [t.strip() for t in (getattr(args, "entity_types", None) or []) if t and t.strip()]
-            if schema_id and not query_text:
-                params = {"size": min(100, max(1, limit))}
-                if ent_types:
-                    params["entity_types"] = ent_types
-                data = request_sciverse(client, "GET", f"/paper-schema/schemas/{quote(schema_id, safe='')}/entities", params=params)
-            else:
-                body = {"size": min(100, max(1, limit)), "hydrate_schema_papers": True}
-                if query_text:
-                    body["query"] = query_text
-                f_obj = {}
-                if schema_id:
-                    f_obj["schema_ids"] = [schema_id]
-                if ent_types:
-                    f_obj["entity_types"] = ent_types
-                if f_obj:
-                    body["filters"] = f_obj
-                data = request_sciverse(client, "POST", "/paper-schema/entities/search", payload=body)
-            items = data.get("items") or []
-            results_payload = items
-            for it in items:
-                if isinstance(it, dict) and isinstance(it.get("schema_paper"), dict):
-                    p = normalize_sciverse_schema_paper(it["schema_paper"])
-                    if p:
-                        papers.append(p)
-            papers = deduplicate(papers)
-            extra["sciverse_entities"] = items[:50]
-            sources[source_key] = {"status": "ok", "fetched": len(items), "truncated": bool(data.get("next_cursor"))}
-
-        elif mode == "schema-evidence":
-            raw_groups = [g.strip() for g in (getattr(args, "evidence_groups", None) or []) if g and g.strip()]
-            groups = [g for g in raw_groups if g in EVIDENCE_GROUPS] or ["core_claim_result", "table_evidence", "comparison_detail", "formula", "resource"]
-            body = {
-                "groups": groups,
-                "hydrate_schema_papers": True,
-                "size": min(50, max(1, limit)),
-            }
-            if query_text:
-                body["query"] = query_text
-            if schema_id:
-                body["schema_ids"] = [schema_id]
-            data = request_sciverse(client, "POST", "/paper-schema/evidence/search", payload=body)
-            items = data.get("items") or []
-            results_payload = items
-            for it in items:
-                if isinstance(it, dict) and isinstance(it.get("schema_paper"), dict):
-                    p = normalize_sciverse_schema_paper(it["schema_paper"])
-                    if p:
-                        ev_val = plain_text(it.get("value_text"))
-                        if ev_val and not p.get("search_snippet"):
-                            p["search_snippet"] = f"[{','.join(it.get('hot_groups') or [])}] {ev_val}"
-                        papers.append(p)
-            papers = deduplicate(papers)
-            extra["sciverse_evidence"] = [
-                {
-                    "schema_id": it.get("schema_id"),
-                    "attribute_id": it.get("attribute_id"),
-                    "key": it.get("key"),
-                    "path": it.get("path"),
-                    "groups": it.get("hot_groups") or it.get("groups") or [],
-                    "value_text": plain_text(it.get("value_text")),
-                    "paper_title": plain_text((it.get("schema_paper") or {}).get("title")) if isinstance(it.get("schema_paper"), dict) else None,
-                }
-                for it in items[:40]
-                if isinstance(it, dict)
-            ]
-            sources[source_key] = {"status": "ok", "fetched": len(items), "truncated": bool(data.get("next_cursor"))}
-
-        elif mode == "schema-citations":
-            resolved_sid, seed_paper = (schema_id, None) if schema_id else _resolve_schema_id_from_query(client, target_id or query_text)
-            if seed_paper:
-                papers.append(seed_paper)
-            direction = getattr(args, "direction", "outbound") or "outbound"
-            if direction not in ("outbound", "inbound"):
-                direction = "outbound"
-            depth = min(3, max(1, int(getattr(args, "depth", 1) or 1)))
-            summary_data = request_sciverse(client, "GET", f"/paper-schema/schemas/{quote(resolved_sid, safe='')}/citation-summary")
-            graph_data = request_sciverse(client, "GET", f"/paper-schema/schemas/{quote(resolved_sid, safe='')}/citation-graph", params={
-                "direction": direction,
-                "depth": depth,
-                "max_nodes": min(100, max(10, limit * 3)),
-                "max_edges": min(200, max(20, limit * 6)),
-            })
-            nodes = graph_data.get("nodes") or []
-            edges = graph_data.get("edges") or []
-            results_payload = nodes
-            rel_tag = "references" if direction == "outbound" else "citations"
-            for n in nodes:
-                if not isinstance(n, dict):
-                    continue
-                sp = n.get("schema_paper") if isinstance(n.get("schema_paper"), dict) else n
-                p = normalize_sciverse_schema_paper(sp)
-                if p:
-                    if n.get("schema_id") != resolved_sid:
-                        p["relations"] = unique((p.get("relations") or []) + [{"type": rel_tag, "seed": resolved_sid}])
-                    papers.append(p)
-            papers = deduplicate(papers)
-            extra["sciverse_citation_graph"] = {
-                "root_schema_id": resolved_sid,
-                "direction": direction,
-                "depth": depth,
-                "summary": summary_data,
-                "node_count": len(nodes),
-                "edge_count": len(edges),
-                "edges": edges[:100],
-                "truncated": bool(graph_data.get("truncated")),
-            }
-            sources[source_key] = {
-                "status": "ok",
-                "fetched": len(nodes),
-                "edges": len(edges),
-                "truncated": bool(graph_data.get("truncated")),
-            }
-
-        elif mode == "schema-in-paper":
-            resolved_sid, seed_paper = (schema_id, None) if schema_id else _resolve_schema_id_from_query(client, target_id)
-            if seed_paper:
-                papers.append(seed_paper)
-            para_ids = [p.strip() for p in (getattr(args, "paragraph_ids", None) or []) if p and p.strip()]
-            markers = [int(m) for m in (getattr(args, "markers", None) or []) if str(m).strip().isdigit()]
-            window = min(5, max(0, int(getattr(args, "window", 1) or 1)))
-            if para_ids or markers:
-                body = {"window": window, "max_segments": min(50, max(5, limit * 2))}
-                if para_ids:
-                    body["paragraph_ids"] = para_ids
-                else:
-                    body["schema_id"] = resolved_sid
-                    body["marker_nums"] = markers
-                data = request_sciverse(client, "POST", "/paper-schema/resolve-provenance", payload=body)
-            else:
-                body = {
-                    "schema_id": resolved_sid,
-                    "query": query_text,
-                    "top_k": min(25, max(1, limit)),
-                    "window": window,
-                }
-                if getattr(args, "section_hint", None):
-                    body["section_hint"] = args.section_hint.strip()
-                data = request_sciverse(client, "POST", "/paper-schema/search-in-schema", payload=body)
-            segments = data.get("segments") or []
-            results_payload = segments
-            extra["sciverse_in_paper"] = {
-                "schema_id": resolved_sid,
-                "query": query_text or None,
-                "segment_count": len(segments),
-                "segments": segments[:40],
-            }
-            sources[source_key] = {"status": "ok", "fetched": len(segments), "truncated": False}
-
+        papers, results_payload, sources[source_key] = _SCIVERSE_HANDLERS[mode](args, client, ctx, out, extra)
     except SourceError as exc:
         sources[source_key] = {
             "status": "error",
@@ -1365,14 +1397,14 @@ def execute(args, client):
         "sciverse",
         {
             "mode": mode,
-            "collection": collection if mode in ("meta-search", "catalog") else None,
-            "query": query_text or None,
-            "id": target_id or None,
-            "doc_id": doc_id or None,
-            "schema_id": schema_id or None,
-            "limit": limit,
-            "year_from": y_from,
-            "year_to": y_to,
+            "collection": ctx["collection"] if mode in ("meta-search", "catalog") else None,
+            "query": ctx["query_text"] or None,
+            "id": ctx["target_id"] or None,
+            "doc_id": ctx["doc_id"] or None,
+            "schema_id": ctx["schema_id"] or None,
+            "limit": ctx["limit"],
+            "year_from": ctx["y_from"],
+            "year_to": ctx["y_to"],
         },
         papers,
         sources,

@@ -564,18 +564,7 @@ def build_chapter(items: list[dict], source_pages: list[dict] | None, pdf_path: 
                              page_map=page_map, reading_order=reading_order)
 
 
-def _render_pages(by_page, source_pages, pdf, image_dir, title, review, ocr_dir,
-                  mode, page_offset, keep_table_images, store, content, stats, page_map=None,
-                  reading_order='geometry'):
-    headings = set()
-    last_heading = None
-    in_exercises = False
-    have_section = False
-    previous_level = 1
-    code_blocks = set()
-    figure_headings = set()
-    all_items = [item for pi in sorted(by_page) for item in (_sort_page_items(by_page[pi]) if mode == 'book' and reading_order == 'geometry' else by_page[pi])]
-    title_parts = {id(all_items[i]) for i in chapter_title_parts(all_items, title)} if mode == 'book' else set()
+def _record_continued_tables(all_items, page_offset, review):
     table_ranges = defaultdict(list)
     for table in all_items:
         if table.get('type') == 'table':
@@ -589,6 +578,202 @@ def _render_pages(by_page, source_pages, pdf, image_dir, title, review, ocr_dir,
             review.append({'kind': 'continued_table_preserved', 'identifier': key,
                            'pages': sorted(set(pages)), 'page_range': [min(pages), max(pages)],
                            'reason': 'Repeated table identity across pages; no verified cell/schema merge evidence'})
+
+
+def _is_substantive_marginal(marginal, title, marginal_counts):
+    running_title = bool(SECTION.match(heading_text(marginal))) or nkey(marginal) == nkey(title)
+    pure_math = bool(re.fullmatch(r'\$[^$]+\$', marginal))
+    return not (running_title or pure_math) and (
+        len(marginal) >= 40 or bool(re.match(r'^[①②③④⑤⑥⑦⑧⑨⑩]', marginal))
+        or bool(re.match(r'^(?:[*＊]|\[\d+\]|[（(]\d+[）)])\s*\S', marginal))
+        or (bool(marginal) and marginal_counts[nkey(marginal)] == 1
+            and bool(re.search(r'[。；!?！？]', marginal))))
+
+
+def _render_image_group(group, item, actual_pi, source, pdf, ocr_dir, image_dir, title,
+                        target_container, store, stats, review, figure_headings):
+    if full_page_scan(item):
+        stats['full_page_scans_preserved'] += 1
+        review.append({'page': actual_pi + 1, 'kind': 'full_page_image_preserved',
+                       'bbox': item.get('bbox')})
+    box = union_box([box_of(member) for member in group])
+    caps = captions_of(group)
+    names = []
+    recrop_required = any(member.get('_recrop_required') or member.get('_added_image')
+                          for member in group)
+    if recrop_required and pdf is None:
+        raise ValueError(f'修复图片必须从原 PDF 重裁: page={actual_pi + 1}')
+    unsafe_native = source and any(max(overlap(box, region), overlap(region, box)) > 0
+                                   for region in source.get('unsafe_pictures', []))
+    if source and sum(max(overlap(box, picture['box']), overlap(picture['box'], box)) > 0
+                      for picture in source['pictures']) > 1:
+        unsafe_native = True
+    match = best_picture_match(box, source['pictures'], set()) if source and not recrop_required and not unsafe_native else None
+    if match and overlap(box, match[2]['box']) >= 0.9:
+        names.append(store.store(match[2]['blob'], match[2]['ext']))
+        stats['native_figures'] += 1
+    if not names and pdf is not None and not recrop_required:
+        native = store.native_pdf_image(pdf[actual_pi], box)
+        if native:
+            names.append(store.store(*native))
+            stats['native_pdf_figures'] += 1
+    if not names and pdf is not None:
+        blob = store.crop(pdf[actual_pi], box)
+        if blob:
+            names.append(store.store(blob, 'png'))
+            stats['cropped_figures'] += 1
+    if recrop_required and not names:
+        raise ValueError(f'修复图片 PDF 重裁失败: page={actual_pi + 1}')
+    if not names and unsafe_native:
+        raise ValueError(f'PPTX transformed/composed region requires a successful PDF crop: page={actual_pi + 1}')
+    if not names:
+        # A failed union crop falls back to every fragment, preserving data.
+        for member in group:
+            root = Path(member['_ocr_dir']) if member.get('_ocr_dir') else ocr_dir
+            if root is None or not member.get('img_path'):
+                raise ValueError(f'图片裁切失败且缺少 OCR 回退图: page={actual_pi + 1}')
+            candidate = asset_path(root, str(member['img_path']))
+            if not candidate.is_file():
+                raise ValueError(f'缺少 OCR 回退图: {candidate}')
+            names.append(store.store(candidate.read_bytes(), candidate.suffix.lstrip('.')))
+            stats['ocr_figures'] += 1
+    names = list(dict.fromkeys(name for name in names if name))
+    store.count += len(names)
+    alt = plain_text(caps[0]) if caps else title
+    alt = re.sub(r'[\[\]\n|]', ' ', alt).strip()
+    for name in names:
+        target_container.append(f'![{alt}](images/{image_dir.name}/{name})')
+    for cap in caps:
+        identifier = caption_identifier(cap)
+        if identifier and identifier.namespace == 'supplemental' and identifier.heading not in figure_headings:
+            target_container.append('## ' + identifier.heading)
+            figure_headings.add(identifier.heading)
+        target_container.append(inline_math(cap))
+    stats['figures'] += 1
+
+
+def _render_text_item(item, mode, title, source, pi, picture_regions, used_text, review, stats, hstate, emit):
+    raw = item.get('text', '')
+    text = re.sub(r'[ \t]+', ' ', raw).strip()
+    if not text or text in SKIP_TEXT or LABEL_ONLY.match(text):
+        return
+    # 过滤 MinerU 模型推理说明泄漏
+    if re.search(r'The Ground Truth|According to Rule|provided OCR content|OCR result must', text):
+        return
+    # 画在图片上的标签：图片文件里已包含，不重复成正文
+    if mode == 'slides' and picture_regions and len(text) <= 12:
+        item_box = box_of(item)
+        if any(overlap(item_box, region) > 0.6 for region in picture_regions):
+            stats['embedded_labels'] += 1
+            return
+
+    # 标题判断逻辑：book 模式遵循严格章节与节号规则，避免页顶正文误升标题
+    sec_match = None
+    is_special_heading = False
+    is_chapter_title = False
+    if mode == 'book':
+        disp = heading_text(text)
+        is_chapter_title = bool(re.match(r'^第[一二三四五六七八九十百\d]+章(?:\s+[^。！？?!]{1,60})?$', disp))
+        is_special_heading = disp in SPECIAL_HEADINGS
+        if disp in ('复习题', '习题'):
+            hstate['in_exercises'] = True
+        elif is_chapter_title or disp == '附录':
+            hstate['in_exercises'] = False
+        sec_match = SECTION.match(disp) if not hstate['in_exercises'] and not re.search(r'[。！？?!]', text) else None
+        is_action_exercise = bool(EXERCISE_ACTION.search(text))
+        trusted_title = (bool(item.get('text_level')) and len(text) < 80
+                         and not re.search(r'[。？！?！:：]', text) and not hstate['in_exercises']
+                         and not is_action_exercise)
+        exercise = (bool(EXERCISE.match(text)) and not trusted_title) or (hstate['in_exercises'] and bool(re.match(r'^\d+\.\d+\b', text)))
+        is_heading = not exercise and (trusted_title or (sec_match and len(text) < 65)
+                                       or is_chapter_title or is_special_heading)
+    else:
+        is_heading = bool(item.get('text_level')) or (box_of(item)[1] < 0.152 and len(text) < 100 and '$' not in text)
+
+    if is_heading:
+        if is_chapter_title_match(text, title):
+            return
+        identity = nkey(text)
+        if identity == hstate['last_heading'] and identity in hstate['headings']:
+            return
+        level = 2
+        if mode == 'book' and hstate['have_section'] and not (sec_match or is_special_heading or is_chapter_title):
+            level = 3
+        if mode == 'book' and sec_match:
+            hstate['have_section'] = True
+        m = re.match(r'^(\d+(?:\.\d+)*)', text)
+        if m and not (mode == 'book' and not sec_match):
+            level = max(2, min(5, len(m.group(1).split('.'))))
+        elif re.match(r'^第[一二三四五六七八九十百\d]+章', text):
+            level = 2
+        disp = normalize_heading(text)
+        level = min(level, hstate['previous_level'] + 1)
+        hstate['previous_level'] = level
+        emit.append('#' * level + ' ' + disp)
+        hstate['headings'].add(identity)
+        hstate['last_heading'] = identity
+        stats['headings'] += 1
+        return
+
+    # 用源文件文字校正（相似度足够高才替换）
+    if source and '$' not in text:
+        key = nkey(text)
+        match = best_text_match(item, source['texts'], used_text, key)
+        if match:
+            used_text.add(match[1])
+            ratio = len(match[2]['key']) / max(1, len(key))
+            if 0.9 <= ratio <= 1.1 and match[4] >= 0.9 and match[2]['key'] != key:
+                review.append({'page': pi + 1, 'applied': True,
+                               'similarity': round(match[4], 3),
+                               'ocr': text, 'source': match[2]['text']})
+                text = match[2]['text']
+                stats['text_corrected'] += 1
+            elif 0.5 <= ratio <= 2.0 and match[2]['key'] != key and match[4] >= 0.5:
+                review.append({'page': pi + 1, 'applied': False,
+                               'similarity': round(match[4], 3),
+                               'ocr': text, 'source': match[2]['text']})
+                stats['text_review'] += 1
+
+    # OCR cannot reliably distinguish page continuation from a new paragraph.
+    emit.append(inline_math(text))
+    hstate['last_heading'] = None
+    stats['paragraphs'] += 1
+
+
+def _render_table_item(item, actual_pi, item_ocr_dir, image_dir, pdf, keep_table_images, store, stats, figure_headings, emit):
+    for cap in captions_of([item]):
+        identifier = caption_identifier(cap)
+        if identifier and identifier.namespace == 'supplemental' and identifier.heading not in figure_headings:
+            emit.append('## ' + identifier.heading)
+            figure_headings.add(identifier.heading)
+        emit.append(inline_math(cap))
+    md = table_markdown(item.get('table_body', ''), store=store, ocr_dir=item_ocr_dir,
+                        image_dir_name=image_dir.name)
+    if md:
+        emit.append(inline_math(md))
+        stats['tables'] += 1
+    if keep_table_images and pdf is not None and actual_pi < len(pdf):
+        blob = store.crop(pdf[actual_pi], box_of(item))
+        if blob:
+            t_name = store.store(blob, 'png')
+            if t_name:
+                emit.append(f'![数据表原图](images/{image_dir.name}/{t_name})')
+                stats['table_images'] += 1
+    notes = item.get('table_footnote') or []
+    for note in ([notes] if isinstance(notes, str) else notes):
+        if isinstance(note, str) and note.strip():
+            emit.append(inline_math(note.strip()))
+
+
+def _render_pages(by_page, source_pages, pdf, image_dir, title, review, ocr_dir,
+                  mode, page_offset, keep_table_images, store, content, stats, page_map=None,
+                  reading_order='geometry'):
+    hstate = {'headings': set(), 'last_heading': None, 'in_exercises': False, 'have_section': False, 'previous_level': 1}
+    code_blocks = set()
+    figure_headings = set()
+    all_items = [item for pi in sorted(by_page) for item in (_sort_page_items(by_page[pi]) if mode == 'book' and reading_order == 'geometry' else by_page[pi])]
+    title_parts = {id(all_items[i]) for i in chapter_title_parts(all_items, title)} if mode == 'book' else set()
+    _record_continued_tables(all_items, page_offset, review)
     marginal_counts = Counter(nkey(item.get('text', '')) for item in all_items
                               if item.get('type') in ('header', 'footer'))
     for pi in sorted(by_page):
@@ -614,20 +799,12 @@ def _render_pages(by_page, source_pages, pdf, image_dir, title, review, ocr_dir,
                 continue
             if kind in ('header', 'footer', 'discarded'):
                 marginal = str(item.get('text', '')).strip()
-                running_title = bool(SECTION.match(heading_text(marginal))) or nkey(marginal) == nkey(title)
-                pure_math = bool(re.fullmatch(r'\$[^$]+\$', marginal))
-                substantive = not (running_title or pure_math) and (
-                    len(marginal) >= 40 or bool(re.match(r'^[①②③④⑤⑥⑦⑧⑨⑩]', marginal))
-                    or bool(re.match(r'^(?:[*＊]|\[\d+\]|[（(]\d+[）)])\s*\S', marginal))
-                    or (bool(marginal) and marginal_counts[nkey(marginal)] == 1
-                        and bool(re.search(r'[。；!?！？]', marginal))))
-                if not substantive:
+                if not _is_substantive_marginal(marginal, title, marginal_counts):
                     continue
                 review.append({'page': actual_pi + 1, 'kind': 'retained_marginal_text',
                                'ocr_type': kind, 'text': marginal})
                 kind = 'page_footnote'
 
-            # ---- 图片 ----
             if kind in ('image', 'chart'):
                 # Validate paths even if a PDF crop would otherwise hide an escape.
                 for member in groups.get(item_index, [item]):
@@ -636,155 +813,15 @@ def _render_pages(by_page, source_pages, pdf, image_dir, title, review, ocr_dir,
                         asset_path(root, str(member['img_path']))
                 if id(item) in grouped_members:
                     continue
-                group = groups.get(item_index, [item])
-                if full_page_scan(item):
-                    stats['full_page_scans_preserved'] += 1
-                    review.append({'page': actual_pi + 1, 'kind': 'full_page_image_preserved',
-                                   'bbox': item.get('bbox')})
-                box = union_box([box_of(member) for member in group])
-                caps = captions_of(group)
-                names = []
-                recrop_required = any(member.get('_recrop_required') or member.get('_added_image')
-                                      for member in group)
-                if recrop_required and pdf is None:
-                    raise ValueError(f'修复图片必须从原 PDF 重裁: page={actual_pi + 1}')
-                unsafe_native = source and any(max(overlap(box, region), overlap(region, box)) > 0
-                                               for region in source.get('unsafe_pictures', []))
-                if source and sum(max(overlap(box, picture['box']), overlap(picture['box'], box)) > 0
-                                  for picture in source['pictures']) > 1:
-                    unsafe_native = True
-                match = best_picture_match(box, source['pictures'], set()) if source and not recrop_required and not unsafe_native else None
-                if match and overlap(box, match[2]['box']) >= 0.9:
-                    names.append(store.store(match[2]['blob'], match[2]['ext']))
-                    stats['native_figures'] += 1
-                if not names and pdf is not None and not recrop_required:
-                    native = store.native_pdf_image(pdf[actual_pi], box)
-                    if native:
-                        names.append(store.store(*native))
-                        stats['native_pdf_figures'] += 1
-                if not names and pdf is not None:
-                    blob = store.crop(pdf[actual_pi], box)
-                    if blob:
-                        names.append(store.store(blob, 'png'))
-                        stats['cropped_figures'] += 1
-                if recrop_required and not names:
-                    raise ValueError(f'修复图片 PDF 重裁失败: page={actual_pi + 1}')
-                if not names and unsafe_native:
-                    raise ValueError(f'PPTX transformed/composed region requires a successful PDF crop: page={actual_pi + 1}')
-                if not names:
-                    # A failed union crop falls back to every fragment, preserving data.
-                    for member in group:
-                        root = Path(member['_ocr_dir']) if member.get('_ocr_dir') else ocr_dir
-                        if root is None or not member.get('img_path'):
-                            raise ValueError(f'图片裁切失败且缺少 OCR 回退图: page={actual_pi + 1}')
-                        candidate = asset_path(root, str(member['img_path']))
-                        if not candidate.is_file():
-                            raise ValueError(f'缺少 OCR 回退图: {candidate}')
-                        names.append(store.store(candidate.read_bytes(), candidate.suffix.lstrip('.')))
-                        stats['ocr_figures'] += 1
-                names = list(dict.fromkeys(name for name in names if name))
-                store.count += len(names)
-                alt = plain_text(caps[0]) if caps else title
-                alt = re.sub(r'[\[\]\n|]', ' ', alt).strip()
                 target_container = emit if mode == 'book' else figure_blocks
-                for name in names:
-                    target_container.append(f'![{alt}](images/{image_dir.name}/{name})')
-                for cap in caps:
-                    identifier = caption_identifier(cap)
-                    if identifier and identifier.namespace == 'supplemental' and identifier.heading not in figure_headings:
-                        target_container.append('## ' + identifier.heading)
-                        figure_headings.add(identifier.heading)
-                    target_container.append(inline_math(cap))
-                stats['figures'] += 1
+                _render_image_group(
+                    groups.get(item_index, [item]), item, actual_pi, source, pdf, ocr_dir,
+                    image_dir, title, target_container, store, stats, review, figure_headings,
+                )
                 continue
-
-            # ---- 正文 ----
             if kind == 'text':
-                raw = item.get('text', '')
-                text = re.sub(r'[ \t]+', ' ', raw).strip()
-                if not text or text in SKIP_TEXT or LABEL_ONLY.match(text):
-                    continue
-                # 过滤 MinerU 模型推理说明泄漏
-                if re.search(r'The Ground Truth|According to Rule|provided OCR content|OCR result must', text):
-                    continue
-                # 画在图片上的标签：图片文件里已包含，不重复成正文
-                if mode == 'slides' and picture_regions and len(text) <= 12:
-                    item_box = box_of(item)
-                    if any(overlap(item_box, region) > 0.6 for region in picture_regions):
-                        stats['embedded_labels'] += 1
-                        continue
-
-                # 标题判断逻辑：book 模式遵循严格章节与节号规则，避免页顶正文误升标题
-                if mode == 'book':
-                    disp = heading_text(text)
-                    is_chapter_title = bool(re.match(r'^第[一二三四五六七八九十百\d]+章(?:\s+[^。！？?!]{1,60})?$', disp))
-                    is_special_heading = disp in SPECIAL_HEADINGS
-                    if disp in ('复习题', '习题'):
-                        in_exercises = True
-                    elif is_chapter_title or disp == '附录':
-                        in_exercises = False
-                    sec_match = SECTION.match(disp) if not in_exercises and not re.search(r'[。！？?!]', text) else None
-                    is_action_exercise = bool(EXERCISE_ACTION.search(text))
-                    trusted_title = (bool(item.get('text_level')) and len(text) < 80
-                                     and not re.search(r'[。？！?！:：]', text) and not in_exercises
-                                     and not is_action_exercise)
-                    exercise = (bool(EXERCISE.match(text)) and not trusted_title) or (in_exercises and bool(re.match(r'^\d+\.\d+\b', text)))
-                    is_heading = not exercise and (trusted_title or (sec_match and len(text) < 65)
-                                                   or is_chapter_title or is_special_heading)
-                else:
-                    is_heading = bool(item.get('text_level')) or (box_of(item)[1] < 0.152 and len(text) < 100 and '$' not in text)
-
-                if is_heading:
-                    if is_chapter_title_match(text, title):
-                        continue
-                    identity = nkey(text)
-                    if identity == last_heading and identity in headings:
-                        continue
-                    level = 2
-                    if mode == 'book' and have_section and not (sec_match or is_special_heading or is_chapter_title):
-                        level = 3
-                    if mode == 'book' and sec_match:
-                        have_section = True
-                    m = re.match(r'^(\d+(?:\.\d+)*)', text)
-                    if m and not (mode == 'book' and not sec_match):
-                        level = max(2, min(5, len(m.group(1).split('.'))))
-                    elif re.match(r'^第[一二三四五六七八九十百\d]+章', text):
-                        level = 2
-                    disp = normalize_heading(text)
-                    level = min(level, previous_level + 1)
-                    previous_level = level
-                    emit.append('#' * level + ' ' + disp)
-                    headings.add(identity)
-                    last_heading = identity
-                    stats['headings'] += 1
-                    continue
-
-                # 用源文件文字校正（相似度足够高才替换）
-                if source and '$' not in text:
-                    key = nkey(text)
-                    match = best_text_match(item, source['texts'], used_text, key)
-                    if match:
-                        used_text.add(match[1])
-                        ratio = len(match[2]['key']) / max(1, len(key))
-                        if 0.9 <= ratio <= 1.1 and match[4] >= 0.9 and match[2]['key'] != key:
-                            review.append({'page': pi + 1, 'applied': True,
-                                           'similarity': round(match[4], 3),
-                                           'ocr': text, 'source': match[2]['text']})
-                            text = match[2]['text']
-                            stats['text_corrected'] += 1
-                        elif 0.5 <= ratio <= 2.0 and match[2]['key'] != key and match[4] >= 0.5:
-                            review.append({'page': pi + 1, 'applied': False,
-                                           'similarity': round(match[4], 3),
-                                           'ocr': text, 'source': match[2]['text']})
-                            stats['text_review'] += 1
-
-                # OCR cannot reliably distinguish page continuation from a new paragraph.
-                emit.append(inline_math(text))
-                last_heading = None
-                stats['paragraphs'] += 1
+                _render_text_item(item, mode, title, source, pi, picture_regions, used_text, review, stats, hstate, emit)
                 continue
-
-            # ---- 公式 ----
             if kind == 'equation':
                 body = normalize_math(item.get('text', ''))
                 if not body:
@@ -801,37 +838,12 @@ def _render_pages(by_page, source_pages, pdf, image_dir, title, review, ocr_dir,
                 emit.append(f'$$\n{body}\n$$')
                 if trailing:
                     emit.append(trailing)
-                last_heading = None
+                hstate['last_heading'] = None
                 stats['equations'] += 1
                 continue
-
-            # ---- 表格 ----
             if kind == 'table':
-                for cap in captions_of([item]):
-                    identifier = caption_identifier(cap)
-                    if identifier and identifier.namespace == 'supplemental' and identifier.heading not in figure_headings:
-                        emit.append('## ' + identifier.heading)
-                        figure_headings.add(identifier.heading)
-                    emit.append(inline_math(cap))
-                md = table_markdown(item.get('table_body', ''), store=store, ocr_dir=item_ocr_dir,
-                                    image_dir_name=image_dir.name)
-                if md:
-                    emit.append(inline_math(md))
-                    stats['tables'] += 1
-                if keep_table_images and pdf is not None and actual_pi < len(pdf):
-                    blob = store.crop(pdf[actual_pi], box_of(item))
-                    if blob:
-                        t_name = store.store(blob, 'png')
-                        if t_name:
-                            emit.append(f'![数据表原图](images/{image_dir.name}/{t_name})')
-                            stats['table_images'] += 1
-                notes = item.get('table_footnote') or []
-                for note in ([notes] if isinstance(notes, str) else notes):
-                    if isinstance(note, str) and note.strip():
-                        emit.append(inline_math(note.strip()))
+                _render_table_item(item, actual_pi, item_ocr_dir, image_dir, pdf, keep_table_images, store, stats, figure_headings, emit)
                 continue
-
-            # ---- 列表 / 代码 ----
             if kind == 'list':
                 for entry in item.get('list_items', []):
                     if str(entry).strip():
@@ -845,8 +857,7 @@ def _render_pages(by_page, source_pages, pdf, image_dir, title, review, ocr_dir,
                     emit.append(code)
                 continue
             if kind == 'ref_text':
-                raw_ref = item.get('text', '')
-                text = re.sub(r'[ \t]+', ' ', str(raw_ref)).strip()
+                text = re.sub(r'[ \t]+', ' ', str(item.get('text', ''))).strip()
                 if text and not LABEL_ONLY.match(text):
                     emit.append(inline_math(text))
                     stats['paragraphs'] += 1

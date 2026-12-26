@@ -296,26 +296,247 @@ def diff_papers(before, after):
             "counts": {"added": len(added), "removed": len(removed), "changed": len(changed)}}
 
 
+def _exec_doctor(client):
+    from _sciverse import has_sciverse_token
+    env = client.env
+    has_env = lambda k: bool(str(env.get(k) or "").strip())
+    return {"schema": SCHEMA, "status": "success", "python_supported": sys.version_info >= (3, 10),
+            "configuration": {"semantic_scholar_api_key": has_env("S2_API_KEY") or has_env("SEMANTIC_SCHOLAR_API_KEY"),
+                              "openalex_api_key": has_env("OPENALEX_API_KEY"),
+                              "serper_api_key": has_env("SERPER_API_KEY"),
+                              "exa_api_key": has_env("EXA_API_KEY"),
+                              "easyscholar_secret_key": bool(re.sub(r"\s+", "", str(env.get("EASYSCHOLAR_SECRET_KEY") or ""))),
+                              "ai4scholar_api_key": has_env("AI4SCHOLAR_API_KEY"),
+                              "sciverse_api_key": has_sciverse_token(env),
+                              "mineru_api_token": has_env("MINERU_API_TOKEN"),
+                              "openalex_email": has_env("OPENALEX_EMAIL"),
+                              "unpaywall_email": has_env("UNPAYWALL_EMAIL"),
+                              "crossref_email": has_env("CROSSREF_EMAIL"),
+                              "polite_email": has_env("POLITE_EMAIL"),
+                              "europepmc_public_access": True}}, 0
+
+
+def _validate_and_preload_core_command(args, year_filter):
+    command = args.command
+    if command == "author" and year_filter and not (args.author_id or args.from_paper):
+        raise InputError("Year filters require --author-id or --from-paper")
+    if command in ("lookup", "related"):
+        parse_id(args.id)
+    if command == "author" and args.from_paper:
+        parse_id(args.from_paper)
+    if command == "search" and not args.query.strip():
+        raise InputError("Search query must not be empty")
+    if command == "author" and args.from_paper and args.author_id:
+        raise InputError("Specify only one of --author-id or --from-paper; the query acts as a name filter")
+    if command == "author" and not args.from_paper and bool(args.query) == bool(args.author_id):
+        raise InputError("Specify either an author search query or --author-id")
+    if command == "author" and not (args.query or args.author_id or args.from_paper):
+        raise InputError("Specify an author search query, --author-id, or --from-paper")
+    if command == "author" and args.author_id:
+        author_id = args.author_id.rstrip("/").rsplit("/", 1)[-1]
+        pattern = r"A\d+" if args.provider == "openalex" else r"\d+"
+        if not re.fullmatch(pattern, author_id, re.I):
+            raise InputError("Author ID does not match the selected provider")
+    loaded, local = None, []
+    if command == "merge":
+        loaded = [load_papers(path) for path in args.inputs]
+        local = zotero_records(args.zotero) if args.zotero else []
+    elif command == "diff":
+        loaded = (load_papers(args.before), load_papers(args.after))
+    elif command == "oa":
+        if Path(args.input).exists():
+            loaded = load_papers(args.input)
+        else:
+            parse_id(args.input)
+    return loaded, local
+
+
+def _exec_search_lookup_related(args, adapter, year_from, year_to):
+    command = args.command
+    search_sort = getattr(args, "sort", "relevance") or "relevance"
+    params = (
+        [args.query, args.limit, year_from, year_to, search_sort]
+        if command == "search" and search_sort != "relevance"
+        else [args.query, args.limit, year_from, year_to]
+        if command == "search"
+        else [args.id]
+        if command == "lookup"
+        else [args.id, args.relation, args.limit]
+    )
+    papers, statuses = collect(adapter, args.sources, command, *params)
+    query = {"text": args.query} if command == "search" else {"id": args.id}
+    query.update(limit=args.limit, sources=args.sources)
+    if command == "search":
+        query["sort"] = search_sort
+    if command == "search" and "crossref" in args.sources:
+        query["source_query_strategy"] = {"crossref": "title_only"}
+        statuses["crossref"]["query_strategy"] = "title_only"
+    if command == "related":
+        query["relation"] = args.relation
+        for paper in papers:
+            direction = {"references": "seed_to_result", "citations": "result_to_seed",
+                         "recommendations": "similarity_not_citation"}[args.relation]
+            paper["relations"].append({"type": args.relation, "seed": args.id, "direction": direction})
+    if command == "lookup" and args.title:
+        title_key = lambda value: re.sub(r"[^\w]", "", value.casefold())
+        query["expected_title"] = args.title
+        for paper in papers:
+            if title_key(paper["title"]) != title_key(args.title):
+                for provenance in paper["provenance"]:
+                    statuses[provenance["provider"]].update(status="error", error="Exact DOI matched but expected title differs",
+                                                          title_verified=False)
+            else:
+                for provenance in paper["provenance"]:
+                    statuses[provenance["provider"]]["title_verified"] = True
+    return query, papers, statuses
+
+
+def _exec_author_command(args, adapter, year_from, year_to, extra):
+    author_topic = (getattr(args, "topic", None) or "").strip() or None
+    author_sort = getattr(args, "sort", None) or None
+    query = {"text": args.query, "author_id": args.author_id, "provider": args.provider, "limit": args.limit}
+    if author_topic:
+        query["topic"] = author_topic
+    if author_sort:
+        query["sort"] = author_sort
+    extra["author_candidates"] = []
+    extra["author_mode"] = "papers" if args.author_id else "candidates"
+    papers, statuses = [], {}
+    if args.from_paper:
+        # Resolve stable author IDs from the seed paper's author list instead of name search,
+        # which avoids homonym collisions in common-name or transliterated-name cases.
+        seeds = []
+        for provider in dict.fromkeys([args.provider] + list(PROVIDERS[:2])):
+            try:
+                found, seed_status = adapter.lookup(provider, args.from_paper)
+                seeds.extend(found)
+                statuses["paper:" + provider] = seed_status
+                if found:
+                    statuses["paper:" + provider]["author_mode"] = "paper_authors"
+                    selected_namespace = "semantic_scholar" if args.provider == "semantic-scholar" else args.provider
+                    if any(a.get("identifiers", {}).get(selected_namespace)
+                           for paper in found for a in paper.get("authors", [])):
+                        break
+            except SourceError as exc:
+                statuses["paper:" + provider] = _error(exc)
+            except (ValueError, TypeError, KeyError, AttributeError) as exc:
+                statuses["paper:" + provider] = _error(SourceError("Malformed seed response: " + str(exc)))
+        seed_authors = [author for paper in deduplicate(seeds) for author in paper.get("authors", [])]
+        wanted = (args.query or "").strip().casefold()
+        matched = ([a for a in seed_authors if a.get("name", "").strip().casefold() == wanted]
+                   or [a for a in seed_authors if wanted and wanted in a.get("name", "").casefold()])
+        # Identifier namespaces use underscores (semantic_scholar) while providers use hyphens.
+        namespace = {"openalex": "openalex", "semantic-scholar": "semantic_scholar"}
+
+        def as_candidates(authors):
+            return [{"provider": provider, "author_id": value, "name": author.get("name"),
+                     "identifiers": author.get("identifiers", {}),
+                     "affiliations": author.get("affiliations", []),
+                     "from_paper": args.from_paper}
+                    for author in authors
+                    for provider, key in namespace.items()
+                    for value in (author.get("identifiers") or {}).get(key, [])]
+        extra["author_candidates"] = as_candidates(matched or seed_authors)
+        extra["author_mode"] = "paper_authors"
+        ids_for = unique([c["author_id"] for c in as_candidates(matched) if c["provider"] == args.provider])
+        query["from_paper"] = args.from_paper
+        if not seeds:
+            statuses[args.provider] = _error(SourceError("Seed paper could not be resolved; author identity is unknown"))
+            extra["author_mode"] = "unresolved"
+        elif wanted and not matched:
+            statuses[args.provider] = {"status": "not_found", "fetched": 0, "pages": 1, "truncated": False,
+                                       "error": "Author name is not in the seed paper author list",
+                                       "author_mode": "no_match", "from_paper": args.from_paper}
+        elif not wanted or len(ids_for) > 1:
+            mode = "ambiguous" if wanted else "paper_authors"
+            extra["author_mode"] = mode
+            statuses[args.provider] = {"status": "ok", "fetched": 0, "pages": 1, "truncated": False,
+                                       "author_mode": mode, "from_paper": args.from_paper}
+        elif len(ids_for) == 1:
+            extra["author_mode"] = "papers"
+            query["author_id"] = args.author_id = ids_for[0]
+        else:
+            statuses[args.provider] = _error(SourceError("Seed authors have no ID for the selected provider"))
+            extra["author_mode"] = "unresolved"
+    if not (args.from_paper and not args.author_id):
+        try:
+            if author_topic or author_sort:
+                papers, status, candidates = adapter.authors(
+                    args.provider, args.query, args.author_id, args.limit, year_from, year_to, author_topic, author_sort
+                )
+            else:
+                papers, status, candidates = adapter.authors(
+                    args.provider, args.query, args.author_id, args.limit, year_from, year_to
+                )
+            statuses[args.provider] = status
+            if not args.from_paper:
+                extra["author_candidates"] = candidates
+            elif not candidates:
+                status["author_mode"] = "papers"
+                status["from_paper"] = args.from_paper
+                if isinstance(status.get("total"), int):
+                    for cand in extra.get("author_candidates") or []:
+                        if cand.get("provider") == args.provider and cand.get("author_id") == args.author_id:
+                            cand["paper_count"] = status["total"]
+                            cand["works_count"] = status["total"]
+        except SourceError as exc:
+            papers = getattr(exc, "papers", [])
+            statuses[args.provider] = _error(exc, len(papers))
+            if getattr(exc, "pages", None) is not None:
+                statuses[args.provider]["pages"] = exc.pages
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            statuses[args.provider] = _error(SourceError("Malformed source response: " + str(exc)))
+    return query, papers, statuses
+
+
+def _exec_oa_command(args, client, adapter, loaded, extra):
+    query = {"input": Path(args.input).name if loaded is not None else args.input,
+             "limit": args.limit, "unpaywall": args.unpaywall}
+    extra.update(downloaded=False, action="resolve_only")
+    statuses = {}
+    if loaded is not None:
+        papers = loaded[:args.limit]
+        statuses["input"] = {"status": "ok", "fetched": len(papers), "total": len(loaded), "truncated": len(loaded) > len(papers)}
+    else:
+        papers, statuses = collect(adapter, args.sources, "lookup", args.input)
+    if args.unpaywall != "never":
+        if client.contact_email("unpaywall"):
+            for paper in papers:
+                for identifier in paper["identifiers"].get("doi", []):
+                    name = "unpaywall:" + identifier
+                    try:
+                        locations = adapter.unpaywall(identifier)
+                        paper["oa_locations"] = unique(paper.get("oa_locations", []) + locations)
+                        statuses[name] = {"status": "ok", "fetched": len(locations), "truncated": False}
+                    except SourceError as exc:
+                        statuses[name] = _error(exc)
+                    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+                        statuses[name] = _error(SourceError("Malformed Unpaywall response: " + str(exc)))
+        elif args.unpaywall == "required":
+            statuses["unpaywall"] = _error(SourceError("UNPAYWALL_EMAIL or a fallback contact email is not configured"))
+        else:
+            statuses["unpaywall"] = {"status": "skipped", "reason": "UNPAYWALL_EMAIL or a fallback contact email is not configured"}
+    return query, papers, statuses
+
+
+def _exec_merge_command(args, loaded, local, extra):
+    papers = deduplicate([p for group in loaded for p in group])
+    # Local exports annotate matches only; unrelated private records do not enter the result.
+    for local_paper in local:
+        for index, paper in enumerate(papers):
+            combined = deduplicate([paper, local_paper])
+            if len(combined) == 1:
+                papers[index]["local_matches"] = unique(paper.get("local_matches", []) + local_paper["local_matches"])
+    query = {"inputs": [Path(path).name for path in args.inputs], "zotero_export": bool(args.zotero)}
+    statuses = {"input": {"status": "ok", "fetched": sum(map(len, loaded)), "truncated": False}}
+    extra["local_match_count"] = sum(bool(p.get("local_matches")) for p in papers)
+    return query, papers, statuses
+
+
 def execute(args, client):
     redactor, adapter = client.redactor, Providers(client)
     if args.command == "doctor":
-        from _sciverse import has_sciverse_token
-        env = client.env
-        has_env = lambda k: bool(str(env.get(k) or "").strip())
-        return {"schema": SCHEMA, "status": "success", "python_supported": sys.version_info >= (3, 10),
-                "configuration": {"semantic_scholar_api_key": has_env("S2_API_KEY") or has_env("SEMANTIC_SCHOLAR_API_KEY"),
-                                  "openalex_api_key": has_env("OPENALEX_API_KEY"),
-                                  "serper_api_key": has_env("SERPER_API_KEY"),
-                                  "exa_api_key": has_env("EXA_API_KEY"),
-                                  "easyscholar_secret_key": bool(re.sub(r"\s+", "", str(env.get("EASYSCHOLAR_SECRET_KEY") or ""))),
-                                  "ai4scholar_api_key": has_env("AI4SCHOLAR_API_KEY"),
-                                  "sciverse_api_key": has_sciverse_token(env),
-                                  "mineru_api_token": has_env("MINERU_API_TOKEN"),
-                                  "openalex_email": has_env("OPENALEX_EMAIL"),
-                                  "unpaywall_email": has_env("UNPAYWALL_EMAIL"),
-                                  "crossref_email": has_env("CROSSREF_EMAIL"),
-                                  "polite_email": has_env("POLITE_EMAIL"),
-                                  "europepmc_public_access": True}}, 0
+        return _exec_doctor(client)
     if args.command == "check":
         result = check_bundle(args.run, args.include_metadata)
         return result, 4 if result["status"] == "failed" else 0
@@ -340,208 +561,18 @@ def execute(args, client):
     command = args.command
     year_from, year_to = paper_years(args)
     year_filter = year_from is not None or year_to is not None
-    if command == "author" and year_filter and not (args.author_id or args.from_paper):
-        raise InputError("Year filters require --author-id or --from-paper")
-    if command in ("lookup", "related"):
-        parse_id(args.id)
-    if command == "author" and args.from_paper:
-        parse_id(args.from_paper)
-    if command == "search" and not args.query.strip():
-        raise InputError("Search query must not be empty")
-    if command == "author" and args.from_paper and args.author_id:
-        raise InputError("Specify only one of --author-id or --from-paper; the query acts as a name filter")
-    if command == "author" and not args.from_paper and bool(args.query) == bool(args.author_id):
-        raise InputError("Specify either an author search query or --author-id")
-    if command == "author" and not (args.query or args.author_id or args.from_paper):
-        raise InputError("Specify an author search query, --author-id, or --from-paper")
-    if command == "author" and args.author_id:
-        author_id = args.author_id.rstrip("/").rsplit("/", 1)[-1]
-        pattern = r"A\d+" if args.provider == "openalex" else r"\d+"
-        if not re.fullmatch(pattern, author_id, re.I):
-            raise InputError("Author ID does not match the selected provider")
-    loaded = None
-    if command == "merge":
-        loaded = [load_papers(path) for path in args.inputs]
-        local = zotero_records(args.zotero) if args.zotero else []
-    if command == "diff":
-        loaded = (load_papers(args.before), load_papers(args.after))
-    if command == "oa":
-        if Path(args.input).exists():
-            loaded = load_papers(args.input)
-        else:
-            parse_id(args.input)
+    loaded, local = _validate_and_preload_core_command(args, year_filter)
     out = prepare_out(args.out)
     raw_start = len(client.raw)
     papers, statuses, extra = [], {}, {}
     if command in ("search", "lookup", "related"):
-        search_sort = getattr(args, "sort", "relevance") or "relevance"
-        params = (
-            [args.query, args.limit, year_from, year_to, search_sort]
-            if command == "search" and search_sort != "relevance"
-            else [args.query, args.limit, year_from, year_to]
-            if command == "search"
-            else [args.id]
-            if command == "lookup"
-            else [args.id, args.relation, args.limit]
-        )
-        papers, statuses = collect(adapter, args.sources, command, *params)
-        query = {"text": args.query} if command == "search" else {"id": args.id}
-        query.update(limit=args.limit, sources=args.sources)
-        if command == "search":
-            query["sort"] = search_sort
-        if command == "search" and "crossref" in args.sources:
-            query["source_query_strategy"] = {"crossref": "title_only"}
-            statuses["crossref"]["query_strategy"] = "title_only"
-        if command == "related":
-            query["relation"] = args.relation
-            for paper in papers:
-                direction = {"references": "seed_to_result", "citations": "result_to_seed",
-                             "recommendations": "similarity_not_citation"}[args.relation]
-                paper["relations"].append({"type": args.relation, "seed": args.id, "direction": direction})
-        if command == "lookup" and args.title:
-            title_key = lambda value: re.sub(r"[^\w]", "", value.casefold())
-            query["expected_title"] = args.title
-            for paper in papers:
-                if title_key(paper["title"]) != title_key(args.title):
-                    for provenance in paper["provenance"]:
-                        statuses[provenance["provider"]].update(status="error", error="Exact DOI matched but expected title differs",
-                                                              title_verified=False)
-                else:
-                    for provenance in paper["provenance"]:
-                        statuses[provenance["provider"]]["title_verified"] = True
+        query, papers, statuses = _exec_search_lookup_related(args, adapter, year_from, year_to)
     elif command == "author":
-        author_topic = (getattr(args, "topic", None) or "").strip() or None
-        author_sort = getattr(args, "sort", None) or None
-        query = {"text": args.query, "author_id": args.author_id, "provider": args.provider, "limit": args.limit}
-        if author_topic:
-            query["topic"] = author_topic
-        if author_sort:
-            query["sort"] = author_sort
-        extra["author_candidates"] = []
-        extra["author_mode"] = "papers" if args.author_id else "candidates"
-        if args.from_paper:
-            # Resolve stable author IDs from the seed paper's author list instead of name search,
-            # which avoids homonym collisions in common-name or transliterated-name cases.
-            seeds = []
-            for provider in dict.fromkeys([args.provider] + list(PROVIDERS[:2])):
-                try:
-                    found, seed_status = adapter.lookup(provider, args.from_paper)
-                    seeds.extend(found)
-                    statuses["paper:" + provider] = seed_status
-                    if found:
-                        statuses["paper:" + provider]["author_mode"] = "paper_authors"
-                        selected_namespace = "semantic_scholar" if args.provider == "semantic-scholar" else args.provider
-                        if any(a.get("identifiers", {}).get(selected_namespace)
-                               for paper in found for a in paper.get("authors", [])):
-                            break
-                except SourceError as exc:
-                    statuses["paper:" + provider] = _error(exc)
-                except (ValueError, TypeError, KeyError, AttributeError) as exc:
-                    statuses["paper:" + provider] = _error(SourceError("Malformed seed response: " + str(exc)))
-            seed_authors = [author for paper in deduplicate(seeds) for author in paper.get("authors", [])]
-            wanted = (args.query or "").strip().casefold()
-            matched = ([a for a in seed_authors if a.get("name", "").strip().casefold() == wanted]
-                       or [a for a in seed_authors if wanted and wanted in a.get("name", "").casefold()])
-            # Identifier namespaces use underscores (semantic_scholar) while providers use hyphens.
-            namespace = {"openalex": "openalex", "semantic-scholar": "semantic_scholar"}
-
-            def as_candidates(authors):
-                return [{"provider": provider, "author_id": value, "name": author.get("name"),
-                         "identifiers": author.get("identifiers", {}),
-                         "affiliations": author.get("affiliations", []),
-                         "from_paper": args.from_paper}
-                        for author in authors
-                        for provider, key in namespace.items()
-                        for value in (author.get("identifiers") or {}).get(key, [])]
-            extra["author_candidates"] = as_candidates(matched or seed_authors)
-            extra["author_mode"] = "paper_authors"
-            ids_for = unique([c["author_id"] for c in as_candidates(matched) if c["provider"] == args.provider])
-            query["from_paper"] = args.from_paper
-            if not seeds:
-                statuses[args.provider] = _error(SourceError("Seed paper could not be resolved; author identity is unknown"))
-                extra["author_mode"] = "unresolved"
-            elif wanted and not matched:
-                statuses[args.provider] = {"status": "not_found", "fetched": 0, "pages": 1, "truncated": False,
-                                           "error": "Author name is not in the seed paper author list",
-                                           "author_mode": "no_match", "from_paper": args.from_paper}
-            elif not wanted or len(ids_for) > 1:
-                mode = "ambiguous" if wanted else "paper_authors"
-                extra["author_mode"] = mode
-                statuses[args.provider] = {"status": "ok", "fetched": 0, "pages": 1, "truncated": False,
-                                           "author_mode": mode, "from_paper": args.from_paper}
-            elif len(ids_for) == 1:
-                extra["author_mode"] = "papers"
-                query["author_id"] = args.author_id = ids_for[0]
-            else:
-                statuses[args.provider] = _error(SourceError("Seed authors have no ID for the selected provider"))
-                extra["author_mode"] = "unresolved"
-        if args.from_paper and not args.author_id:
-            pass  # Seed paper authored list or name mismatch; nothing further to fetch.
-        else:
-            try:
-                if author_topic or author_sort:
-                    papers, status, candidates = adapter.authors(
-                        args.provider, args.query, args.author_id, args.limit, year_from, year_to, author_topic, author_sort
-                    )
-                else:
-                    papers, status, candidates = adapter.authors(
-                        args.provider, args.query, args.author_id, args.limit, year_from, year_to
-                    )
-                statuses[args.provider] = status
-                if not args.from_paper:
-                    extra["author_candidates"] = candidates
-                elif not candidates:
-                    status["author_mode"] = "papers"
-                    status["from_paper"] = args.from_paper
-                    if isinstance(status.get("total"), int):
-                        for cand in extra.get("author_candidates") or []:
-                            if cand.get("provider") == args.provider and cand.get("author_id") == args.author_id:
-                                cand["paper_count"] = status["total"]
-                                cand["works_count"] = status["total"]
-            except SourceError as exc:
-                papers = getattr(exc, "papers", [])
-                statuses[args.provider] = _error(exc, len(papers))
-                if getattr(exc, "pages", None) is not None:
-                    statuses[args.provider]["pages"] = exc.pages
-            except (ValueError, TypeError, KeyError, AttributeError) as exc:
-                statuses[args.provider] = _error(SourceError("Malformed source response: " + str(exc)))
+        query, papers, statuses = _exec_author_command(args, adapter, year_from, year_to, extra)
     elif command == "oa":
-        query = {"input": Path(args.input).name if loaded is not None else args.input,
-                 "limit": args.limit, "unpaywall": args.unpaywall}
-        extra.update(downloaded=False, action="resolve_only")
-        if loaded is not None:
-            papers = loaded[:args.limit]
-            statuses["input"] = {"status": "ok", "fetched": len(papers), "total": len(loaded), "truncated": len(loaded) > len(papers)}
-        else:
-            papers, statuses = collect(adapter, args.sources, "lookup", args.input)
-        if args.unpaywall != "never":
-            if client.contact_email("unpaywall"):
-                for paper in papers:
-                    for identifier in paper["identifiers"].get("doi", []):
-                        name = "unpaywall:" + identifier
-                        try:
-                            locations = adapter.unpaywall(identifier)
-                            paper["oa_locations"] = unique(paper.get("oa_locations", []) + locations)
-                            statuses[name] = {"status": "ok", "fetched": len(locations), "truncated": False}
-                        except SourceError as exc:
-                            statuses[name] = _error(exc)
-                        except (ValueError, TypeError, KeyError, AttributeError) as exc:
-                            statuses[name] = _error(SourceError("Malformed Unpaywall response: " + str(exc)))
-            elif args.unpaywall == "required":
-                statuses["unpaywall"] = _error(SourceError("UNPAYWALL_EMAIL or a fallback contact email is not configured"))
-            else:
-                statuses["unpaywall"] = {"status": "skipped", "reason": "UNPAYWALL_EMAIL or a fallback contact email is not configured"}
+        query, papers, statuses = _exec_oa_command(args, client, adapter, loaded, extra)
     elif command == "merge":
-        papers = deduplicate([p for group in loaded for p in group])
-        # Local exports annotate matches only; unrelated private records do not enter the result.
-        for local_paper in local:
-            for index, paper in enumerate(papers):
-                combined = deduplicate([paper, local_paper])
-                if len(combined) == 1:
-                    papers[index]["local_matches"] = unique(paper.get("local_matches", []) + local_paper["local_matches"])
-        query = {"inputs": [Path(path).name for path in args.inputs], "zotero_export": bool(args.zotero)}
-        statuses["input"] = {"status": "ok", "fetched": sum(map(len, loaded)), "truncated": False}
-        extra["local_match_count"] = sum(bool(p.get("local_matches")) for p in papers)
+        query, papers, statuses = _exec_merge_command(args, loaded, local, extra)
     elif command == "diff":
         before, papers = loaded
         query = {"before": Path(args.before).name, "after": Path(args.after).name}
