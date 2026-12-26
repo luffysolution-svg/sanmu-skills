@@ -31,10 +31,10 @@ ROOT_HOST_FILES = (
     *ROOT_ASSET_FILES, "extensions/pi.ts",
 )
 ZCODE_SHELL_DIR = "distribution/zcode/sanmu-paper-search"
-CANONICAL_RUNTIME_FILES = tuple(f"{ZCODE_SHELL_DIR}/{path}" for path in (
+BUNDLE_SHELL_FILES = tuple(f"{ZCODE_SHELL_DIR}/{path}" for path in (
     "scripts/mcp-server.mjs", "assets/panel.html", "scripts/dsh-plugin.mjs",
 ))
-PLUGIN_FILES = (*ROOT_HOST_FILES, *CANONICAL_RUNTIME_FILES, "README.md", "README.en.md", "LICENSE")
+PLUGIN_FILES = (*ROOT_HOST_FILES, *BUNDLE_SHELL_FILES, "README.md", "README.en.md", "LICENSE")
 BLOCKED_PARTS = {
     ".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache",
     ".mypy_cache", ".ruff_cache", "cache", ".cache", ".search-work", "runs",
@@ -46,18 +46,18 @@ SKILL_ROOT_FILES = {"SKILL.md", "LICENSE", "README.md", "README.en.md", "require
 SKILLHUB_EXCLUDED_FILES = {"LICENSE"}
 SKILLHUB_LIMITS = {"maxFiles": 200, "maxBytes": 10 * 1024 * 1024}
 ARCHIVE_MTIME = 1767225600  # 2026-01-01T00:00:00Z, independent of source mtimes and time zones.
+# Source checkouts are also loadable. These copies must match the root even
+# when no version was bumped. Only the DSH loader identity is package-specific.
+SHELL_MIRRORS = (*ROOT_ASSET_FILES, "scripts/mcp-server.mjs", "scripts/dsh-client.js",
+                 "locale/en.json", "locale/zh.json")
 ZCODE_SHELL_FILES = (
+    *SHELL_MIRRORS,
     ".zcode-plugin/plugin.json",
     ".claude-plugin/plugin.json",
     "package.json",
     "cordis.patch.yml",
-    "assets/panel.html",
     "commands/help.md",
-    "scripts/mcp-server.mjs",
     "scripts/dsh-plugin.mjs",
-    "scripts/dsh-client.js",
-    "locale/en.json",
-    "locale/zh.json",
     "README.md",
 )
 FRONTMATTER_FIELDS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
@@ -247,10 +247,33 @@ def validate_client(root, package, files, label):
             raise ValueError(f"Missing localized DeepSeek display metadata: {label}: {language}")
 
 
+def sync_shell(root=ROOT, *, check=False):
+    """Refresh tracked shell copies, or reject drift without touching the checkout."""
+    changed = []
+    for path in SHELL_MIRRORS:
+        source = root / path
+        target = root / ZCODE_SHELL_DIR / path
+        for file in (source, target):
+            if file.is_symlink() or file.resolve() != root.resolve() / file.relative_to(root):
+                raise ValueError(f"Refusing linked shell input or output: {file}")
+        data = source.read_bytes()
+        if path == "scripts/dsh-client.js":
+            data = data.replace(b"'sanmu-skills'", b"'sanmu-paper-search'")
+        if target.is_file() and target.read_bytes() == data:
+            continue
+        changed.append(path)
+        if not check:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+    if check and changed:
+        raise ValueError(f"Stale shell files: {', '.join(changed)}. Run python distribution/build.py sync-shell")
+    return changed
+
+
 def zcode_sources(files):
     sources = {path: f"{ZCODE_SHELL_DIR}/{path}" for path in ZCODE_SHELL_FILES}
     sources["LICENSE"] = "LICENSE"
-    sources.update({path: path for path in files if path.startswith("skills/") or path in ROOT_RUNTIME_FILES or path in ROOT_ASSET_FILES})
+    sources.update({path: path for path in files if path.startswith("skills/") or path in ROOT_RUNTIME_FILES})
     # Older ZCode hosts and MCP engines also discover search tools at scripts/.
     prefix = "skills/sanmu-paper-search/scripts/"
     for path in files:
@@ -413,6 +436,7 @@ def validate(root=ROOT):
     panel_versions = re.findall(r'(?:\bversion:\s*"|class="brand-sub">v)(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)', panel_text)
     if not server_versions or not panel_versions or any(value != version for value in server_versions + panel_versions):
         raise ValueError("ZCode server/panel version differs from release manifest")
+    sync_shell(root, check=True)
     budget = release.get("packageBudget", {"maxFiles": 200, "maxBytes": 5 * 1024 * 1024})
     for key in ("maxFiles", "maxBytes"):
         if type(budget.get(key)) is not int or budget[key] <= 0:
@@ -553,10 +577,13 @@ def build(output, root=ROOT):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("check", "build"))
+    parser.add_argument("command", choices=("check", "build", "sync-shell"))
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
-    if args.command == "check":
+    if args.command == "sync-shell":
+        for path in sync_shell():
+            print(f"Updated {ZCODE_SHELL_DIR}/{path}")
+    elif args.command == "check":
         release, files = validate()
         size = sum((ROOT / path).stat().st_size for path in files)
         print(f"{release['name']} {release['version']}: {len(release['skills'])} skills, "

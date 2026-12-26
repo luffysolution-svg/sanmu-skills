@@ -361,6 +361,29 @@ class DistributionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing or invalid ZCode|not a regular file"):
                 build.validate(root)
 
+    def test_shell_drift_is_rejected_and_sync_is_scoped_and_idempotent(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.fixture(root)
+            shell = root / build.ZCODE_SHELL_DIR
+            plugin = shell / "scripts/dsh-plugin.mjs"
+            host = plugin.read_bytes()
+            for name in ("assets/panel.html", "scripts/mcp-server.mjs", "scripts/dsh-client.js",
+                         "locale/en.json", "assets/logo.png"):
+                with self.subTest(path=name):
+                    source = root / name
+                    target = shell / name
+                    original = target.read_bytes()
+                    source.write_bytes(source.read_bytes() + b" ")
+                    with self.assertRaisesRegex(ValueError, "sync-shell"):
+                        build.validate(root)
+                    self.assertEqual(target.read_bytes(), original)
+                    self.assertEqual(build.sync_shell(root), [name])
+                    self.assertEqual(target.read_bytes(), original + b" ")
+            self.assertEqual(build.sync_shell(root), [])
+            self.assertEqual(plugin.read_bytes(), host)
+            build.validate(root)
+
     def test_zcode_archive_uses_identical_shared_engine_files(self):
         _, files = build.validate()
         with tempfile.TemporaryDirectory() as temporary:

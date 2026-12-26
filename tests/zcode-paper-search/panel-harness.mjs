@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-export const panelPath = new URL('../../distribution/zcode/sanmu-paper-search/assets/panel.html', import.meta.url);
+export const panelPath = new URL('../../assets/panel.html', import.meta.url);
 const html = readFileSync(panelPath, 'utf8');
 
 // Deliberately small DOM fixture, not a layout/browser substitute. It runs the real

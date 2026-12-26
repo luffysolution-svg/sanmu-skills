@@ -52,7 +52,7 @@
 
 ### 单源原则（Single Source of Truth）
 1. **技能业务逻辑仅存在于 `skills/`**：严禁在宿主外壳或发布目录下维护分叉的 Python 代码。
-2. **工作台 UI 仅维护 `assets/panel.html`**：力导向图谱、时间轴、抽屉与各表单均在此单一文件中迭代；构建脚本自动将该文件分发给 ZCode 独立插件和合集包。
+2. **工作台 UI 仅维护 `assets/panel.html`**：力导向图谱、时间轴、抽屉与各表单均在此单一文件中迭代；根目录修改后运行 `python distribution/build.py sync-shell` 生成已跟踪镜像。构建与 CI 只校验并分发，拒绝同版本内容漂移。
 3. **平台专用元数据在构建时注入**：源码 `SKILL.md` 保持标准 Agent Skills 规范；SkillHub 的 `slug`、WorkBuddy 的 `workbuddyName`（`-paid` 后缀）与展示名由 `distribution/build.py` 按 `manifest.json` 自动处理。
 
 ---
