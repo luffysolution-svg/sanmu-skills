@@ -1,0 +1,7 @@
+# 响应式布局
+
+改变视口、导航、表单或详情排列时读 [Fluent 2 Layout · Responsive techniques / Reflow](https://fluent2.microsoft.design/layout)。评估列表和详情并排时再读 [Material 3 Canonical layout examples · Examples / List-detail](https://m3.material.io/foundations/layout/canonical-examples/overview)，仅返回占位页时使用渲染后的正文。评估后台固定栅格时读 [Ant Design Layout · Adaptation / Raster](https://ant.design/docs/spec/layout/)。本项目沿用根 DESIGN.md 的断点。
+
+运行 [Chromium 检查](../../../../tests/zcode-paper-search/check_layout.py)。普通桌面和窄侧栏的截图分别为 1440×900、390×900。还测 320、719、720、768、959、960 宽度。全页与导航横向溢出为 0，导航、模式和检索按钮无截断或意外换行，筛选控件高度至少 36 px，主操作在窄窗占一行。详情打开与返回、五种模式、六个页面、设置面板均应可操作。图谱平移与时间轴滚动限于自身容器。
+
+涉及新页面或极端数据时给合成 fixture 增加相应场景。复测时检查深色和实色回退，逐张看文字是否可读、图标是否挡字，不能只看断言是否通过。
