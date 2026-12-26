@@ -219,50 +219,106 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       gap: var(--space-5);
       overflow-wrap: anywhere;
     }
-    .status-strip, .save-dir-bar, #zoteroTargetColWrap {
+    .status-strip {
       display: flex;
       align-items: center;
       gap: var(--space-3);
       flex-wrap: wrap;
       min-width: 0;
     }
-    .brand-sub { color: var(--text-secondary); margin-left: auto; font-size: var(--type-caption); }
     .status-strip { margin-bottom: var(--space-4); }
-    #configPanel { border: 0; padding: 0; }
-    #configPanel > .card-header { position: sticky; top: 0; background: var(--bg-primary); z-index: 2; padding-block: var(--space-2); }
+
+    /* Settings use one reading column. Only the current editor exposes controls. */
+    #configPanel { width: min(100%, 680px); margin-inline: auto; }
     #configPanel:not(.hidden) ~ #mainViewContainer { display: none; }
-    #statusStrip span, .save-dir-bar button {
-      display: inline-flex;
+    .config-header {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      gap: var(--space-1);
+      padding-block: var(--space-2);
+      background: var(--bg-primary);
+    }
+    .config-header h1 { margin: 0; font-size: var(--type-title); font-weight: 600; }
+    #btnCloseConfig { justify-self: start; padding-inline-start: 0; gap: 0; }
+    #btnCloseConfig .ui-icon { transform: rotate(90deg); }
+    #btnSaveConfig { justify-self: end; }
+    #configPanel .config-link {
       border: none;
       background: transparent;
-      padding: var(--space-1);
-      min-height: var(--control-sm);
+      color: var(--accent);
+      font-weight: 500;
+    }
+    #configPanel .config-link:hover { text-decoration: underline; }
+    #configPanel .config-link:focus-visible { outline-offset: -2px; }
+    .config-group { margin-top: var(--space-6); }
+    .config-group h2 {
+      font-size: var(--type-body);
+      font-weight: 600;
+      margin: 0 var(--space-4) var(--space-2);
+    }
+    .config-list { overflow: clip; background: var(--bg-secondary); border-radius: var(--radius-lg); }
+    .config-item > summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-height: var(--control-lg);
+      padding: var(--space-3) var(--space-4);
+      cursor: pointer;
+      outline-offset: -2px;
+    }
+    .config-item > summary::-webkit-details-marker { display: none; }
+    .config-item > summary:hover { background: var(--bg-tertiary); }
+    .config-item > summary:active { transform: none; }
+    .config-item > summary .ui-icon {
+      color: var(--text-secondary);
+      transform: rotate(-90deg);
+      transition: transform var(--motion) var(--ease);
+    }
+    .config-item[open] > summary .ui-icon { transform: none; }
+    .config-label { flex: 1; font-weight: 550; }
+    .config-label small, .config-state, .config-tip, .config-about {
       color: var(--text-secondary);
       font-size: var(--type-caption);
-      cursor: pointer;
-      border-radius: var(--radius-sm);
+      font-weight: 400;
     }
-    .save-dir-bar button:hover {
-      background: var(--accent-soft);
-      color: var(--accent);
+    .config-label small { display: block; }
+    .config-state { font-variant-numeric: tabular-nums; text-align: end; max-width: 35%; }
+    .config-state.changed { color: var(--accent); font-weight: 500; }
+    .config-editor {
+      display: grid;
+      gap: var(--space-3);
+      padding: var(--space-1) var(--space-4) var(--space-4);
     }
-    #statusStrip span { cursor: default; }
-    #statusStrip #pythonStatus { color: var(--danger); }
-    #zoteroStatus::before {
-      content: "";
-      height: 7px;
-      width: 7px;
-      background: var(--text-tertiary);
-      border-radius: 50%;
+    #configPanel :is(input, select) { background: var(--bg-primary); padding-inline: var(--space-3); }
+    #configPanel input::placeholder { color: var(--text-secondary); opacity: 1; }
+    .config-editor .field label { color: var(--text-primary); font-weight: 500; }
+    .config-editor .field { gap: var(--space-2); }
+    .config-input-row { display: flex; align-items: center; gap: var(--space-2); }
+    .config-input-row button { flex: none; }
+    .config-input-row input { flex: 1; }
+    .config-tools, .config-about {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
     }
-    #zoteroStatus.ok::before { background: var(--success); }
-    #globalZoteroColSelect {
-      width: auto;
-      max-width: min(100%, 200px);
-      min-height: var(--control-sm);
-      font-size: var(--type-caption);
+    .config-tools .btn { padding-inline: 0; }
+    #configPanel > .config-tools { margin: var(--space-4) var(--space-4) 0; }
+    #configPanel #btnClearSavedKeys, #pythonStatus { color: var(--danger); }
+    #configDoctorReport { margin: var(--space-3) var(--space-4); }
+    #configDoctorReport summary { cursor: pointer; }
+    .config-about { margin: var(--space-4); font-variant-numeric: tabular-nums; }
+    @media (forced-colors: active) {
+      #configPanel :is(input, select) { border: 1px solid FieldText; }
+      #configPanel :is(input, select):focus { outline: 2px solid Highlight; }
+    }
+    @media (max-height: 559px) {
+      #configPanel :is(.config-item, summary, input, select, button) { scroll-margin-top: calc(var(--control-lg) + var(--space-6)); }
     }
     .pill {
       display: inline-flex;
@@ -510,7 +566,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .mode-form { min-width: 0; }
     #form-epmc .checkbox-group { flex: 1 1 360px; }
     #form-epmc .epmc-submit { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: flex-end; }
-    .mode-form .form-grid, #configPanel .form-grid { gap: var(--space-4); }
+    .mode-form .form-grid { gap: var(--space-4); }
     .search-filters {
       display: grid;
       gap: var(--space-3);
@@ -583,69 +639,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       font-weight: 600;
       color: var(--text-secondary);
       cursor: pointer;
-    }
-    .field-label-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-1);
-    }
-    .field-meta-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      flex-wrap: wrap;
-      flex: 1;
-      min-width: max-content;
-    }
-    .api-link-btn {
-      display: inline-flex;
-      align-items: center;
-      flex: 0 0 auto;
-      width: fit-content;
-      gap: 3px;
-      font-size: var(--type-caption);
-      font-weight: 600;
-      color: var(--accent);
-      background: transparent;
-      border: 0;
-      border-radius: var(--radius-sm);
-      padding: 1px 8px;
-      cursor: pointer;
-      text-decoration: none;
-      white-space: nowrap;
-      transition: all 0.15s;
-    }
-    .api-link-btn:hover {
-      background: var(--accent-soft);
-      color: var(--accent);
-      border-color: var(--accent);
-    }
-    .api-fields {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-      gap: var(--space-4);
-    }
-    .api-input-group {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      width: 100%;
-    }
-    .api-input-group input {
-      flex: 1;
-      min-width: 0;
-    }
-    .api-vis-btn {
-      flex-shrink: 0;
-      padding: 5px 8px;
-      font-size: 11.5px;
-    }
-    .api-vis-btn.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--accent);
     }
     input[type="text"],
     input[type="password"],
@@ -1418,7 +1411,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .tabs { margin-bottom: var(--space-5); }
       .tabs .tab-btn, .tabs #btnToggleConfig { padding: 0; gap: var(--space-1); font-size: var(--type-meta); }
       .search-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      #globalZoteroColSelect { max-width: min(156px, 44vw); }
       .batch-paper { grid-template-columns: 4ch minmax(0, 1fr); gap: var(--space-1) var(--space-3); padding: var(--space-4) 0; }
       .batch-paper span:last-child { grid-column: 2; text-align: left; }
       .batch-title { flex-basis: 60%; }
@@ -1437,7 +1429,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     @media (pointer: coarse) {
       .mode-chip, .search-filters :is(button, input, select), .query-options button,
-      .save-dir-bar button, #globalZoteroColSelect,
+      #configPanel :is(button, input, select),
       #form-search .checkbox-label { min-height: var(--control-lg); }
     }
     @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
@@ -1555,57 +1547,68 @@ SOFTWARE.
       </div>
     </div>
 
-    <!-- Collapsible API & Preferences Config Panel (Deduplicated & Inline Status) -->
-    <div id="configPanel" class="card hidden">
-      <div class="card-header">
-        <h3 class="card-title">数据源与本地设置</h3>
-        <button class="btn sm" id="btnCloseConfig">返回</button>
+    <section id="configPanel" class="hidden" aria-labelledby="configTitle">
+      <header class="config-header">
+        <button class="btn config-link" id="btnCloseConfig"><svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>返回</button>
+        <h1 id="configTitle">设置</h1>
+        <button class="btn primary hidden" id="btnSaveConfig">保存更改</button>
+      </header>
+      <section class="config-group">
+        <h2>本地文库与文件</h2>
+        <div class="config-list">
+          <details class="config-item" name="settings">
+            <summary>
+              <span class="config-label">Zotero<small>导入分类与本机连接</small></span>
+              <span class="config-state" id="zoteroStatus"></span>
+              <svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>
+            </summary>
+            <div class="config-editor">
+              <div class="field">
+                <label for="globalZoteroColSelect">本次导入到</label>
+                <select id="globalZoteroColSelect"><option value="">我的文库（根目录）</option></select>
+              </div>
+              <div class="field">
+                <label for="cfgZoteroUrl">本机服务地址</label>
+                <input type="text" id="cfgZoteroUrl" value="http://127.0.0.1:23119" spellcheck="false" />
+              </div>
+              <button class="btn config-link hidden" id="btnGlobalUndoZotero">撤销上次导入</button>
+            </div>
+          </details>
+          <details class="config-item" name="settings">
+            <summary>
+              <span class="config-label">保存位置<small>PDF、补充材料与解析文档</small></span>
+              <span class="config-state"></span>
+              <svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>
+            </summary>
+            <div class="config-editor">
+              <div class="field">
+                <label for="globalSaveDirInput">PDF 与补充材料</label>
+                <div class="config-input-row">
+                  <input type="text" id="globalSaveDirInput" value="00-收件箱-待整理/文献检索" spellcheck="false" aria-describedby="configPathHelp" />
+                  <button class="btn config-link" id="btnOpenSaveDir" title="在系统中打开下载目录"><svg class="ui-icon" aria-hidden="true"><use href="#ui-folder-open"/></svg>打开</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="cfgDoc2mdSubdirInput">解析文档</label>
+                <input type="text" id="cfgDoc2mdSubdirInput" value="00-收件箱-待整理/文献解析" spellcheck="false" aria-describedby="configPathHelp" />
+              </div>
+              <span class="config-tip" id="configPathHelp">可使用相对工作区的路径或本机绝对路径。</span>
+            </div>
+          </details>
+        </div>
+      </section>
+      <div id="apiFields"></div>
+      <div class="config-tools">
+        <button class="btn config-link" id="btnRunDoctorInCfg" aria-controls="configDoctorReport">环境自检</button>
+        <span id="pythonStatus" class="hidden">缺少 Python</span>
+        <button class="btn config-link" id="btnClearSavedKeys">清空面板密钥</button>
       </div>
-      <div class="status-strip" id="statusStrip">
-        <span class="hidden" id="pythonStatus">缺少 Python</span>
-        <span id="apiStatus">数据源</span>
-        <span id="zoteroStatus">Zotero</span>
+      <div id="configDoctorReport" role="status"></div>
+      <footer class="config-about">
+        <span id="apiStatus"></span>
         <span class="brand-sub">v1.10.4</span>
-      </div>
-      <div class="form-grid">
-        <div class="save-dir-bar">
-          <div id="zoteroTargetColWrap">
-            <label for="globalZoteroColSelect">Zotero 分类</label>
-            <select id="globalZoteroColSelect">
-              <option value="">我的文库 (根目录)</option>
-            </select>
-            <button class="hidden" id="btnGlobalUndoZotero" title="撤销最近一次导入到 Zotero 的文献条目">撤销上次导入</button>
-          </div>
-          <button id="btnOpenSaveDir" title="在系统资源管理器中打开 PDF/SI 默认下载目录"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-folder-open"/></svg>下载目录</button>
-        </div>
-        <div class="api-fields" id="apiFields"></div>
-        <div class="form-row">
-          <div class="field">
-            <label for="cfgDoc2mdSubdirInput"> 文档解析默认存放目录（支持工作区相对路径或本地绝对路径）</label>
-            <input type="text" id="cfgDoc2mdSubdirInput" value="00-收件箱-待整理/文献解析" placeholder="如 00-收件箱-待整理/文献解析 或 D:\知识库\文献解析" />
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="field">
-            <label for="cfgZoteroUrl">本机 Zotero 服务地址 <span id="badgeZoteroLocal" class="pill static"></span></label>
-            <input type="text" id="cfgZoteroUrl" value="http://127.0.0.1:23119" />
-          </div>
-          <div class="field">
-            <label for="globalSaveDirInput">PDF/SI 默认下载目录（支持工作区相对路径或本地绝对路径）</label>
-            <input type="text" id="globalSaveDirInput" value="00-收件箱-待整理/文献检索" title="支持当前工作区相对路径，或任意本地绝对路径（如 D:\文献下载）" placeholder="工作区相对路径 或 本地绝对路径 (如 D:\文献下载)" />
-          </div>
-        </div>
-        <div class="form-row" style="justify-content: space-between; padding-top:4px; border-top:1px dashed var(--border-primary);">
-          <span style="font-size:11px; color:var(--text-secondary);">OpenAlex、Crossref 和 Europe PMC 可免密钥使用。</span>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="btn primary sm" id="btnSaveConfig">保存设置</button>
-            <button class="btn sm" id="btnCheckAi4sCredits" title="免费查询 AI4Scholar 账户剩余积分">查AI4Scholar积分</button>
-            <button class="btn sm" id="btnRunDoctorInCfg" title="检查 Python 与各接口连通配置">环境自检</button>
-            <button class="btn sm" id="btnClearSavedKeys" title="清空在面板中手动填入的 Key，回退使用系统环境变量">清空已存密钥</button>
-          </div>
-        </div>
-      </div>
-    </div>
+      </footer>
+    </section>
 
     <!-- MainView vs In-Panel DetailView -->
     <div id="mainViewContainer">
@@ -4567,56 +4570,115 @@ SOFTWARE.
         }
       }
 
-      // Status keys come from open_panel. Fields are the public save_config arguments.
-      const API_FIELDS = [
-        { id: "SciverseKey", key: "sciverse_api_key", field: "sciverseApiKey", label: "SciVerse", channel: "sciverse",
-          description: "全文语义检索、原文与 Paper Schema", url: "https://sciverse.space" },
-        { id: "Ai4scholarKey", key: "ai4scholar_api_key", field: "ai4scholarApiKey", label: "AI4Scholar", channel: "ai4s",
-          description: "S2、谷歌学术、专利、PubMed 与科研绘图", url: "https://ai4scholar.net" },
-        { id: "EasyscholarKey", key: "easyscholar_secret_key", field: "easyscholarSecretKey", label: "easyScholar",
-          description: "期刊分区、IF、CCF 与预警", url: "https://www.easyscholar.cc", stripSpaces: true },
-        { id: "PoliteEmail", key: "polite_email", field: "politeEmail", label: "联系邮箱", isEmail: true,
-          description: "Polite Pool 与 Unpaywall", url: "https://unpaywall.org/products/api" },
-        { id: "SerperKey", key: "serper_api_key", field: "serperApiKey", label: "Serper", channel: "serper",
-          description: "谷歌学术与专利备选通道", url: "https://serper.dev/api-key" },
-        { id: "ExaKey", key: "exa_api_key", field: "exaApiKey", label: "Exa", channel: "exa",
-          description: "自然语言语义检索", url: "https://dashboard.exa.ai/api-keys" },
-        { id: "S2Key", key: "semantic_scholar_api_key", field: "s2ApiKey", label: "Semantic Scholar",
-          description: "提高检索配额", url: "https://www.semanticscholar.org/product/api#api-key-form" },
-        { id: "OpenalexKey", key: "openalex_api_key", field: "openalexApiKey", label: "OpenAlex",
-          description: "提高检索配额", url: "https://openalex.org/settings/api" },
-        { id: "MineruToken", key: "mineru_api_token", field: "mineruApiToken", label: "MinerU", channel: "mineru",
-          description: "PDF、PPTX 与教材解析", url: "https://mineru.net/apiManage/token", credential: "Token" }
+      // Each service owns its status key, save_config argument, editor and portal.
+      const CONFIG_GROUPS = [
+        { title: "文献检索", items: [
+          { id: "SciverseKey", key: "sciverse_api_key", field: "sciverseApiKey", label: "SciVerse", channel: "sciverse",
+            description: "全文检索与论文结构提取", url: "https://sciverse.space" },
+          { id: "Ai4scholarKey", key: "ai4scholar_api_key", field: "ai4scholarApiKey", label: "AI4Scholar", channel: "ai4s",
+            description: "学术检索、专利与科研绘图", url: "https://ai4scholar.net" },
+          { id: "ExaKey", key: "exa_api_key", field: "exaApiKey", label: "Exa", channel: "exa",
+            description: "自然语言检索", url: "https://dashboard.exa.ai/api-keys" },
+          { id: "SerperKey", key: "serper_api_key", field: "serperApiKey", label: "Serper", channel: "serper",
+            description: "谷歌学术与专利", url: "https://serper.dev/api-key" }
+        ] },
+        { title: "期刊评价与文档解析", items: [
+          { id: "EasyscholarKey", key: "easyscholar_secret_key", field: "easyscholarSecretKey", label: "easyScholar",
+            description: "分区、影响因子与期刊预警", url: "https://www.easyscholar.cc", stripSpaces: true },
+          { id: "MineruToken", key: "mineru_api_token", field: "mineruApiToken", label: "MinerU", channel: "mineru",
+            description: "云端解析 PDF、PPTX 与教材", url: "https://mineru.net/apiManage/token", credential: "Token" }
+        ] },
+        { title: "访问配额与联系信息", items: [
+          { id: "S2Key", key: "semantic_scholar_api_key", field: "s2ApiKey", label: "Semantic Scholar",
+            description: "提高检索配额", url: "https://www.semanticscholar.org/product/api#api-key-form" },
+          { id: "OpenalexKey", key: "openalex_api_key", field: "openalexApiKey", label: "OpenAlex",
+            description: "提高检索配额", url: "https://openalex.org/settings/api" },
+          { id: "PoliteEmail", key: "polite_email", field: "politeEmail", label: "联系邮箱", isEmail: true,
+            description: "Polite Pool 与 Unpaywall", url: "https://unpaywall.org/products/api" }
+        ] }
       ];
+      const API_FIELDS = CONFIG_GROUPS.flatMap(group => group.items);
       const SECRET_FIELDS = API_FIELDS.filter(item => !item.isEmail);
-      const CONFIG_SOURCES = { panel: "面板自定义已生效", userConfig: "插件设置已生效", systemEnv: "系统环境变量已生效" };
+      const CONFIG_SOURCES = { panel: "面板设置", userConfig: "插件配置", systemEnv: "环境变量" };
 
       function extendedProvider(value) {
         return API_FIELDS.find(item => item.channel && value.startsWith(item.channel + ":"));
       }
 
-      // Build once. Refreshing status must preserve focus, manual edits and visibility.
-      document.getElementById("apiFields").innerHTML = API_FIELDS.map(item => {
+      function configEditor(item) {
         const id = "cfg" + item.id;
-        const credential = item.credential || "Key";
-        const placeholder = item.isEmail ? "researcher@example.org" : `输入 ${item.label} ${credential}`;
-        return `<div class="field">
-          <div class="field-label-row">
-            <label for="${id}">${item.label} · ${item.description}</label>
-            <div class="field-meta-row">
-              <span id="badge${item.id}" class="pill static"></span>
-              <button type="button" class="api-link-btn api-get-link-btn" data-target-input="${id}" data-url="${item.url}"
-                title="${item.url}">${item.isEmail ? "礼貌池说明" : "获取 " + credential} ↗</button>
+        const credential = item.credential || "API Key";
+        const label = item.isEmail ? "邮箱地址" : item.label + " " + credential;
+        return `<details class="config-item" name="settings">
+          <summary>
+            <span class="config-label">${item.label}<small>${item.description}</small></span>
+            <span id="badge${item.id}" class="config-state"></span>
+            <svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>
+          </summary>
+          <div class="config-editor">
+            <div class="field">
+              <label for="${id}">${label}</label>
+              <div class="config-input-row">
+                <input id="${id}" type="${item.isEmail ? "text" : "password"}" class="${item.isEmail ? "" : "api-secret-input"}"
+                  placeholder="${item.isEmail ? "researcher@example.org" : "粘贴或输入密钥"}" autocomplete="off" spellcheck="false" />
+                ${item.isEmail ? "" : `<button type="button" class="btn config-link api-vis-btn" data-target="${id}"
+                  aria-controls="${id}" aria-pressed="false" title="仅预览在本页输入的密钥">预览</button>`}
+              </div>
+            </div>
+            <div class="config-tools">
+              <button type="button" class="btn config-link api-get-link-btn" data-target-input="${id}" data-url="${item.url}"
+                title="${item.url}">${item.isEmail ? "查看邮箱用途" : "获取 " + credential} ↗</button>
+              ${item.channel === "ai4s" ? `<button class="btn config-link" id="btnCheckAi4sCredits">查询剩余积分</button>` : ""}
             </div>
           </div>
-          <div class="api-input-group">
-            <input id="${id}" type="${item.isEmail ? "text" : "password"}" class="${item.isEmail ? "" : "api-secret-input"}"
-              data-default-placeholder="${placeholder}" placeholder="${placeholder}" autocomplete="off" spellcheck="false" />
-            ${item.isEmail ? "" : `<button type="button" class="btn sm api-vis-btn" data-target="${id}"
-              aria-controls="${id}" aria-pressed="false" title="显示或隐藏新输入的密钥">预览</button>`}
-          </div>
-        </div>`;
-      }).join("");
+        </details>`;
+      }
+
+      // Build once. Refreshing host status must preserve focus and unsaved edits.
+      document.getElementById("apiFields").innerHTML = CONFIG_GROUPS.map(group => `
+        <section class="config-group">
+          <h2>${group.title}</h2>
+          <div class="config-list">${group.items.map(configEditor).join("")}</div>
+        </section>`).join("");
+      const configPanel = document.getElementById("configPanel");
+      const saveConfigButton = document.getElementById("btnSaveConfig");
+      const configFields = [
+        ...API_FIELDS.map(item => ({ id: "cfg" + item.id, field: item.field, secret: item.isEmail ? null : item })),
+        { id: "cfgZoteroUrl", field: "zoteroUrl" },
+        { id: "globalSaveDirInput", field: "exportSubdir" },
+        { id: "cfgDoc2mdSubdirInput", field: "doc2mdSubdir" }
+      ].map(({ id, field, secret }) => {
+        const input = document.getElementById(id);
+        return { input, field, secret, saved: input.value, row: input.closest(".config-item") };
+      });
+
+      function syncConfigEdits() {
+        const changed = new Set(configFields.filter(f => f.input.value !== f.saved).map(f => f.row));
+        configPanel.querySelectorAll(".config-item").forEach(row => {
+          const status = row.querySelector(".config-state");
+          status.classList.toggle("changed", changed.has(row));
+          status.textContent = changed.has(row) ? "待保存" : status.dataset.source || "";
+        });
+        saveConfigButton.classList.toggle("hidden", !changed.size);
+        return changed.size;
+      }
+
+      configPanel.addEventListener("input", syncConfigEdits);
+      configPanel.addEventListener("keydown", event => {
+        if (event.isComposing || event.key !== "Enter" || event.target.tagName !== "INPUT") return;
+        event.preventDefault();
+        if (syncConfigEdits()) saveConfigButton.click();
+      });
+      configPanel.querySelectorAll(".config-item").forEach(row => {
+        row.addEventListener("toggle", () => {
+          if (row.open) {
+            row.scrollIntoView?.({ block: "nearest" });
+          } else {
+            const input = row.querySelector(".api-secret-input");
+            if (input) setApiInputVisibility(input, row.querySelector(".api-vis-btn"), false);
+          }
+        });
+      });
 
       function cleanPastedSecretValue(raw, stripAllWhitespace = false) {
         if (typeof raw !== "string") return "";
@@ -4648,16 +4710,6 @@ SOFTWARE.
         const curType = inputEl.getAttribute("type") || inputEl.type || "password";
         const showPlain = curType === "password";
         setApiInputVisibility(inputEl, btnEl, showPlain);
-        if (showPlain && !inputEl.value) {
-          const itemMeta = API_FIELDS.find(it => "cfg" + it.id === targetId);
-          const st = itemMeta ? state.panelData?.configStatus?.[itemMeta.key] : null;
-          if (st?.configured) {
-            showBanner(
-              `${itemMeta.label} 当前已生效密钥脱敏摘要：${st.masked || "••••••••"}（来源：${CONFIG_SOURCES[st.source] || st.source}）。您新粘贴或输入的密钥现将以明文预览展示。`,
-              "info"
-            );
-          }
-        }
         return showPlain;
       }
 
@@ -4679,14 +4731,21 @@ SOFTWARE.
       let configReturn;
       const settingsButton = document.getElementById("btnToggleConfig");
       function setConfigOpen(open, focusId, trigger = settingsButton) {
-        document.getElementById("configPanel").classList.toggle("hidden", !open);
+        if (open) configReturn = { trigger, top: window.scrollY };
+        configPanel.classList.toggle("hidden", !open);
         settingsButton.setAttribute("aria-expanded", String(open));
         if (open) {
-          configReturn = trigger;
-          document.getElementById(focusId || "btnCloseConfig")?.focus();
+          const target = document.getElementById(focusId || "btnCloseConfig");
+          const row = target?.closest(".config-item");
+          if (row) row.open = true;
+          else window.scrollTo({ top: 0 });
+          target?.focus({ preventScroll: true });
+          row?.closest(".config-group")?.scrollIntoView?.({ block: "start" });
+          row?.scrollIntoView?.({ block: "nearest" });
         } else {
           resetAllApiInputsToMasked();
-          (configReturn || settingsButton).focus();
+          (configReturn?.trigger || settingsButton).focus({ preventScroll: true });
+          window.scrollTo({ top: configReturn?.top || 0 });
           configReturn = null;
         }
       }
@@ -4696,58 +4755,39 @@ SOFTWARE.
         if (provider) setConfigOpen(true, "cfg" + provider.id, document.getElementById("btnJumpConfigFromSerper"));
       });
 
-      function renderStatusStrip(data) {
+      function renderSettings(data) {
         const cs = data?.configStatus || {};
         const zOnline = Boolean(cs.zotero_local?.online);
         const configuredCount = API_FIELDS.filter(it => cs[it.key]?.configured).length;
         document.getElementById("pythonStatus").classList.toggle("hidden", cs.python_runtime?.configured !== false);
-        document.getElementById("apiStatus").textContent = `已配置 ${configuredCount}/${API_FIELDS.length}`;
-        const zotero = document.getElementById("zoteroStatus");
-        zotero.textContent = zOnline ? "Zotero 已连接" : "Zotero 未连接";
-        zotero.classList.toggle("ok", zOnline);
-
-        // Update inline field badges and placeholders inside #configPanel (no duplicate status strip!)
-        for (const it of API_FIELDS) {
-          const st = cs[it.key] || {};
-          const badgeEl = document.getElementById("badge" + it.id);
-          const inputEl = document.getElementById("cfg" + it.id);
-          if (badgeEl) {
-            badgeEl.className = `pill static ${st.configured ? "ok" : ""}`;
-            badgeEl.textContent = st.configured ? `✓ ${CONFIG_SOURCES[st.source] || "已就绪"}` : "未配置";
-          }
-          if (inputEl && !it.isEmail) {
-            const defaultPh =
-              inputEl.dataset?.defaultPlaceholder ||
-              inputEl.getAttribute("data-default-placeholder") ||
-              "粘贴或输入密钥（默认遮蔽）";
-            const nextPh = st.configured
-              ? `已配置 (${st.masked || "••••••••"} · ${CONFIG_SOURCES[st.source] || "已就绪"}) — 粘贴新值可覆盖`
-              : defaultPh;
-            inputEl.placeholder = nextPh;
-            inputEl.setAttribute("placeholder", nextPh);
+        document.getElementById("apiStatus").textContent = `已配置 ${configuredCount} / ${API_FIELDS.length} 项`;
+        document.getElementById("zoteroStatus").dataset.source = zOnline ? "已连接" : "未连接";
+        for (const item of API_FIELDS) {
+          const status = cs[item.key] || {};
+          const source = String(status.source).startsWith("ai4scholar ") ? "AI4Scholar" : CONFIG_SOURCES[status.source];
+          document.getElementById("badge" + item.id).dataset.source = status.configured ? source || "已配置" : "未设置";
+          if (!item.isEmail) {
+            document.getElementById("cfg" + item.id).placeholder = status.configured
+              ? `${status.masked || "••••••••"}，输入新值替换` : "粘贴或输入密钥";
           }
         }
-        const zBadge = document.getElementById("badgeZoteroLocal");
-        if (zBadge) {
-          zBadge.className = `pill static ${zOnline ? "ok" : ""}`;
-          zBadge.textContent = zOnline ? "✓ 在线" : "离线";
+        for (const field of configFields) {
+          if (field.secret) continue;
+          const value = data.settings?.[field.field];
+          if (typeof value === "string" && field.input.value === field.saved) {
+            field.saved = field.input.value = value;
+          }
         }
+        syncConfigEdits();
 
-        // Populate Zotero target collection selector in top bar
-        const zColWrap = document.getElementById("zoteroTargetColWrap");
         const zColSelect = document.getElementById("globalZoteroColSelect");
         const globalUndoBtn = document.getElementById("btnGlobalUndoZotero");
-        const cols = data?.settings?.zoteroCollections || [];
-        if (zColWrap && zColSelect) {
-          const prevVal = zColSelect.value;
-          zColSelect.innerHTML =
-            `<option value="">我的文库 (根目录)</option>` +
-            (zOnline ? cols.map((c) => `<option value="${esc(c.key)}">${esc(c.fullName || c.name)}</option>`).join("") : "");
-          if (zOnline && prevVal && cols.some((c) => c.key === prevVal)) {
-            zColSelect.value = prevVal;
-          }
-          zColWrap.classList.remove("hidden");
-        }
+        const cols = zOnline ? data?.settings?.zoteroCollections || [] : [];
+        const prevVal = zColSelect.value;
+        zColSelect.innerHTML = `<option value="">我的文库（根目录）</option>` +
+          cols.map(c => `<option value="${esc(c.key)}">${esc(c.fullName || c.name)}</option>`).join("");
+        if (cols.some(c => c.key === prevVal)) zColSelect.value = prevVal;
+        zColSelect.disabled = !zOnline;
         if (globalUndoBtn) {
           if (zOnline && data?.lastZoteroImport?.itemKey) {
             globalUndoBtn.title = `撤销最近一次导入 Zotero 的文献：《${data.lastZoteroImport.title || data.lastZoteroImport.itemKey}》`;
@@ -8807,26 +8847,15 @@ SOFTWARE.
           }
         }
 
-        renderStatusStrip(data);
+        renderSettings(data);
         renderActiveRun(data.activeRun);
         renderRelationshipGraph(data);
         renderBasket(data);
         renderRunsManager(data);
         renderDoc2mdTab(data);
-        if (data.settings?.exportSubdir && isFirstLoad) {
-          document.getElementById("globalSaveDirInput").value = data.settings.exportSubdir;
-        }
         if (data.settings?.doc2mdSubdir && isFirstLoad) {
-          const dSub = data.settings.doc2mdSubdir;
-          if (document.getElementById("cfgDoc2mdSubdirInput")) document.getElementById("cfgDoc2mdSubdirInput").value = dSub;
-          if (document.getElementById("doc2mdSaveDirInput")) document.getElementById("doc2mdSaveDirInput").value = dSub;
+          document.getElementById("doc2mdSaveDirInput").value = data.settings.doc2mdSubdir;
           updateDoc2mdOutputPreview();
-        }
-        if (data.settings?.politeEmail !== undefined && isFirstLoad) {
-          document.getElementById("cfgPoliteEmail").value = data.settings.politeEmail || "";
-        }
-        if (data.settings?.zoteroUrl) {
-          document.getElementById("cfgZoteroUrl").value = data.settings.zoteroUrl;
         }
       }
 
@@ -8899,56 +8928,58 @@ SOFTWARE.
           if (typeof pasted === "string" && pasted) {
             e.preventDefault();
             inp.value = cleanPastedSecretValue(pasted, item.stripSpaces);
+            syncConfigEdits();
           }
         });
         inp.addEventListener("change", () => {
           if (inp.value) {
             inp.value = cleanPastedSecretValue(inp.value, item.stripSpaces);
+            syncConfigEdits();
           }
         });
       });
 
-      onAction(document.getElementById("btnSaveConfig"), "click", async (e) => {
-        const exportSubdir = getChosenSaveDir();
-        const doc2mdSubdir = document.getElementById("cfgDoc2mdSubdirInput")?.value?.trim() || getChosenDoc2mdSaveDir();
+      onAction(saveConfigButton, "click", async ({ currentTarget }) => {
         const fields = {};
-        for (const item of API_FIELDS) {
-          const input = document.getElementById("cfg" + item.id);
-          if (!item.isEmail) input.value = cleanPastedSecretValue(input.value, item.stripSpaces);
-          fields[item.field] = input.value;
+        for (const { input, field, saved, secret } of configFields) {
+          if (input.value === saved) continue;
+          input.value = secret ? cleanPastedSecretValue(input.value, secret.stripSpaces) : input.value.trim();
+          if (input.value === saved) continue;
+          // Empty credentials never delete stored keys. Clearing them needs explicit confirmation.
+          if (!input.value && field !== "politeEmail") {
+            input.value = saved;
+            continue;
+          }
+          fields[field] = input.value;
         }
         resetAllApiInputsToMasked();
-        await callTool(
-          "save_config",
-          {
-            ...fields,
-            zoteroUrl: document.getElementById("cfgZoteroUrl").value,
-            exportSubdir,
-            doc2mdSubdir
-          },
-          "正在保存配置...",
-          e.currentTarget
-        );
-        if (document.getElementById("doc2mdSaveDirInput") && doc2mdSubdir) {
-          document.getElementById("doc2mdSaveDirInput").value = doc2mdSubdir;
+        if (!syncConfigEdits()) return;
+        await callTool("save_config", fields, "正在保存设置…", currentTarget);
+        for (const entry of configFields) {
+          if (Object.hasOwn(fields, entry.field)) entry.saved = fields[entry.field];
+        }
+        if (fields.doc2mdSubdir) {
+          document.getElementById("doc2mdSaveDirInput").value = fields.doc2mdSubdir;
           updateDoc2mdOutputPreview();
         }
-        showBanner("设置已保存并立即生效（新输入的密钥已遮蔽，可点击「预览」核对）！", "success");
+        const editing = document.activeElement === currentTarget;
+        const more = syncConfigEdits();
+        if (editing && !more) document.getElementById("btnCloseConfig").focus({ preventScroll: true });
+        showBanner(more ? "已保存，仍有新更改待保存" : "设置已保存", "success");
       });
 
       onAction(document.getElementById("btnClearSavedKeys"), "click", async ({ currentTarget }) => {
-        if (!await confirmAction("清空已保存的密钥？", "将移除面板保存的所有密钥，恢复使用系统环境变量。联系邮箱会保留。", "清空密钥")) return;
-        await callTool(
-          "save_config",
-          { clearKeys: SECRET_FIELDS.map(item => item.field) },
-          "正在重置面板自定义 Key...",
-          currentTarget
-        );
-        document.querySelectorAll(".api-secret-input").forEach((inp) => {
-          inp.value = "";
+        if (!await confirmAction("清空面板密钥？", "将移除面板保存的所有密钥和当前输入的密钥。插件配置、系统环境变量与联系邮箱不受影响。", "清空密钥")) return;
+        const secrets = configFields.filter(f => f.secret);
+        const drafts = secrets.map(f => f.input.value);
+        await callTool("save_config", { clearKeys: secrets.map(f => f.field) }, "正在清空面板密钥…", currentTarget);
+        secrets.forEach((entry, i) => {
+          entry.saved = "";
+          if (entry.input.value === drafts[i]) entry.input.value = "";
         });
         resetAllApiInputsToMasked();
-        showBanner("已清空面板内覆盖的 Key，恢复使用系统环境变量配置。", "success");
+        syncConfigEdits();
+        showBanner("已清空面板密钥", "success");
       });
 
       onAction(document.getElementById("btnCheckAi4sCredits"), "click", async (e) => {
@@ -8967,15 +8998,19 @@ SOFTWARE.
         }
       });
 
-      onAction(document.getElementById("btnRunDoctorInCfg"), "click", async (e) => {
-        const res = await callTool("doctor_status", {}, "正在执行环境自检...", e.currentTarget);
-        if (res?.doctorReport) {
-          openDetailView(
-            "环境自检",
-            "Python 与数据源连接状态自检",
-            `<div class="section-box"><pre class="pre-viewer">${esc(JSON.stringify(res.doctorReport, null, 2))}</pre></div>`
-          );
-        }
+      onAction(document.getElementById("btnRunDoctorInCfg"), "click", async ({ currentTarget }) => {
+        const report = document.getElementById("configDoctorReport");
+        report.textContent = "";
+        const result = await callTool("doctor_status", {}, "正在检查运行环境…", currentTarget);
+        const data = result?.doctorReport;
+        if (!data) return;
+        const python = data.doctor?.python_supported ? "Python 可用" : "请检查 Python";
+        const zotero = data.zoteroOnline ? "Zotero 已连接" : "Zotero 未连接";
+        report.innerHTML = `<details>
+          <summary>${python}，${zotero}。查看自检报告</summary>
+          <pre class="pre-viewer">${esc(JSON.stringify(data, null, 2))}</pre>
+        </details>`;
+        if (!configPanel.classList.contains("hidden")) report.scrollIntoView?.({ block: "nearest" });
       });
 
       // Mode 1: Smart Unified Search & Chinese Query Detection

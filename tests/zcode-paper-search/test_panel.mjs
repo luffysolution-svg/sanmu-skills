@@ -1102,6 +1102,54 @@ test('configuration uses one stable toggle and preserves all save and clear fiel
   for (const id of Object.keys(fields)) assert.equal(byId(id).value, '');
 });
 
+test('settings retain drafts across refresh and retries, and save only the submitted changes', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const byId = id => p.document.getElementById(id);
+  const data = {
+    ...emptyState(),
+    configStatus: { exa_api_key: { configured: true, source: 'systemEnv', masked: 'ex••12' } },
+    settings: { zoteroUrl: 'http://127.0.0.1:23119', doc2mdSubdir: 'docs' }
+  };
+  p.updatePanelData(data);
+  await click(p, 'btnToggleConfig');
+  assert.equal(byId('badgeExaKey').textContent, '环境变量');
+  assert.equal(byId('cfgExaKey').value, '');
+  const input = byId('cfgZoteroUrl');
+  const change = value => {
+    input.value = value;
+    input.dispatchEvent({ type: 'input', bubbles: true });
+  };
+  const first = 'http://127.0.0.1:23120';
+  const second = 'http://127.0.0.1:23121';
+  change(first);
+  p.notify(data);
+  assert.equal(input.value, first);
+  assert.equal(byId('zoteroStatus').textContent, '待保存');
+  await click(p, 'btnSaveConfig');
+  assert.deepEqual({ ...tools(p).at(-1).params.arguments }, { zoteroUrl: first });
+  p.reply(tools(p).at(-1), { isError: true, structuredContent: { error: { message: 'save failed' } } });
+  await flush();
+  assert.equal(byId('btnSaveConfig').classList.contains('hidden'), false);
+  assert.equal(input.value, first);
+  await click(p, 'btnSaveConfig');
+  change(second);
+  answer(p, { ...data, settings: { zoteroUrl: first } });
+  await flush();
+  assert.equal(input.value, second);
+  assert.equal(byId('zoteroStatus').textContent, '待保存');
+  input.dispatchEvent({ type: 'keydown', key: 'Enter', isComposing: true, bubbles: true });
+  await flush();
+  assert.equal(tools(p).length, 2);
+  input.dispatchEvent({ type: 'keydown', key: 'Enter', bubbles: true });
+  await flush();
+  assert.deepEqual({ ...tools(p).at(-1).params.arguments }, { zoteroUrl: second });
+  answer(p, { ...data, settings: { zoteroUrl: second } });
+  await flush();
+  assert.equal(byId('btnSaveConfig').classList.contains('hidden'), true);
+  assert.equal(byId('zoteroStatus').textContent, '未连接');
+});
+
 test('extended channels use the same portal and focus target as configuration', async () => {
   const p = makePanel();
   await initialize(p);
