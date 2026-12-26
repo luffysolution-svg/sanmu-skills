@@ -73,3 +73,18 @@ MCP 的 `CHANNELS` 为九个通道定义公开状态键、配置字段、历史�
 KaTeX 的启动、状态和按路径停止复用同一工作区定位。指定的任务缺少输出时不能扩大为停止所有预览。用真实临时文稿通过相对目录停止，再用任务 ID 确认同一实例已退出。
 
 脚本和 KaTeX 的回退目录统一由 `doc2mdFallbackDirs` 定义，保留源码独立壳、当前工作区及用户级标准技能安装位置。优先使用选定包内的文档技能和依赖，移除个人维护副克隆约定。启动导入方向与私人路径回归见 [Node 边界测试](../../tests/harnesses/test_boundaries.mjs)。
+
+## 决策 N5 · 模块化源码与单文件确定性装配
+
+原 `scripts/mcp-server.mjs`（~8,500 行）与 `assets/panel.html`（~9,960 行）在单文件中混合了共享契约、持久化、领域业务、工具注册、样式与交互脚本，不利于并行修改和审阅。重构后建立模块化源码层：
+
+- `src/shared/contracts.mjs` 统一维护版本、面板 URI、阶段标签、默认设置、9 通道配置元数据（`CONFIG_GROUPS`/`API_FIELDS`/`CHANNELS`）与脱敏/清洗函数；通过 `@browser-shared-start` / `@browser-shared-end` 标记同时供给 MCP 服务端与面板浏览器端。
+- `src/shared/errors.mjs` 提供 `SanmuError`、`ERROR_CODES` 与 `formatMcpErrorEnvelope`，在保持旧契约 `code: "execution_failed"` 兼容的前提下补充 `kind`、`retryable`、`runId`、`exitCode` 和 `details`。
+- `src/mcp/` 将服务端按无环有向分层拆分为 25 个独立 ES 模块（基础上下文/存储/配置/状态/身份 → Python 执行器/PDF/Zotero/富集/批次/图谱/文档任务 → 面板投影/动作/校验/协议/入口，以及 `src/mcp/tools/` 6 个工具注册模块）。
+- `distribution/assemble.py` 以零第三方依赖、按 POSIX 路径字典序稳定拓扑排序的方式将 `src/` 确定性装配为单文件 `scripts/mcp-server.mjs` 与 `assets/panel.html`（保留 CRLF），由 `python distribution/build.py sync-bundles` 同步单文件产物及 ZCode 外壳镜像。`distribution/build.py check` 和 `tests/architecture/check_architecture.py` 强制校验零漂移，且打包列表严格排除 `src/` 目录，维持 113 个运行时文件预算不变。
+
+## 决策 N6 · 跨进程文档租约、双文件 WAL 恢复与持久检索路径
+
+- **跨进程 `doc2md` 任务租约与崩溃核销**（`src/mcp/doc2md-jobs.mjs`、`src/mcp/doc2md-runner.mjs`）：每个文档任务目录采用独立文件锁与心跳续期租约 `.job-lease.json`（TTL 30s、心跳 5s）。另一进程尝试 `resume`/`rebuild`/`delete`/`clear_all` 存活任务时被 `ERROR_CODES.JOB_ACTIVE` 拒绝；若持有进程已退出且租约失效，`reconcileStaleDoc2mdJob` 自动将陈旧 `running` 状态核销为 `status: "failed"`、`phase: "interrupted"`、`progress.canResume: true` 并清理陈旧租约。KaTeX 预览服务登记持久化至 `DOC2MD_JOBS_DIR/.preview-servers.json`，支持跨进程查询、按目录/任务停止与失活条目自动清理。
+- **批次双文件 WAL 崩溃恢复**（`src/mcp/python-runner.mjs`、`src/mcp/runs.mjs`）：`replaceRunFile` 在清单锁内先将目标文件和更新后的 `manifest.json` 暂存为 `.tx-next`，落盘带 `prevSha256`/`nextSha256`/`pid`/`host` 的 `.tx-journal.json`，顺序原子替换目标文件与清单后删除日志。`loadRunBundle` 与后续写入前自动调用 `recoverRunTransaction`：目标摘要已匹配 `nextSha256` 则前滚补完清单，否则安全回滚并清理残留暂存文件。同时 `storage.mjs` 为跨主机锁引入 `FOREIGN_LOCK_TTL_MS`，`state.json` 与 `config.json` 写入前均保留 `.bak` 备份以利损坏恢复提示。
+- **持久化检索路径谱系**（`src/mcp/state.mjs`、`src/mcp/panel-state.mjs`、`src/panel/js/04-bridge-tools.js`、`src/panel/js/15-update.js`）：`state.json` 新增 `runLineage` 字典，在 `explore_related`、`search_author` 与 `search_ai4scholar` 传入可选 `parentRunId`/`originMeta` 时记录可验证来源，并在 `getFullPanelState()` 下发给工作台水合，刷新或重启宿主后检索路径树完整保留；删除或清空批次时仅移除失效节点，不把孙节点错误重连。相关回归见 `tests/mcp/test_shared_and_modules.mjs` 与 `tests/mcp/test_resilience_and_lineage.mjs`。

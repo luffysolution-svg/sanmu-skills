@@ -93,8 +93,16 @@ evidence_tools / topic_tools / benchmark_collector / si_probe / extract_si_figur
 
 `PYTHONIOENCODING=utf-8` 时，[研究文档回归用例](../../tests/sanmu-doc2md/test_research_core.py) 的两个子进程曾被父进程按 GBK 解码。后台线程报错，测试主线程仍返回成功。测试只核对退出码和磁盘上的 UTF-8 文稿，现保留诊断字节，消除无用的隐式文本解码。同一环境重跑该文件的五项测试，未再出现线程异常。
 
+### 7. 分解超长调度函数与消除重复映射
+
+- 将四处高复杂度调度函数按职责拆分为输入预检与独立处理器表，保留原有参数校验顺序、计费、重试和流式语义完全不变：
+  - `skills/sanmu-paper-search/scripts/_sciverse.py`：`execute()` 由 702 行收口至约 55 行，拆出 `_validate_sciverse_inputs()` 与 12 个独立模式处理器（`_SCIVERSE_HANDLERS`）。
+  - `skills/sanmu-paper-search/scripts/_ai4scholar.py`：`execute()` 由 694 行收口至约 65 行，拆出 `_validate_ai4scholar_inputs()`、20 个独立模式处理器（`_AI4SCHOLAR_HANDLERS`）及共享的 `_normalize_s2_author_candidates()`（消除 `s2-authors` 与 `gs-profiles` 回退路径的重复作者映射）。
+  - `skills/sanmu-paper-search/scripts/paper_search.py`：`execute()` 由 275 行收口至约 55 行，拆出 `_exec_doctor`、`_validate_and_preload_core_command` 及各核心子命令处理器。
+  - `skills/sanmu-doc2md/scripts/build_markdown.py`：`_render_pages()` 由 309 行收口至约 85 行，拆出续表追踪、边栏判断、图文组渲染、文本与表格块渲染 5 个辅助函数。
+- 自动化架构守卫 [check_architecture.py](../../tests/architecture/check_architecture.py) 强制校验所有技能脚本无跨技能导入、无包内环且单函数不超过 250 行，防止巨型调度函数回潮。
+
 ## 后续任务与验证边界
 
-- **检索适配器**。AI4Scholar 和 SciVerse 的 `execute` 同时处理多种请求、费用和结果变换。继续拆分前应按各自模式补全输入、计费和产物夹具，分组替换；避免把 AI4Scholar 的 SSE 结果、SciVerse 文件和元数据响应强制套进相同结构。
 - **跨语言规则**。Python 与 Node 的公式结构检查均需离线独立工作，由 [一致性用例](../../tests/sanmu-doc2md/test_math.py) 保证共同语义。移除任一运行端的诊断能力或改动文档格式需要另行确认。并发复用同一 Python 客户端、动态导入检查也未纳入现有契约。
-- **校验方式**。仓库根目录分别运行 `python -B -m unittest discover -s tests/sanmu-paper-search`、`python -B -m unittest discover -s tests/sanmu-paper-reader` 和 `python -B tests/sanmu-doc2md/_selftest.py`。文档测试依赖见 CI，Windows 推荐为当前测试进程设置 `PYTHONUTF8=1` 和 `PYTHONIOENCODING=utf-8`。离线夹具不验证在线服务可用性或真实计费。
+- **校验方式**。仓库根目录分别运行 `python -B -m unittest discover -s tests/sanmu-paper-search`、`python -B -m unittest discover -s tests/sanmu-paper-reader`、`python -B tests/sanmu-doc2md/_selftest.py` 以及 `python tests/architecture/check_architecture.py`。文档测试依赖见 CI，Windows 推荐为当前测试进程设置 `PYTHONUTF8=1` 和 `PYTHONIOENCODING=utf-8`。离线夹具不验证在线服务可用性或真实计费。

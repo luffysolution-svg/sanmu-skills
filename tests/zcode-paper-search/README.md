@@ -3,10 +3,13 @@
 运行仓库内的离线回归，只需 Node.js ≥22.20 和 Python 3.10+：
 
 ```bash
+node --test tests/mcp/*.mjs
 node --test tests/zcode-paper-search/test_mcp_server.mjs tests/zcode-paper-search/test_panel.mjs
 node --test tests/harnesses/*.mjs
 python -m unittest discover -s tests/sanmu-paper-search -v
 python -m unittest discover -s distribution/tests -v
+python -m unittest discover -s tests/architecture -v
+python tests/architecture/check_architecture.py
 ```
 
 MCP 测试使用临时工作区、插件数据和模拟 Zotero 服务，不读取或改动用户的真实文献库。面板测试在 Node 原生 VM 中运行实际面板脚本并提供最小宿主，不代替真实浏览器验收。
@@ -18,6 +21,7 @@ MCP 测试使用临时工作区、插件数据和模拟 Zotero 服务，不读�
 ```sh
 python tests/zcode-paper-search/check_design.py
 python tests/zcode-paper-search/check_layout.py
+python tests/zcode-paper-search/check_visual_regression.py --metrics dist/layout/metrics.json
 python tests/zcode-paper-search/check_reader.py --out dist/layout/reader
 ```
 

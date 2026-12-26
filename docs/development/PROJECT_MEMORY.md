@@ -15,25 +15,30 @@
 
 ```
 .
+├── src/                        # [单源] 模块化源码（仅仓库维护，不打入发布归档）
+│   ├── shared/                 # MCP 与面板共享契约（contracts.mjs）与统一错误模型（errors.mjs）
+│   ├── mcp/                    # 25 个无环分层 ES 模块（含 tools/ 注册层）
+│   └── panel/                  # 工作台 HTML 模板、编号 CSS 切片与编号 JS 切片
 ├── skills/                     # [单源] 三项技能标准源码（业务逻辑与 Python 核心）
 │   ├── sanmu-doc2md/           # OCR、文档切片、LaTeX 校验与 KaTeX 预览
 │   ├── sanmu-paper-reader/     # 文献图文对照、精读评估与证据提取
 │   └── sanmu-paper-search/     # 多源检索、引文网络、OA/SI、Zotero 核心
-├── scripts/                    # [单源] 共享 Node MCP 服务、可移植 CLI 与运行时
+├── scripts/                    # [运行时] 共享 Node MCP 单文件产物、可移植 CLI 与运行时
 │   ├── sanmu.mjs               # 统一命令行入口
-│   ├── mcp-server.mjs          # 24 项 MCP 工具标准服务端实现
+│   ├── mcp-server.mjs          # 24 项 MCP 工具单文件产物（由 src/shared + src/mcp 装配）
 │   ├── runtime.mjs             # Python 私有 venv、依赖自检与锁管理
 │   ├── panel-server.mjs        # 独立浏览器工作台安全服务端（Origin/SameSite Strict）
 │   ├── dsh-client.js           # DeepSeek Harness 原生客户端适配层
 │   └── zotero-tools.mjs        # 本机 Zotero 8+ 桌面端 API 联动
-├── assets/                     # [单源] 图标、Logo 与完整工作台页面（panel.html）
-├── distribution/               # [分发] 各渠道外壳、构建脚本与发布测试
+├── assets/                     # [运行时] 图标、Logo 与完整单文件工作台（panel.html，由 src/panel 装配）
+├── distribution/               # [分发] 各渠道外壳、装配与构建脚本及发布测试
 │   ├── manifest.json           # 项目发布与渠道元数据清单
+│   ├── assemble.py             # 零依赖确定性单文件装配器（src/ -> mcp-server.mjs & panel.html）
 │   ├── build.py                # 自动化组装、静态校验与多渠道打包引擎
 │   ├── deepseek/               # DeepSeek 自建市场索引生成器与 index.json
 │   ├── zcode/sanmu-paper-search/ # ZCode 独立插件外壳与 DSH 适配器
 │   └── tests/                  # 打包回归与多平台归档一致性测试
-├── tests/                      # 离线回归、各宿主集成测试与夹具
+├── tests/                      # 离线回归、架构守卫（tests/architecture）、各宿主集成测试与夹具
 └── 各宿主描述文件               # plugin.json、mcp.json、cordis.patch.yml 等
 ```
 
@@ -41,7 +46,7 @@
 
 ### 单源原则（Single Source of Truth）
 1. **技能业务逻辑仅存在于 `skills/`**：严禁在宿主外壳或发布目录下维护分叉的 Python 代码。
-2. **工作台 UI 仅维护 `assets/panel.html`**：力导向图谱、时间轴、抽屉与各表单均在此单一文件中迭代；根目录修改后运行 `python distribution/build.py sync-shell` 生成已跟踪镜像。构建与 CI 只校验并分发，拒绝同版本内容漂移。
+2. **工作台与 MCP 模块化单源、单文件分发**：业务逻辑模块维护在 `src/shared/`、`src/mcp/` 与 `src/panel/`；修改 `src/` 后运行 `python distribution/build.py sync-bundles` 确定性装配单文件 `scripts/mcp-server.mjs`、`assets/panel.html` 及 ZCode 已跟踪外壳镜像并提交。构建与 CI 只校验并分发，拒绝同版本内容漂移，且严禁将 `src/` 打入发布归档。
 3. **平台专用元数据在构建时注入**：源码 `SKILL.md` 保持标准 Agent Skills 规范；SkillHub 的 `slug`、WorkBuddy 的 `workbuddyName`（`-paid` 后缀）与展示名由 `distribution/build.py` 按 `manifest.json` 自动处理。
 
 ---
@@ -106,15 +111,18 @@
 ### 3. 静态检查与完整离线回归
 在执行构建前，在当前工作树根目录运行并通过全部检查：
 ```bash
-# 1. 静态分发规范与元数据检查
+# 1. 静态分发、架构守卫与元数据检查
 python distribution/build.py check
+python tests/architecture/check_architecture.py
+python -B -m unittest discover -s tests/architecture -v
 
 # 2. 格式与换行一致性检查（保持原文件 LF / CRLF，不产生多余空白差异）
 git -c core.whitespace=cr-at-eol diff --check
 git -c core.whitespace=cr-at-eol diff --cached --check
 
-# 3. 核心分发与跨宿主回归
+# 3. 核心分发、模块与跨宿主回归
 python -B -m unittest discover -s distribution/tests -v
+node --test tests/mcp/*.mjs
 node --test tests/harnesses/*.mjs
 node --test tests/zcode-paper-search/test_mcp_server.mjs tests/zcode-paper-search/test_panel.mjs
 
@@ -123,9 +131,10 @@ python -m unittest discover -s tests/sanmu-paper-search -v
 python -m unittest discover -s tests/sanmu-paper-reader -v
 python -B tests/sanmu-doc2md/_selftest.py
 
-# 5. 页面变更额外运行浏览器布局检查
+# 5. 页面变更额外运行浏览器布局与视觉回归检查
 python tests/zcode-paper-search/check_design.py
 python tests/zcode-paper-search/check_layout.py
+python tests/zcode-paper-search/check_visual_regression.py --metrics dist/layout/metrics.json
 python tests/zcode-paper-search/check_reader.py --out dist/layout/reader
 ```
 

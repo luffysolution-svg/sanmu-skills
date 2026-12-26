@@ -77,13 +77,24 @@
 - v1.11.0 源码 `88e6a97`，市场索引 `4f9041f`。平铺 11 个 GitHub 资产已回下载校验。新增 `build --flat` 输出与该次上传逐字节一致，默认模式仍保留渠道目录。
 - 复核后收敛 ZCode 独立包和仓库版的服务键、独立包双清单、Codex 启动命令和三项 Skill 指引。DSH 原生工具前缀、面板 URI、技能名称和数据目录不变。更新旧版 ZCode 独立包后，外部手写的旧 MCP 服务名需要对应调整。未修改用户缓存。
 
+## 2026-12-26 系统性架构降熵与工作台视觉重构（`refactor/architecture-governance`）
+
+基于主线 `6a96ca8` 在隔离 worktree 连续完成 7 批独立提交，实现源码模块化、跨进程韧性、自动化架构与视觉门禁以及工作台全面去框化美感升级；保持全部 24 项 MCP 工具、113 个运行文件预算及单文件离线分发产物兼容：
+
+| 批次 | 内容与关键决策 | 验收结论 |
+| --- | --- | --- |
+| 批次 1 · MCP 分层 | 将巨石 `mcp-server.mjs` 拆为 `src/shared/`（统一契约与结构化错误）与 `src/mcp/`（25 个无环 ESM 模块，严格 `infra → domain → tools → runtime` 分层），通过 `distribution/assemble.py` 与 `python distribution/build.py sync-bundles` 确定性装配为单文件 `scripts/mcp-server.mjs` 并同步外壳镜像 | `tests/mcp/test_shared_and_modules.mjs` + 既有 MCP 回归全通过 |
+| 批次 2 · 韧性与谱系 | 引入跨进程 doc2md 任务租约（`.job-lease.json`）、预览服务表（`.preview-servers.json`）、批次双文件原子 WAL 事务恢复（`.tx-journal.json` + `.bak` 自动前滚/回滚）及检索路径持久化 `state.runLineage` | `tests/mcp/test_resilience_and_lineage.mjs` 覆盖死进程接管、崩溃恢复与谱系持久化 |
+| 批次 3 · 面板模块化与局部渲染 | 将巨石 `panel.html` 拆为 `src/panel/template.html`、`styles/00..06-*.css`、`js/01..17-*.js` 并共享 `src/shared/contracts.mjs`；以签名驱动的切片局部渲染取代整页重绘，勾选文献原地复用 DOM 节点，接入 `state.runLineage` 水合并移除 `Node.prototype.appendChild` 补丁 | `tests/zcode-paper-search/test_panel.mjs` 与设计/布局门禁全通过 |
+| 批次 4 · Python 热点拆分 | 拆分 `_sciverse.py`、`_ai4scholar.py`、`paper_search.py`、`build_markdown.py` 中的超长函数，保持各外部来源独立语义、计费与错误边界，全仓库 3 项技能的 Python 函数均收敛至 ≤ 238 行 | 检索 103 项、阅读 59 项、文档转换 321 项全通过 |
+| 批次 5 · 架构与视觉门禁 | 新增 `tests/architecture/check_architecture.py`（包/镜像漂移、ESM/Python DAG 无环、层级越界、文件/函数体积上限、前后端契约对齐、禁用模式拦截、构建归档禁含 `src/`）与 `tests/zcode-paper-search/check_visual_regression.py`（13 视口黄金基线 + 可选截图像素差分），同步接入 `.github/workflows/tests.yml`；稳定化 `check_layout.py` 视口切换后的双帧 rAF 等待 | 架构单元测试与视觉基线严格校验通过 |
+| 批次 6 · 工作台 UI/UX 与美学重构 | 消除“大灰框/悬浮药丸/刺眼钴蓝粗框”等模板感：建立 **暖纸松烟** 主色系（浅 `#FAF9F5 / #35614E`、深 `#1F1E1C / #8DC0A6`）与设置内 4 套低饱和护眼色板（`暖纸 / 石墨 / 月白 / 松烟`）；桌面左栏与阅读目录去框化为透明开放栏与单条发丝分隔线（含 `prefers-reduced-transparency`）；悬浮导航/模式浮层/提示条/批处理条采用克制液态玻璃；统一四级按钮、精修 `<select>` SVG 箭头与自定义 `<input type="checkbox">`；修复 `#confirmActionDialog` 透字、历史无时间行缩进错位及 doc2md 任务卡片标题/进度回退 | `check_design.py`、`test_panel.mjs`（44 项）、13 视口 `check_layout.py`、5 视口 `check_reader.py` 与更新后的 `layout-baseline-metrics.json` 严格基线全通过，全部关键截图实机目检无瑕 |
+| 批次 7 · 规范与文档收敛 | 统一更新 `AGENTS.md`、`DESIGN.md`、`ARCHITECTURE.md`、`NODE_BOUNDARIES.md`、`PYTHON_BOUNDARIES.md`、`PROJECT_MEMORY.md`、`GOVERNANCE.md` 与测试说明，消除历史架构描述与旧视觉数值漂移 | 全套测试矩阵 + `build --flat` 11 文件归档零 `src/` 干跑验证通过 |
+
 ## 下一轮任务池
 
 | 事项 | 继续条件与风险 |
 | --- | --- |
 | [科研数据集检索草案](DATASET_RESEARCH_PLAN.md) | 待评审。先验证样本论文与数据集的关联质量，区分题录、文件与许可，再决定来源、下载及写入范围。保留原稿估算供参考 |
-| 跨进程文档任务管理 | 现有活动集合局限于当前 MCP 进程。需要先确定崩溃后任务归属、租约和恢复规则，避免把有效作业当作僵尸任务删除 |
-| 批次双文件崩溃恢复 | 已有锁、并发冲突拒绝和逐文件原子写。若要跨文件事务，需要为旧读者约定恢复日志或版本目录与回滚规则 |
-| 复杂来源进一步拆分 | 先固定新增供应商模式、失败、费用和产物的离线样本。不同计费与流式语义继续隔离，勿合并为通用重试器 |
 | 宿主后续版本 | PTC 专用工作流、0.3 正式版及后续版本需对应的调用和权限契约。保留当前验证范围。安装记录见 [DSH](DSH.md) |
 | 真实环境验收 | 已验证本机桌面加载与既有工作区数据。付费服务、真实文库写入和第三方市场审核不在离线验收范围内 |
