@@ -35,7 +35,7 @@ addEventListener("message", ({source, data: req}) => {
 </script>"""
 MEASURE = """() => {
   const rect = selector => document.querySelector(selector).getBoundingClientRect();
-  const edge = rect('#tab-search .card');
+  const edge = rect('#tab-search .search-layout');
   const controls = ['#qTopicSort', '#qSearchYearFrom', '#qSearchYearTo', '#qSearchLimit'];
   const buttons = [...document.querySelectorAll('.tab-btn, #searchModeBar button, #btnExecSearch')];
   return {

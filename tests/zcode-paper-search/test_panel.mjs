@@ -884,7 +884,7 @@ test('v1.7.0 panel features: topic/author sort & topic filter, comprehensive rec
     assert.equal(inp.getAttribute('type'), 'password');
     const visBtn = p.document.querySelector(`.api-vis-btn[data-target="${inputId}"]`);
     assert.ok(visBtn);
-    assert.equal(visBtn.textContent, '👁 预览');
+    assert.equal(visBtn.textContent, '预览');
     assert.ok(getLinkBtns.some((b) => b.dataset.url === portalUrl));
   }
 
@@ -921,12 +921,12 @@ test('v1.7.0 panel features: topic/author sort & topic filter, comprehensive rec
   const svVisBtn = p.document.querySelector('.api-vis-btn[data-target="cfgSciverseKey"]');
   svVisBtn.click();
   assert.equal(svInput.getAttribute('type'), 'text');
-  assert.equal(svVisBtn.textContent, '🙈 隐藏');
+  assert.equal(svVisBtn.textContent, '隐藏');
   assert.equal(svVisBtn.classList.contains('active'), true);
 
   svVisBtn.click();
   assert.equal(svInput.getAttribute('type'), 'password');
-  assert.equal(svVisBtn.textContent, '👁 预览');
+  assert.equal(svVisBtn.textContent, '预览');
   assert.equal(svVisBtn.classList.contains('active'), false);
 
   // Saving config resets any previewed input back to default masked state and updates masked placeholder
@@ -934,7 +934,7 @@ test('v1.7.0 panel features: topic/author sort & topic filter, comprehensive rec
   assert.equal(svInput.getAttribute('type'), 'text');
   await click(p, 'btnSaveConfig');
   assert.equal(svInput.getAttribute('type'), 'password');
-  assert.equal(svVisBtn.textContent, '👁 预览');
+  assert.equal(svVisBtn.textContent, '预览');
   const saveCall = tools(p).at(-1);
   assert.equal(saveCall.params.name, 'save_config');
   assert.equal(saveCall.params.arguments.sciverseApiKey, 'sci_paste_test_123456');
