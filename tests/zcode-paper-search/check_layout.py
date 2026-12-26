@@ -3,13 +3,13 @@ import argparse
 import json
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error as PlaywrightError, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[2]
 PANEL = ROOT / "assets/panel.html"
-HOST = """<!doctype html><style>body{margin:0}iframe{display:block;width:100%;height:100vh;border:0}</style>
-<iframe title="Workbench"></iframe><script>
+HOST = """<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}iframe{display:block;width:100%;height:100vh;border:0}</style>
+<iframe sandbox="allow-scripts allow-downloads" title="Workbench"></iframe><script>
 const frame = document.querySelector("iframe");
 const papers = [
   "Single-atom nickel sites for visible-light photocatalytic hydrogen evolution",
@@ -26,7 +26,9 @@ const data = {
 };
 addEventListener("message", ({source, data: req}) => {
   if (source !== frame.contentWindow || req.id == null) return;
-  const result = req.method === "ui/initialize" ? {hostContext: {theme: "light"}} : {structuredContent: data};
+  const result = req.method === "ui/initialize" ? {hostContext: {theme: "light", styles: {variables: {
+    "--color-background-primary": "#fff", "--color-background-secondary": "#fff", "--color-background-tertiary": "#fff"
+  }}}} : {structuredContent: data};
   if (req.params?.name === "explore_related") {
     result.structuredContent = {...data, subRun: {runId: 'related', papers: [papers[0]]}};
   }
@@ -35,7 +37,7 @@ addEventListener("message", ({source, data: req}) => {
 </script>"""
 MEASURE = """() => {
   const rect = selector => document.querySelector(selector).getBoundingClientRect();
-  const edge = rect('#tab-search .search-layout');
+  const edge = rect('#tab-search .search-layout, #tab-search .card');
   const controls = ['#qTopicSort', '#qSearchYearFrom', '#qSearchYearTo', '#qSearchLimit'];
   const buttons = [...document.querySelectorAll('.tab-btn, #searchModeBar button, #btnExecSearch')];
   return {
@@ -46,6 +48,7 @@ MEASURE = """() => {
     clipped: buttons.filter(b => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1)
                     .map(b => b.textContent.trim()),
     queryHeights: ['#qSearch', '#btnExecSearch'].map(s => rect(s).height),
+    surfaces: ['body', '.composer'].filter(s => document.querySelector(s)).map(s => getComputedStyle(document.querySelector(s)).backgroundColor),
     font: getComputedStyle(document.body).fontFamily,
     wrapped: buttons.filter(b => [...b.childNodes].some(n => {
       if (n.nodeType !== Node.TEXT_NODE || !n.textContent.trim()) return false;
@@ -62,6 +65,13 @@ def check_views(frame, width):
     for action in ("[data-tab=search]", "[data-mode=serper]", "[data-mode=author]", "[data-mode=epmc]",
                    "[data-mode=ai4s-studio]", "[data-mode=search]", "[data-tab=results]", "[data-tab=graph]",
                    "[data-tab=basket]", "[data-tab=runs]", "[data-tab=doc2md]", "#btnToggleConfig", "#btnCloseConfig"):
+        if action.startswith("[data-mode"):
+            frame.locator("#modeToggle").click()
+            menu = frame.locator("#searchModeBar")
+            assert menu.evaluate("""el => {
+                const box = el.getBoundingClientRect()
+                return box.x >= 0 && box.right <= innerWidth && box.y >= 0 && box.bottom <= innerHeight
+            }"""), (width, action)
         trigger = frame.locator(action).first
         trigger.click()
         if action.startswith("[data-"):
@@ -106,6 +116,64 @@ def check_navigation(page, frame):
         count.evaluate("(n, value) => n.textContent = value", initial)
 
 
+def check_interactions(page, frame, out):
+    page.set_viewport_size({"width": 390, "height": 580})
+    frame.locator("[data-tab=search]").click()
+    query = frame.locator("#qSearch")
+    frame.locator("#btnToggleConfig").click()
+    page.keyboard.press("Escape")
+    assert frame.locator("#btnToggleConfig").evaluate("b => b === document.activeElement")
+    for mode in ("author", "search"):
+        frame.locator("#modeToggle").press("Space")
+        frame.locator(f"[data-mode={mode}]").press("Enter")
+    assert query.evaluate("e => e === document.activeElement")
+    toggle = frame.locator("#filterToggle")
+    toggle.click()
+    limit = frame.locator("#qSearchLimit")
+    limit.fill("22")
+    toggle.click()
+    query.press("Enter")
+    frame.locator("#bannerBox.error").wait_for()
+    assert limit.evaluate("e => e === document.activeElement")
+    assert limit.bounding_box()["y"] + limit.bounding_box()["height"] < frame.locator("#bannerBox").bounding_box()["y"]
+    limit.fill("10")
+    frame.locator("#btnDismissBanner").click()
+    toggle.click()
+    frame.locator("[data-tab=basket]").click()
+    frame.locator("#btnClearBasket").press("Enter")
+    cancel = frame.locator("#confirmActionCancel")
+    assert cancel.evaluate("b => b === document.activeElement")
+    page.screenshot(path=out / "confirm-390.png", animations="disabled")
+    page.keyboard.press("Escape")
+    assert frame.locator("#btnClearBasket").evaluate("b => b === document.activeElement")
+    frame.locator("[data-tab=search]").click()
+    page.set_viewport_size({"width": 390, "height": 900})
+    query.fill("学术研究")
+    frame.locator("#btnSwitchExaForZh").click()
+    target = frame.locator("#btnJumpConfigFromSerper")
+    assert target.evaluate("b => b === document.activeElement")
+    target.click()
+    page.keyboard.press("Escape")
+    assert target.evaluate("b => b === document.activeElement")
+    frame.locator("#modeToggle").click()
+    frame.locator("[data-mode=search]").click()
+    query.fill("")
+    page.evaluate("""frame.contentWindow.postMessage({jsonrpc:'2.0', method:'ui/notifications/tool-result',
+        params:{structuredContent:{...data,activeRun:null,basket:[]}}}, '*')""")
+    frame.locator("#btnJumpFullResults").wait_for(state="detached")
+    query.blur()
+    page.mouse.move(0, 0)
+    for width in (390, 768, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.screenshot(path=out / f"empty-{width}.png", animations="disabled")
+    page.emulate_media(reduced_motion="reduce")
+    frame.locator("[data-tab=doc2md]").click()
+    assert frame.locator("#tab-doc2md").evaluate("e => !e.getAnimations().length")
+    assert not frame.locator(".tabs").evaluate("e => e.classList.contains('optical')")
+    frame.locator("[data-tab=search]").click()
+    page.emulate_media(reduced_motion="no-preference")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "dist/layout")
@@ -119,7 +187,18 @@ def main():
         browser = playwright.chromium.launch(channel="chromium", headless=True,
                                              args=["--disable-lcd-text", "--font-render-hinting=none"])
         page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="zh-CN")
-        cdp = page.context.new_cdp_session(page)
+
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.route("**/*", lambda route: route.abort())
+        page.set_content(HOST)
+        page.locator("iframe").evaluate("(el, html) => el.srcdoc = html", args.panel.read_text(encoding="utf-8"))
+        frame = page.frame_locator("iframe")
+        frame.locator("#btnJumpFullResults").wait_for()
+        # Chromium may isolate the sandboxed iframe in a separate renderer.
+        try:
+            cdp = page.context.new_cdp_session(page.frames[-1])
+        except PlaywrightError:
+            cdp = page.context.new_cdp_session(page)
 
         def transparency(value):
             cdp.send("Emulation.setEmulatedMedia", {"features": [
@@ -127,15 +206,11 @@ def main():
             ]})
 
         transparency("no-preference")
-        page.on("pageerror", lambda exc: errors.append(str(exc)))
-        page.route("**/*", lambda route: route.abort())
-        page.set_content(HOST)
-        page.locator("iframe").evaluate("(el, html) => el.srcdoc = html", args.panel.read_text(encoding="utf-8"))
-        frame = page.frame_locator("iframe")
-        frame.locator("#btnJumpFullResults").wait_for()
         frame.locator("#qSearch").fill("single atom nickel photocatalytic hydrogen evolution")
+        page.mouse.move(0, 0)
         if frame.locator("#filterToggle").count():
             frame.locator("#filterToggle").click()
+            frame.locator("#queryFilters").evaluate("e => Promise.all(e.getAnimations({subtree:true}).map(a=>a.finished))")
         for width in (1440, 960, 959, 768, 720, 719, 390, 320):
             page.set_viewport_size({"width": width, "height": 900})
             metrics[width] = frame.locator("body").evaluate(MEASURE)
@@ -146,11 +221,14 @@ def main():
             for width in (1440, 768, 390):
                 page.set_viewport_size({"width": width, "height": 900})
                 frame.locator("#qSearch").focus()
+                page.mouse.move(0, 0)
                 page.screenshot(path=args.out / f"search-{width}.png", animations="disabled")
             page.set_viewport_size({"width": 1440, "height": 900})
             frame.locator("#btnJumpFullResults").press("Enter")
             frame.locator("#mainPapersList").wait_for()
             page.screenshot(path=args.out / "results-1440.png", animations="disabled")
+            page.set_viewport_size({"width": 390, "height": 900})
+            page.screenshot(path=args.out / "results-390.png", animations="disabled")
             frame.locator("[data-tab=search]").press("Space")
             check_navigation(page, frame)
             page.set_viewport_size({"width": 1440, "height": 900})
@@ -166,6 +244,10 @@ def main():
             for width in (320, 390, 720, 960, 1440):
                 page.set_viewport_size({"width": width, "height": 900})
                 check_views(frame, width)
+            transparency("no-preference")
+            page.evaluate("""frame.contentWindow.postMessage({jsonrpc:'2.0', method:'ui/notifications/host-context-changed',
+                params:{theme:'light'}}, '*')""")
+            check_interactions(page, frame, args.out)
         browser.close()
     print(json.dumps(metrics, ensure_ascii=False, indent=2))
     (args.out / "metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -175,6 +257,7 @@ def main():
             left, right = row["margins"]
             assert abs(left - right) < 1 and left >= 12, (width, row)
             assert row["overflow"] == row["navScroll"] == 0 and not row["clipped"] and not row["wrapped"], (width, row)
+            assert len(set(row["surfaces"])) == 2, (width, row)
             assert min(row["queryHeights"]) >= 44, (width, row)
             assert min(row["heights"]) >= 36, (width, row)
             assert "Times New Roman" not in row["font"], (width, row)
