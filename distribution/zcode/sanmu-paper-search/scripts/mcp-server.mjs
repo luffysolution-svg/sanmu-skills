@@ -121,21 +121,26 @@ async function prepareDocumentRuntime() {
 mkdirSync(RUNS_DIR, { recursive: true });
 mkdirSync(DOC2MD_JOBS_DIR, { recursive: true });
 
+// Source shell, workspace skill install, then user skill install. Application
+// packages always prefer their own scripts and matching KaTeX installation.
+function doc2mdFallbackDirs() {
+  return [
+    resolve(__dirname, "..", "..", "..", "..", "skills", "sanmu-doc2md", "scripts"),
+    join(workspaceRoot(), ".agents", "skills", "sanmu-doc2md", "scripts"),
+    join(homedir(), ".agents", "skills", "sanmu-doc2md", "scripts")
+  ];
+}
+
 function resolveDoc2mdScriptsDir() {
   const scope = requestScope.getStore();
   const cachedDoc2mdScriptsDir = scope?.scriptsDir;
-  const WORKSPACE_ROOT = workspaceRoot();
   if (cachedDoc2mdScriptsDir && existsSync(join(cachedDoc2mdScriptsDir, "build_markdown.py"))) {
     return cachedDoc2mdScriptsDir;
   }
   const candidates = [
     join(SKILLS_ROOT, "sanmu-doc2md", "scripts"),
     resolve(PLUGIN_ROOT, "..", "..", "skills", "sanmu-doc2md", "scripts"),
-    resolve(__dirname, "..", "..", "..", "..", "skills", "sanmu-doc2md", "scripts"),
-    join(WORKSPACE_ROOT, ".agents", "skills", "sanmu-doc2md", "scripts"),
-    join(WORKSPACE_ROOT, ".agents", "repos", "wusen-skills", "skills", "sanmu-doc2md", "scripts"),
-    join(homedir(), ".agents", "skills", "sanmu-doc2md", "scripts"),
-    join(homedir(), ".agents", "repos", "wusen-skills", "skills", "sanmu-doc2md", "scripts")
+    ...doc2mdFallbackDirs()
   ];
   for (const dir of candidates) {
     try {
@@ -151,7 +156,6 @@ function resolveDoc2mdScriptsDir() {
 function resolveKatexNodeModules(doc2mdScriptsDir = resolveDoc2mdScriptsDir()) {
   const scope = requestScope.getStore();
   const cachedKatexInfo = scope?.katexInfo;
-  const WORKSPACE_ROOT = workspaceRoot();
   if (
     cachedKatexInfo?.nodeModulesDir &&
     existsSync(join(cachedKatexInfo.nodeModulesDir, "katex", "package.json"))
@@ -160,11 +164,7 @@ function resolveKatexNodeModules(doc2mdScriptsDir = resolveDoc2mdScriptsDir()) {
   }
   const candidates = [
     join(doc2mdScriptsDir, "node_modules"),
-    join(resolve(__dirname, "..", "..", "..", "..", "skills", "sanmu-doc2md", "scripts"), "node_modules"),
-    join(WORKSPACE_ROOT, ".agents", "skills", "sanmu-doc2md", "scripts", "node_modules"),
-    join(WORKSPACE_ROOT, ".agents", "repos", "wusen-skills", "skills", "sanmu-doc2md", "scripts", "node_modules"),
-    join(homedir(), ".agents", "skills", "sanmu-doc2md", "scripts", "node_modules"),
-    join(homedir(), ".agents", "repos", "wusen-skills", "skills", "sanmu-doc2md", "scripts", "node_modules"),
+    ...doc2mdFallbackDirs().map(dir => join(dir, "node_modules")),
     join(PLUGIN_DATA, "doc2md-node", "node_modules")
   ];
   for (const nmDir of candidates) {

@@ -69,7 +69,7 @@ python -m unittest discover -s tests/sanmu-paper-reader -v
    git push --atomic origin main refs/tags/v<version>
    ```
 6. **GitHub Release 发布**：平铺上传 11 项资产并附带详细 Release Notes。
-7. **同步副克隆**：进入 `C:\Users\Administrator\.agents\repos\wusen-skills`，执行 `git merge --ff-only origin/main` 保持双仓同步。
+7. **发布后验证**：重新下载 Release 资产核对 SHA-256，并检查远端 CI。当前本机维护入口为 `E:\开发\sanmu-skills`，不再维护知识库或用户目录中的副克隆。
 
 ---
 

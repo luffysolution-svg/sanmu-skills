@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -47,5 +47,12 @@ test("CLI and MCP can load runtime modules without reverse or host imports", asy
     for (const entry of allowed.keys()) await import(entry);
   } finally {
     hooks.deregister();
+  }
+});
+
+test("runtime and brand generation do not depend on a maintainer checkout", async () => {
+  for (const path of ["scripts/mcp-server.mjs", "scripts/generate_brand_assets.py"]) {
+    const source = await readFile(new URL(path, root), "utf8");
+    assert.equal(source.match(/wusen-skills|[A-Z]:[\\/]个人知识库/i)?.[0], undefined, path);
   }
 });
