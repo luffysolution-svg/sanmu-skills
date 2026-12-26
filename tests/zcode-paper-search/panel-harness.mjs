@@ -102,6 +102,13 @@ class Element extends Events {
   closest(selector) { return matches(this, selector) ? this : this.parentElement?.closest(selector); }
   click() { if (!this.disabled) this.dispatchEvent({ type: 'click', bubbles: true }); }
   focus() { this.focused = true; }
+  showModal() { this.open = true; }
+  close(value = this.returnValue) {
+    if (!this.open) return;
+    this.open = false;
+    this.returnValue = value;
+    this.dispatchEvent({ type: 'close' });
+  }
   getBoundingClientRect() { return this.rect || { left: 0, top: 0, width: 720, height: 430 }; }
   setPointerCapture() {}
   releasePointerCapture() {}

@@ -318,6 +318,96 @@ test('failed history navigation rolls back its index and successful back/forward
   assert.equal(p.state.navIndex, 1);
 });
 
+test('destructive actions require an explicit choice and send only one request for the selected target', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const item = { ...paper(), zotero_match: { matched: true, itemKey: 'ABCDEFGH', createdByPlugin: true } };
+  const data = {
+    ...emptyState(), basket: [item], recentRuns: [{ runId: 'first' }, { runId: 'second' }],
+    doc2mdJobs: [{ jobId: 'doc', title: 'Example', status: 'completed' }]
+  };
+  const dialog = p.document.getElementById('confirmActionDialog');
+  for (const [selector, name, args] of [
+    ['#btnClearBasket', 'manage_basket', { action: 'clear' }],
+    ['.del-single-run-btn', 'manage_runs', { operation: 'delete', runId: 'first' }],
+    ['.doc2md-del-job-btn', 'manage_doc2md', { action: 'delete', jobId: 'doc' }],
+    ['#btnClearDoc2mdJobs', 'manage_doc2md', { action: 'clear_all' }],
+    ['#drwUndoZoteroItem', 'manage_basket', { action: 'undo_zotero_save', zoteroItemKey: 'ABCDEFGH', paperKey: item.paper_key }]
+  ]) {
+    p.updatePanelData(data);
+    if (selector === '#drwUndoZoteroItem') p.inspectPaper(item);
+    const trigger = p.document.querySelector(selector);
+    const before = tools(p).length;
+    trigger.click();
+    await flush();
+    assert.equal(dialog.open, true, selector);
+    await click(p, 'confirmActionCancel');
+    assert.equal(dialog.open, false, selector);
+    assert.equal(tools(p).length, before, selector);
+    trigger.click();
+    trigger.click();
+    await click(p, 'confirmActionAccept');
+    await click(p, 'confirmActionAccept');
+    assert.equal(tools(p).length, before + 1, selector);
+    assert.equal(tools(p).at(-1).params.name, name);
+    assert.deepEqual({ ...tools(p).at(-1).params.arguments }, args);
+    answer(p, data);
+    await flush();
+  }
+  await click(p, 'drwUndoZoteroItem');
+  p.window.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  dialog.close(); // Native Escape closes the top dialog without setting a return value.
+  await flush();
+  assert.equal(p.document.getElementById('detailViewContainer').classList.contains('hidden'), false);
+  assert.equal(tools(p).length, 5);
+});
+
+test('job polling defers while busy, recovers after failures and ignores superseded responses', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const jobs = status => ({ ...emptyState(), doc2mdJobs: [{ jobId: 'doc', title: 'Example', status }] });
+  const warning = p.document.getElementById('doc2mdPollStatus');
+  const tick = () => {
+    const id = p.state.doc2mdPollTimer;
+    const timer = p.timers.get(id);
+    assert.ok(timer);
+    p.timers.delete(id);
+    timer.fn();
+  };
+  p.updatePanelData(jobs('running'));
+  p.state.busy = true;
+  tick();
+  assert.equal(tools(p).length, 0);
+  p.state.busy = false;
+  tick();
+  assert.equal(tools(p).at(-1).params.arguments.action, 'status');
+  p.reply(tools(p).at(-1), { isError: true, content: [{ text: 'offline' }] });
+  await flush();
+  assert.match(warning.textContent, /自动重试/);
+  assert.equal(p.timers.get(p.state.doc2mdPollTimer).ms, 5000);
+  tick();
+  p.reply(tools(p).at(-1), null, { error: { message: 'timeout' } });
+  await flush();
+  tick();
+  answer(p, jobs('running'));
+  await flush();
+  assert.equal(warning.textContent, '');
+  tick();
+  const late = tools(p).at(-1);
+  p.notify(jobs('completed'));
+  p.reply(late, { structuredContent: jobs('running') });
+  await flush();
+  assert.equal(p.state.panelData.doc2mdJobs[0].status, 'completed');
+  assert.equal(p.state.doc2mdPollTimer, null);
+  assert.equal(p.timers.size, 0);
+  p.notify(jobs('running'));
+  tick();
+  answer(p, jobs('failed'));
+  await flush();
+  assert.equal(p.state.panelData.doc2mdJobs[0].status, 'failed');
+  assert.equal(p.timers.size, 0);
+});
+
 test('failed history deletion preserves selections for retry', async () => {
   const p = makePanel();
   await initialize(p);
@@ -326,10 +416,16 @@ test('failed history deletion preserves selections for retry', async () => {
   p.state.selectedRuns.add('a');
   p.state.selectedRuns.add('b');
   await click(p, 'btnDeleteSelectedRuns');
+  assert.equal(tools(p).length, 0);
+  await click(p, 'confirmActionAccept');
+  assert.deepEqual([...tools(p).at(-1).params.arguments.runIds], ['a', 'b']);
   p.reply(tools(p).at(-1), { isError: true, content: [{ text: 'delete failed' }] });
   await flush();
   assert.deepEqual(Array.from(p.state.selectedRuns), ['a', 'b']);
-  await click(p, 'btnConfirmClearAllRuns');
+  await click(p, 'btnClearAllRuns');
+  assert.equal(tools(p).length, 1);
+  await click(p, 'confirmActionAccept');
+  assert.equal(tools(p).at(-1).params.arguments.operation, 'clear_all');
   p.reply(tools(p).at(-1), { isError: true, content: [{ text: 'clear failed' }] });
   await flush();
   assert.deepEqual(Array.from(p.state.selectedRuns), ['a', 'b']);
@@ -995,6 +1091,11 @@ test('configuration uses one stable toggle and preserves all save and clear fiel
   answer(p);
   await flush();
   await click(p, 'btnClearSavedKeys');
+  await click(p, 'confirmActionCancel');
+  assert.equal(tools(p).length, 1);
+  assert.equal(byId('cfgExaKey').value, 'sample exaApiKey');
+  await click(p, 'btnClearSavedKeys');
+  await click(p, 'confirmActionAccept');
   assert.deepEqual([...tools(p).at(-1).params.arguments.clearKeys].sort(), Object.values(fields).sort());
   answer(p);
   await flush();
@@ -1050,4 +1151,39 @@ test('filter counters and normalized rows agree on exclusions, PDF sources and b
   const first = p.document.querySelector('.batch-paper');
   first.click();
   assert.equal(p.document.getElementById('detailTitle').textContent, 'Title A');
+});
+
+test('rapid favorite clicks and Enter followed by change submit once and permit retry', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const data = { ...emptyState(), activeRun: { runId: 'test', run: {}, papers: [paper('sample')] } };
+  p.notify(data);
+  const favorite = p.document.querySelector('#mainPapersList .basket-toggle-btn');
+  favorite.click();
+  favorite.click();
+  await flush();
+  assert.equal(tools(p).length, 1);
+  assert.equal(favorite.getAttribute('aria-busy'), 'true');
+  answer(p, data);
+  await flush();
+  assert.equal(favorite.getAttribute('aria-busy'), 'false');
+  const note = p.document.querySelector('#mainPapersList .inline-note-input');
+  note.value = 'a draft';
+  note.dispatchEvent({ type: 'input' });
+  note.dispatchEvent({ type: 'keydown', key: 'Enter' });
+  note.dispatchEvent({ type: 'change' });
+  await flush();
+  assert.equal(tools(p).length, 2);
+  p.reply(tools(p).at(-1), { isError: true, structuredContent: { error: 'offline' } });
+  await flush();
+  assert.equal(p.document.getElementById('bannerBox').getAttribute('role'), 'alert');
+  note.dispatchEvent({ type: 'keydown', key: 'Enter' });
+  await flush();
+  assert.equal(tools(p).length, 3);
+  assert.equal(tools(p).at(-1).params.arguments.user_note, 'a draft');
+  answer(p, data);
+  await flush();
+  assert.ok([...p.timers.values()].some(timer => timer.ms === 7000));
+  p.window.dispatchEvent({ type: 'pagehide' });
+  assert.equal(p.timers.size, 0);
 });

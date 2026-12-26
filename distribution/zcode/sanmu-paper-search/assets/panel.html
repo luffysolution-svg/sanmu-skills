@@ -1069,6 +1069,38 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+    #bannerBox {
+      position: fixed;
+      z-index: 20;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: var(--space-4);
+      width: max-content;
+      max-width: min(560px, 100% - 2 * var(--gutter));
+      max-height: 35vh;
+      overflow: auto;
+      padding: var(--space-2) var(--space-3);
+      background: var(--bg-primary);
+      box-shadow: 0 6px 24px var(--glass-shadow);
+    }
+    #bannerText { min-width: min(12em, 100%); }
+    #bannerBox.in-progress::before {
+      content: "";
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--border-secondary);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-panel .sample-list { display: none; }
+    .loading-panel #searchTabQuickResults:empty {
+      height: 120px;
+      margin-top: var(--space-8);
+      background: repeating-linear-gradient(var(--bg-secondary) 0 16px, transparent 16px 40px);
+    }
+    button[aria-busy="true"] { opacity: .6; cursor: progress; }
     .notice.info {
       background: var(--accent-soft);
       color: var(--accent);
@@ -1185,6 +1217,20 @@
       button:active:not(:disabled), summary:active { transform: none; }
     }
     .hidden { display: none !important; }
+
+    #confirmActionDialog {
+      width: min(360px, 100% - 2 * var(--space-3));
+      padding: var(--space-5);
+      color: var(--text-primary);
+      background: var(--bg-primary);
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-lg);
+      overflow-wrap: anywhere;
+    }
+    #confirmActionDialog::backdrop { background: rgb(5 6 8 / 36%); }
+    #confirmActionTitle { margin: 0; font-size: var(--type-heading); }
+    #confirmActionMessage { color: var(--text-secondary); margin: var(--space-2) 0 var(--space-5); }
+    #confirmActionDialog footer { display: flex; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -1813,7 +1859,6 @@ SOFTWARE.
             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
               <button class="btn sm exec-btn" id="btnDeleteSelectedRuns" title="删除下方打勾的历史记录">🗑 删除勾选</button>
               <button class="btn sm danger" id="btnClearAllRuns">🧹 一键清空全部历史</button>
-              <button class="btn sm danger hidden" id="btnConfirmClearAllRuns">⚠ 确认清空全部历史记录？</button>
             </div>
           </div>
           <details class="sub-fold" style="margin-bottom:8px;">
@@ -2038,6 +2083,7 @@ SOFTWARE.
               <button type="button" class="btn sm danger" id="btnClearDoc2mdJobs">🧹 清空历史记录</button>
             </div>
           </div>
+          <div id="doc2mdPollStatus" role="status"></div>
           <div id="doc2mdJobsListContainer"></div>
         </div>
       </div>
@@ -2055,6 +2101,15 @@ SOFTWARE.
       <div id="detailBody" style="display:flex; flex-direction:column; gap:10px;"></div>
     </div>
   </div>
+
+  <dialog id="confirmActionDialog" aria-labelledby="confirmActionTitle" aria-describedby="confirmActionMessage">
+    <h3 id="confirmActionTitle"></h3>
+    <p id="confirmActionMessage"></p>
+    <footer>
+      <button type="button" class="btn sm" id="confirmActionCancel" autofocus>取消</button>
+      <button type="button" class="btn sm danger" id="confirmActionAccept"></button>
+    </footer>
+  </dialog>
 
   <script>
     (() => {
@@ -2125,6 +2180,7 @@ SOFTWARE.
       };
 
       let isRebuildingPaperList = false;
+      const savingDrafts = new Map();
 
       function captureDraftAndFocusState() {
         const activeEl = document.activeElement;
@@ -2257,11 +2313,23 @@ SOFTWARE.
 
       // EventTarget does not consume rejected promises returned by async listeners.
       function onAction(target, type, handler) {
-        target?.addEventListener(type, (event) => {
+        const isButton = type === "click" && target?.tagName === "BUTTON";
+        let pending = false;
+        target?.addEventListener(type, async (event) => {
+          if (pending) return;
+          if (isButton) {
+            pending = true;
+            target.setAttribute("aria-busy", "true");
+          }
           try {
-            Promise.resolve(handler(event)).catch(reportActionError);
+            await handler(event);
           } catch (err) {
             reportActionError(err);
+          } finally {
+            if (isButton) {
+              pending = false;
+              target.setAttribute("aria-busy", "false");
+            }
           }
         });
       }
@@ -2462,6 +2530,31 @@ SOFTWARE.
         ctx.restore();
       }
 
+      // The host sandbox permits native dialogs but blocks window.confirm and form submissions.
+      const confirmDialog = document.getElementById("confirmActionDialog");
+      const acceptButton = document.getElementById("confirmActionAccept");
+      let pendingConfirmation = null;
+      document.getElementById("confirmActionCancel").addEventListener("click", () => confirmDialog.close("cancel"));
+      acceptButton.addEventListener("click", () => confirmDialog.close("accept"));
+      confirmDialog.addEventListener("close", () => {
+        pendingConfirmation?.(!disposed && confirmDialog.returnValue === "accept");
+        pendingConfirmation = null;
+      });
+
+      function confirmAction(title, message, action) {
+        if (pendingConfirmation || disposed) return false;
+        if (state.busy) {
+          showBanner("请等当前操作完成后再试。", "info");
+          return false;
+        }
+        document.getElementById("confirmActionTitle").textContent = title;
+        document.getElementById("confirmActionMessage").textContent = message;
+        acceptButton.textContent = action;
+        confirmDialog.returnValue = ""; // Escape preserves the previous value unless reset.
+        confirmDialog.showModal();
+        return new Promise(resolve => { pendingConfirmation = resolve; });
+      }
+
       function applyHostContext(ctx) {
         if (!ctx) return;
         const root = document.documentElement;
@@ -2526,18 +2619,12 @@ SOFTWARE.
         state.busy = isBusy;
         document.querySelectorAll(".exec-btn, .running-target").forEach((btn) => {
           btn.disabled = isBusy;
-          if (isBusy) {
-            if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.innerHTML;
-            if (btn.classList.contains("running-target")) {
-              btn.innerHTML = "⏳ 正在执行...";
-            }
-          } else {
-            btn.classList.remove("running-target");
-            if (btn.dataset.origLabel) btn.innerHTML = btn.dataset.origLabel;
-          }
+          if (!isBusy) btn.classList.remove("running-target");
         });
+        document.getElementById("appRoot").classList.toggle("loading-panel", isBusy && !state.panelData);
         if (isBusy && labelText) {
-          showBanner(`⏳ ${labelText}`, "info");
+          showBanner(labelText, "info");
+          document.getElementById("bannerBox").classList.add("in-progress");
         }
       }
 
@@ -2806,6 +2893,20 @@ SOFTWARE.
           .replace(/"/g, "&quot;");
       }
 
+      let bannerTimer;
+      const banner = document.getElementById("bannerBox");
+      function scheduleDismissal() {
+        clearTimeout(bannerTimer);
+        if (banner.classList.contains("success") && !bannerOpenPath && !bannerUndoZotero &&
+            !banner.matches?.(":hover, :focus-within, .hidden")) {
+          bannerTimer = setTimeout(hideBanner, 7000);
+        }
+      }
+      banner.addEventListener("pointerenter", () => clearTimeout(bannerTimer));
+      banner.addEventListener("focusin", () => clearTimeout(bannerTimer));
+      banner.addEventListener("pointerleave", scheduleDismissal);
+      banner.addEventListener("focusout", scheduleDismissal);
+
       function showBanner(msg, kind = "info", actionPath = null, actionLabel = "📂 打开", undoZoteroInfo = null) {
         const box = document.getElementById("bannerBox");
         const txt = document.getElementById("bannerText");
@@ -2813,6 +2914,7 @@ SOFTWARE.
         const undoBtn = document.getElementById("btnBannerUndoZotero");
         txt.textContent = msg;
         box.className = `notice ${kind}`;
+        box.setAttribute("role", kind === "error" ? "alert" : "status");
         bannerOpenPath = actionPath;
         bannerUndoZotero = undoZoteroInfo;
         if (actionPath) {
@@ -2827,9 +2929,11 @@ SOFTWARE.
           undoBtn.classList.add("hidden");
         }
         box.classList.remove("hidden");
+        scheduleDismissal();
       }
 
       function hideBanner() {
+        clearTimeout(bannerTimer);
         document.getElementById("bannerBox").classList.add("hidden");
         bannerOpenPath = null;
         bannerUndoZotero = null;
@@ -2865,6 +2969,7 @@ SOFTWARE.
             !papers.some((p) => p?.zotero_match?.itemKey === itemKey && canUndoZoteroImport(p))) {
           throw new Error("仅可撤销由本插件创建的 Zotero 导入记录。");
         }
+        if (!await confirmAction("撤销 Zotero 导入？", `将从本机 Zotero 移除本插件创建的条目 ${itemKey}。`, "撤销导入")) return;
         const res = await callTool(
           "manage_basket",
           {
@@ -2967,6 +3072,7 @@ SOFTWARE.
 
       document.getElementById("btnBackToList").addEventListener("click", closeDetailView);
       window.addEventListener("keydown", (e) => {
+        if (confirmDialog.open || e.isComposing || e.defaultPrevented) return;
         if (e.key === "Escape" && !document.getElementById("detailViewContainer").classList.contains("hidden")) {
           closeDetailView();
         }
@@ -4860,20 +4966,20 @@ SOFTWARE.
             .map((s) => s.trim())
             .filter(Boolean);
           const nextNote = noteEl ? noteEl.value.trim() : (p.user_note || "");
-          state.draftTagsByPaperKey.delete(pk);
-          state.draftNotesByPaperKey.delete(pk);
-          await callTool(
-            "manage_basket",
-            {
-              action: "update_evidence",
-              paperKey: pk,
-              user_tags: nextTags,
-              user_note: nextNote
-            },
-            "正在保存课题标签与随手批注..."
-          );
-          p.user_tags = nextTags;
-          p.user_note = nextNote;
+          const signature = JSON.stringify([nextTags, nextNote]);
+          if (savingDrafts.get(pk)?.signature === signature || (!savingDrafts.has(pk)
+            && signature === JSON.stringify([p.user_tags || [], p.user_note || ""]))) return;
+          const submission = { signature };
+          savingDrafts.set(pk, submission);
+          try {
+            await callTool("manage_basket", {
+              action: "update_evidence", paperKey: pk, user_tags: nextTags, user_note: nextNote
+            }, "正在保存课题标签与批注…");
+            p.user_tags = nextTags;
+            p.user_note = nextNote;
+          } finally {
+            if (savingDrafts.get(pk) === submission) savingDrafts.delete(pk);
+          }
           showBanner("✅ 已保存课题标签与随手批注（存入 Zotero 时将自动同步为标签与子笔记）", "success");
         };
         container.querySelectorAll(".inline-note-tags-bar").forEach((barEl) => {
@@ -6669,6 +6775,7 @@ SOFTWARE.
       });
       window.addEventListener("pagehide", () => {
         disposed = true;
+        clearTimeout(bannerTimer);
         ro?.disconnect();
         stopGraphPhysics();
         if (state.doc2mdPollTimer) {
@@ -7601,8 +7708,6 @@ SOFTWARE.
         const runs = data?.recentRuns || [];
         setTabCount("tabCountRuns", runs.length);
         const container = document.getElementById("runsListContainer");
-        document.getElementById("btnConfirmClearAllRuns").classList.add("hidden");
-        document.getElementById("btnClearAllRuns").classList.remove("hidden");
 
         if (runs.length === 0) {
           container.innerHTML = `<p style="color:var(--text-secondary); margin:0;">暂无搜索历史记录。</p>`;
@@ -7656,6 +7761,7 @@ SOFTWARE.
           onAction(btn, "click", async () => {
             const runId = btn.dataset.runId;
             if (!runId) return;
+            if (!await confirmAction("删除这条检索历史？", `批次 ${runId} 及其目录内的文件会被永久删除。`, "删除")) return;
             await callTool("manage_runs", { operation: "delete", runId }, "正在删除历史记录...", btn);
             state.selectedRuns.delete(runId);
             showBanner("已删除该条历史记录", "success");
@@ -7933,37 +8039,37 @@ SOFTWARE.
         });
       }
 
-      function scheduleDoc2mdPolling(jobs) {
-        if (state.doc2mdPollTimer) {
-          clearTimeout(state.doc2mdPollTimer);
-          state.doc2mdPollTimer = null;
-        }
-        const hasRunning = (jobs || []).some((j) => j.status === "running");
-        if (!hasRunning || disposed) return;
-        state.doc2mdPollTimer = setTimeout(async () => {
-          state.doc2mdPollTimer = null;
-          if (disposed || state.busy) return;
-          try {
-            const res = await sendRpcRequest("tools/call", {
-              name: "manage_doc2md",
-              arguments: { action: "status" }
-            }, 15000);
-            const sc = res?.structuredContent;
-            if (isPanelState(sc)) {
-              const nextJobs = sc.doc2mdJobs || [];
-              const stillRunning = nextJobs.some((j) => j.status === "running");
-              if (state.panelData) {
-                state.panelData.doc2mdJobs = nextJobs;
-                if (sc.evidenceMap) state.panelData.evidenceMap = sc.evidenceMap;
-              }
-              renderDoc2mdJobsList(nextJobs);
-              scheduleDoc2mdPolling(nextJobs);
-              if (!stillRunning && sc) {
-                updatePanelData(sc);
-              }
-            }
-          } catch {}
-        }, 2500);
+      function scheduleDoc2mdPolling(jobs, retry = false) {
+        clearTimeout(state.doc2mdPollTimer);
+        state.doc2mdPollTimer = null;
+        if (disposed) return;
+        document.getElementById("doc2mdPollStatus").textContent = retry
+          ? "暂时无法刷新进度，稍后将自动重试。也可点击“刷新进度”。" : "";
+        if (!jobs.some(j => j.status === "running")) return;
+
+        const timer = setTimeout(async () => {
+          if (state.busy) return scheduleDoc2mdPolling(jobs, retry);
+          const res = await sendRpcRequest("tools/call", {
+            name: "manage_doc2md",
+            arguments: { action: "status" }
+          }, 15000).catch(() => null);
+          // A newer snapshot may have superseded this request while the host was responding.
+          if (disposed || state.doc2mdPollTimer !== timer) return;
+          if (state.busy) return scheduleDoc2mdPolling(jobs, retry);
+          const sc = res?.structuredContent;
+          if (res?.isError || sc?.error || !isPanelState(sc) || !Array.isArray(sc.doc2mdJobs)) {
+            return scheduleDoc2mdPolling(jobs, true);
+          }
+          const nextJobs = sc.doc2mdJobs;
+          if (!nextJobs.some(j => j.status === "running")) return updatePanelData(sc);
+          if (state.panelData) {
+            state.panelData.doc2mdJobs = nextJobs;
+            if (sc.evidenceMap) state.panelData.evidenceMap = sc.evidenceMap;
+          }
+          renderDoc2mdJobsList(nextJobs);
+          scheduleDoc2mdPolling(nextJobs);
+        }, retry ? 5000 : 2500);
+        state.doc2mdPollTimer = timer;
       }
 
       function renderDoc2mdJobsList(jobs) {
@@ -8114,6 +8220,8 @@ SOFTWARE.
         });
         container.querySelectorAll(".doc2md-del-job-btn").forEach((btn) => {
           onAction(btn, "click", async () => {
+            const job = jobById.get(btn.dataset.jobId);
+            if (!job || !await confirmAction("移除解析记录？", `将移除“${job.title || job.jobId}”的任务记录，保留已生成的知识库文件。`, "移除")) return;
             await callTool("manage_doc2md", { action: "delete", jobId: btn.dataset.jobId }, "正在移除任务记录...", btn);
             showBanner("已移除该条解析任务记录（已生成的知识库文件保持不变）", "info");
           });
@@ -8369,12 +8477,13 @@ SOFTWARE.
         showBanner("✅ 设置已保存并立即生效（新输入的密钥已遮蔽，可点击「👁 预览」核对）！", "success");
       });
 
-      onAction(document.getElementById("btnClearSavedKeys"), "click", async (e) => {
+      onAction(document.getElementById("btnClearSavedKeys"), "click", async ({ currentTarget }) => {
+        if (!await confirmAction("清空已保存的密钥？", "将移除面板保存的所有密钥，恢复使用系统环境变量。联系邮箱会保留。", "清空密钥")) return;
         await callTool(
           "save_config",
           { clearKeys: SECRET_FIELDS.map(item => item.field) },
           "正在重置面板自定义 Key...",
-          e.currentTarget
+          currentTarget
         );
         document.querySelectorAll(".api-secret-input").forEach((inp) => {
           inp.value = "";
@@ -8790,36 +8899,36 @@ SOFTWARE.
         );
       });
 
-      onAction(document.getElementById("btnClearBasket"), "click", async () => {
-        await callTool("manage_basket", { action: "clear" });
+      onAction(document.getElementById("btnClearBasket"), "click", async ({ currentTarget }) => {
+        const count = state.panelData?.basket?.length || 0;
+        if (!count) return showBanner("收藏篮已为空。", "info");
+        if (!await confirmAction("清空收藏篮？", `将移出全部 ${count} 篇文献，包括当前筛选外的文献。Zotero 条目会保留。`, "清空收藏篮")) return;
+        await callTool("manage_basket", { action: "clear" }, "正在清空收藏篮…", currentTarget);
+        showBanner("已清空收藏篮。", "success");
       });
 
       // History Cleanup, Merge & Diff
-      onAction(document.getElementById("btnDeleteSelectedRuns"), "click", async (e) => {
+      onAction(document.getElementById("btnDeleteSelectedRuns"), "click", async ({ currentTarget }) => {
         const ids = [...state.selectedRuns];
         if (ids.length < 1) return showBanner("请先在下方列表左侧打勾选择要删除的历史记录", "error");
+        if (!await confirmAction(`删除勾选的 ${ids.length} 条检索历史？`, "所选批次及其目录内的文件会被永久删除。", "删除")) return;
         await callTool(
           "manage_runs",
           { operation: "delete", runIds: ids },
           `正在删除选中的 ${ids.length} 条历史记录...`,
-          e.currentTarget
+          currentTarget
         );
         showBanner(`✅ 已删除 ${ids.length} 条历史记录`, "success");
       });
 
-      document.getElementById("btnClearAllRuns").addEventListener("click", () => {
-        const runs = state.panelData?.recentRuns || [];
-        if (!runs.length) return showBanner("当前没有历史记录可清理", "info");
-        document.getElementById("btnClearAllRuns").classList.add("hidden");
-        document.getElementById("btnConfirmClearAllRuns").classList.remove("hidden");
-      });
-
-      onAction(document.getElementById("btnConfirmClearAllRuns"), "click", async (e) => {
+      onAction(document.getElementById("btnClearAllRuns"), "click", async ({ currentTarget }) => {
+        if (!state.panelData?.recentRuns?.length) return showBanner("当前没有历史记录可清理", "info");
+        if (!await confirmAction("清空全部检索历史？", "所有批次及其目录内的文件都会被永久删除，包括列表未显示的批次。收藏篮会保留。", "清空历史")) return;
         await callTool(
           "manage_runs",
           { operation: "clear_all" },
           "正在清空全部历史检索记录...",
-          e.currentTarget
+          currentTarget
         );
         showBanner("✅ 已清空全部历史检索记录（收藏篮文献不受影响）", "success");
       });
@@ -9044,8 +9153,10 @@ SOFTWARE.
         await callTool("manage_doc2md", { action: "status" }, "正在刷新解析任务状态...", e.currentTarget);
       });
 
-      onAction(document.getElementById("btnClearDoc2mdJobs"), "click", async (e) => {
-        await callTool("manage_doc2md", { action: "clear_all" }, "正在清空已完成的历史任务记录...", e.currentTarget);
+      onAction(document.getElementById("btnClearDoc2mdJobs"), "click", async ({ currentTarget }) => {
+        if (!state.panelData?.doc2mdJobs?.length) return showBanner("当前没有解析记录可清理。", "info");
+        if (!await confirmAction("清空解析历史？", "将移除所有未在运行的任务记录，包括失败的任务。已生成的知识库文件会保留。", "清空历史")) return;
+        await callTool("manage_doc2md", { action: "clear_all" }, "正在清空历史解析记录…", currentTarget);
         showBanner("🧹 已清空历史解析记录（已生成的知识库 Markdown 文件保持不变）", "success");
       });
 
