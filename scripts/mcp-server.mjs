@@ -3290,6 +3290,24 @@ function inspectPdfBufferNode(buf) {
   return { header: true, trailer: true, bytes: buf.length };
 }
 
+// Both acquisition routes persist the destination before linking it.
+// Preserve completed reading and mirror the same path to any basket entry.
+function linkSavedPdf(key, acquisition) {
+  if (!key) return;
+  const pdfPath = acquisition.saved_pdf_path;
+  const stage = acquisition.identity?.status === "matched" ? "identity_checked" : "file_obtained";
+  updateStateTransaction((state) => {
+    const previous = state.evidenceMap[key] || {};
+    state.evidenceMap[key] = {
+      ...previous, stage: previous.stage === "read" ? "read" : stage,
+      pdfPath, acquisition, updatedAt: new Date().toISOString()
+    };
+    state.basket = state.basket.map((paper) =>
+      (paper.paper_key || computePaperKey(paper)) === key ? { ...paper, local_pdf_path: pdfPath } : paper
+    );
+  });
+}
+
 async function claimBrowserPdf(input = {}) {
   const cleanDoi = input.doi ? String(input.doi).trim() : "";
   const cleanTitle = input.title ? String(input.title).trim() : "";
@@ -3433,25 +3451,7 @@ async function claimBrowserPdf(input = {}) {
   writeJsonSafe(join(outDir, "acquisition.json"), acq);
 
   const key = input.paperKey || (cleanDoi ? `doi:${cleanDoi.toLowerCase()}` : null);
-  updateStateTransaction((state) => {
-    if (key) {
-      const prev = state.evidenceMap[key] || {};
-      state.evidenceMap[key] = {
-        ...prev,
-        stage: prev.stage === "read" ? "read" : identityStatus === "matched" ? "identity_checked" : "file_obtained",
-        pdfPath: savedPdfPath,
-        acquisition: acq,
-        updatedAt: new Date().toISOString()
-      };
-    }
-    if (key && Array.isArray(state.basket)) {
-      state.basket = state.basket.map((bp) =>
-        (bp.paper_key || computePaperKey(bp)) === key
-          ? { ...bp, local_pdf_path: savedPdfPath }
-          : bp
-      );
-    }
-  });
+  linkSavedPdf(key, acq);
 
   const panelState = await getFullPanelState();
   return {
@@ -4404,7 +4404,7 @@ async function listZoteroPdfItems(input = {}) {
   };
 }
 
-const activeDoc2mdPromises = new Map();
+const activeDoc2mdJobs = new Set();
 const activePreviewServers = new Map();
 
 function resolveDoc2mdJobDir(jobId, mustExist = true) {
@@ -5267,30 +5267,20 @@ async function executeDoc2mdJob(jobId, options = {}) {
       input.paperKey ||
       (input.metadata?.doi ? `doi:${normalizeDoi(input.metadata.doi)}` : null);
     if (linkedKey) {
+      const links = {
+        doc2md_out_dir: outDir, doc2md_md_path: stats.primaryMarkdownPath || null,
+        doc2md_si_out_dir: siOutDir || null, doc2md_job_id: jobId
+      };
       updateStateTransaction((state) => {
         const prev = state.evidenceMap[linkedKey] || {};
         state.evidenceMap[linkedKey] = {
-          ...prev,
+          ...prev, ...links,
           stage: prev.stage === "read" ? "read" : "identity_checked",
-          doc2md_out_dir: outDir,
-          doc2md_md_path: stats.primaryMarkdownPath || null,
-          doc2md_si_out_dir: siOutDir || null,
-          doc2md_job_id: jobId,
           updatedAt: new Date().toISOString()
         };
-        if (Array.isArray(state.basket)) {
-          state.basket = state.basket.map((bp) =>
-            (bp.paper_key || computePaperKey(bp)) === linkedKey
-              ? {
-                  ...bp,
-                  doc2md_out_dir: outDir,
-                  doc2md_md_path: stats.primaryMarkdownPath || null,
-                  doc2md_si_out_dir: siOutDir || null,
-                  doc2md_job_id: jobId
-                }
-              : bp
-          );
-        }
+        state.basket = state.basket.map((paper) =>
+          (paper.paper_key || computePaperKey(paper)) === linkedKey ? { ...paper, ...links } : paper
+        );
       });
     }
 
@@ -5457,6 +5447,22 @@ function stopKatexPreviewServer(outDir = null) {
   return stopped;
 }
 
+async function launchDoc2mdJob(jobId, { background, ...options }) {
+  activeDoc2mdJobs.add(jobId);
+  const completion = executeDoc2mdJob(jobId, options).finally(() => activeDoc2mdJobs.delete(jobId));
+  if (!background) return completion;
+
+  // Surface immediate preflight errors. Once the grace period expires, the
+  // worker records its eventual result in job-meta.json for status polling.
+  let timer;
+  try {
+    await Promise.race([completion, new Promise(resolve => { timer = setTimeout(resolve, 1200); })]);
+  } finally {
+    clearTimeout(timer);
+  }
+  return loadDoc2mdJob(jobId);
+}
+
 async function startOrRunDoc2mdJob(input = {}) {
   const mode = ["research", "slides", "book"].includes(input.mode) ? input.mode : "research";
   const ocrEngine = ["mineru", "local_fast", "existing_raw"].includes(input.ocrEngine)
@@ -5565,7 +5571,7 @@ async function startOrRunDoc2mdJob(input = {}) {
   }
 
   const displayTitle = metadata.title || fallbackStem;
-  const initialJob = saveDoc2mdJob(jobId, {
+  saveDoc2mdJob(jobId, {
     jobId,
     mode,
     ocrEngine,
@@ -5609,49 +5615,29 @@ async function startOrRunDoc2mdJob(input = {}) {
     error: null
   });
 
-  const execPromise = executeDoc2mdJob(jobId).finally(() => {
-    activeDoc2mdPromises.delete(jobId);
-  });
-  activeDoc2mdPromises.set(jobId, execPromise);
-
+  const job = await launchDoc2mdJob(jobId, { background: input.async });
+  const panelState = await getFullPanelState();
   if (input.async) {
-    // Wait briefly so fast local extractions or immediate preflight errors settle right away
-    let settled = false;
-    let firstErr = null;
-    await Promise.race([
-      execPromise.then(
-        () => { settled = true; },
-        (err) => { settled = true; firstErr = err; }
-      ),
-      new Promise((r) => setTimeout(r, 1200))
-    ]);
-    if (settled && firstErr) {
-      throw firstErr;
-    }
-    const latestJob = loadDoc2mdJob(jobId);
-    const panelState = await getFullPanelState();
     return {
       text:
-        latestJob.status === "completed"
-          ? `✅ 文档《${latestJob.title}》已完成解析并存入：\`${latestJob.outDir}\`\n- 主 Markdown: \`${latestJob.stats?.primaryMarkdownPath || latestJob.outDir}\`\n- 提取高清图: ${latestJob.stats?.totalImageCount || 0} 张 · 公式: ${latestJob.stats?.formulaCount || 0} 处 (KaTeX校验: ${latestJob.stats?.mathPassed ? "通过" : "含告警"})`
-          : `⏳ 已启动文档解析任务 \`${jobId}\`（${latestJob.phaseLabel}），目标目录：\`${latestJob.outDir}\`。`,
+        job.status === "completed"
+          ? `✅ 文档《${job.title}》已完成解析并存入：\`${job.outDir}\`\n- 主 Markdown: \`${job.stats?.primaryMarkdownPath || job.outDir}\`\n- 提取高清图: ${job.stats?.totalImageCount || 0} 张 · 公式: ${job.stats?.formulaCount || 0} 处 (KaTeX校验: ${job.stats?.mathPassed ? "通过" : "含告警"})`
+          : `⏳ 已启动文档解析任务 \`${jobId}\`（${job.phaseLabel}），目标目录：\`${job.outDir}\`。`,
       structured: {
         ...panelState,
-        activeDoc2mdJob: latestJob
+        activeDoc2mdJob: job
       }
     };
   }
 
-  const finishedJob = await execPromise;
-  const panelState = await getFullPanelState();
   return {
     text:
-      finishedJob.status === "ocr_completed"
-        ? `✅ 教材《${finishedJob.title}》已完成切片与云端 OCR（预生成章节表：\`${finishedJob.chaptersDraftPath}\`）。可核对章节表后执行装配。`
-        : `✅ 文档《${finishedJob.title}》已完成 Markdown 解析与 KaTeX 校验！\n- 输出目录: \`${finishedJob.outDir}\`${finishedJob.siOutDir ? `\n- 补充材料 (SI) 目录: \`${finishedJob.siOutDir}\`` : ""}\n- 主文档: \`${finishedJob.stats?.primaryMarkdownPath || finishedJob.outDir}\`\n- 提取高清图片: ${finishedJob.stats?.totalImageCount || 0} 张 · 公式: ${finishedJob.stats?.formulaCount || 0} 处 (KaTeX校验: ${finishedJob.stats?.mathPassed ? "通过" : "存在告警"})`,
+      job.status === "ocr_completed"
+        ? `✅ 教材《${job.title}》已完成切片与云端 OCR（预生成章节表：\`${job.chaptersDraftPath}\`）。可核对章节表后执行装配。`
+        : `✅ 文档《${job.title}》已完成 Markdown 解析与 KaTeX 校验！\n- 输出目录: \`${job.outDir}\`${job.siOutDir ? `\n- 补充材料 (SI) 目录: \`${job.siOutDir}\`` : ""}\n- 主文档: \`${job.stats?.primaryMarkdownPath || job.outDir}\`\n- 提取高清图片: ${job.stats?.totalImageCount || 0} 张 · 公式: ${job.stats?.formulaCount || 0} 处 (KaTeX校验: ${job.stats?.mathPassed ? "通过" : "存在告警"})`,
     structured: {
       ...panelState,
-      activeDoc2mdJob: finishedJob
+      activeDoc2mdJob: job
     }
   };
 }
@@ -5684,45 +5670,29 @@ async function manageDoc2mdAction(input = {}) {
   if (act === "resume" || act === "rebuild") {
     if (!input.jobId) throw new Error(`操作 ${act} 需要提供 jobId。`);
     const cur = loadDoc2mdJob(input.jobId);
-    if (activeDoc2mdPromises.has(cur.jobId)) {
+    if (activeDoc2mdJobs.has(cur.jobId)) {
       const panelState = await getFullPanelState();
       return {
         text: `任务 \`${cur.jobId}\` 正在后台运行中：${cur.phaseLabel}`,
         structured: { ...panelState, activeDoc2mdJob: cur }
       };
     }
-    const execPromise = executeDoc2mdJob(cur.jobId, {
+    const job = await launchDoc2mdJob(cur.jobId, {
+      background: input.async,
       rebuildOnly: act === "rebuild",
       chaptersJsonPath: input.chaptersJsonPath || null,
       repairsJsonPath: input.repairsJsonPath || null
-    }).finally(() => {
-      activeDoc2mdPromises.delete(cur.jobId);
     });
-    activeDoc2mdPromises.set(cur.jobId, execPromise);
-
+    const panelState = await getFullPanelState();
     if (input.async) {
-      let settled = false;
-      let firstErr = null;
-      await Promise.race([
-        execPromise.then(
-          () => { settled = true; },
-          (e) => { settled = true; firstErr = e; }
-        ),
-        new Promise((r) => setTimeout(r, 1200))
-      ]);
-      if (settled && firstErr) throw firstErr;
-      const updated = loadDoc2mdJob(cur.jobId);
-      const panelState = await getFullPanelState();
       return {
-        text: `🔄 已启动${act === "rebuild" ? "重新装配与校验" : "断点续传"}任务 \`${cur.jobId}\`（${updated.phaseLabel}）。`,
-        structured: { ...panelState, activeDoc2mdJob: updated }
+        text: `🔄 已启动${act === "rebuild" ? "重新装配与校验" : "断点续传"}任务 \`${cur.jobId}\`（${job.phaseLabel}）。`,
+        structured: { ...panelState, activeDoc2mdJob: job }
       };
     }
-    const done = await execPromise;
-    const panelState = await getFullPanelState();
     return {
-      text: `✅ 任务 \`${done.jobId}\` 已完成：${done.phaseLabel}\n- 输出目录：\`${done.outDir}\``,
-      structured: { ...panelState, activeDoc2mdJob: done }
+      text: `✅ 任务 \`${job.jobId}\` 已完成：${job.phaseLabel}\n- 输出目录：\`${job.outDir}\``,
+      structured: { ...panelState, activeDoc2mdJob: job }
     };
   }
   if (act === "validate") {
@@ -5816,6 +5786,7 @@ async function manageDoc2mdAction(input = {}) {
   if (act === "delete") {
     if (!input.jobId) throw new Error("删除解析任务需要提供 jobId。");
     const jobDir = resolveDoc2mdJobDir(input.jobId, true);
+    if (activeDoc2mdJobs.has(input.jobId)) throw new Error("解析任务正在运行，完成后才能删除记录。");
     rmSync(jobDir, { recursive: true, force: true });
     const panelState = await getFullPanelState();
     return {
@@ -5827,7 +5798,7 @@ async function manageDoc2mdAction(input = {}) {
     let count = 0;
     if (existsSync(DOC2MD_JOBS_DIR)) {
       for (const d of readdirSync(DOC2MD_JOBS_DIR, { withFileTypes: true })) {
-        if (d.isDirectory() && !activeDoc2mdPromises.has(d.name)) {
+        if (d.isDirectory() && !activeDoc2mdJobs.has(d.name)) {
           rmSync(join(DOC2MD_JOBS_DIR, d.name), { recursive: true, force: true });
           count++;
         }
@@ -6641,26 +6612,7 @@ const TOOLS = [
         writeJsonSafe(acqPath, acq);
 
         const key = input.paperKey || (input.doi ? `doi:${String(input.doi).toLowerCase()}` : null);
-        updateStateTransaction((state) => {
-          if (key) {
-            const prev = state.evidenceMap[key] || {};
-            state.evidenceMap[key] = {
-              ...prev,
-              stage: prev.stage === "read" ? "read" : acq.identity?.status === "matched" ? "identity_checked" : "file_obtained",
-              pdfPath: savedPdfPath,
-              acquisition: acq,
-              updatedAt: new Date().toISOString()
-            };
-          }
-          // Also update basket item if present
-          if (key && Array.isArray(state.basket)) {
-            state.basket = state.basket.map((bp) =>
-              (bp.paper_key || computePaperKey(bp)) === key
-                ? { ...bp, local_pdf_path: savedPdfPath }
-                : bp
-            );
-          }
-        });
+        linkSavedPdf(key, acq);
 
         const panelState = await getFullPanelState();
         return {

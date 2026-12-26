@@ -463,14 +463,17 @@ test("MCP offline regressions", async (t) => {
   await t.test("PDF saves avoid existing files and do not downgrade completed reading", async () => {
     reset(); const dest = join(workspace, "pdf-export"); mkdirSync(dest, { recursive: true });
     writeFileSync(join(dest, "2025-Same title.pdf"), "existing PDF");
-    json(join(data, "state.json"), { evidenceMap: { "doi:10.1234/one": { stage: "read" } }, basket: [] });
+    json(join(data, "state.json"), { evidenceMap: { "doi:10.1234/one": { stage: "read" } }, basket: [paper()] });
     const result = await call("resolve_oa_and_pdf", { action: "download_pdf", pdfUrl: "https://example.test/paper.pdf", title: "Same title", year: 2025, doi: "10.1234/one", saveDir: dest });
     assert.equal(result.isError, undefined);
     assert.equal(readFileSync(join(dest, "2025-Same title.pdf"), "utf8"), "existing PDF");
     assert.notEqual(result.structuredContent.lastDownload.pdfPath, join(dest, "2025-Same title.pdf"));
     assert.equal(result.structuredContent.recentRuns[0].savedPath, result.structuredContent.lastDownload.pdfPath);
     assert.equal(JSON.parse(readFileSync(join(result.structuredContent.lastDownload.outDir, "acquisition.json"), "utf8")).saved_pdf_path, result.structuredContent.lastDownload.pdfPath);
-    assert.equal(JSON.parse(readFileSync(join(data, "state.json"), "utf8")).evidenceMap["doi:10.1234/one"].stage, "read");
+    const linked = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
+    assert.equal(linked.evidenceMap["doi:10.1234/one"].stage, "read");
+    assert.equal(linked.basket[0].local_pdf_path, result.structuredContent.lastDownload.pdfPath);
+    assert.equal(linked.evidenceMap["doi:10.1234/one"].pdfPath, linked.basket[0].local_pdf_path);
     assert.doesNotMatch(result.content[0].text, /核验成功/);
   });
 
@@ -669,6 +672,9 @@ test("MCP offline regressions", async (t) => {
         matchedFile,
         "Single Atom Ni Photocatalytic Hydrogen Evolution DOI: 10.1002/adma.202313513"
       );
+      await call("manage_basket", { action: "add", paper: {
+        ...paper(), identifiers: { doi: ["10.1002/adma.202313513"] }, paper_key: "doi:10.1002/adma.202313513"
+      } });
       const claimRes = await call("resolve_oa_and_pdf", {
         action: "claim_browser_pdf",
         doi: "10.1002/adma.202313513",
@@ -683,6 +689,7 @@ test("MCP offline regressions", async (t) => {
       assert.match(claimRes.structuredContent.lastDownload.pdfPath, /2024-Single Atom Ni Photocatalytic Hydrogen Evolution-02313513\.pdf$/);
       const savedState = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
       assert.equal(savedState.evidenceMap["doi:10.1002/adma.202313513"].stage, "identity_checked");
+      assert.equal(savedState.basket[0].local_pdf_path, claimRes.structuredContent.lastDownload.pdfPath);
 
       // 2. Unique recent (<3 min) scanned/unreadable PDF fallback -> needs_review & file_obtained
       rmSync(dlDir, { recursive: true, force: true });
@@ -895,6 +902,54 @@ test("MCP offline regressions", async (t) => {
     assert.ok(sm.exported_materials_path);
     assert.ok(existsSync(sm.exported_materials_path));
     assert.ok(!JSON.stringify(matRes).includes("sci_secret_unit_key_777"));
+  });
+
+  await t.test("running document jobs survive clear and delete until their worker settles", async () => {
+    reset();
+    const scripts = join(plugin, "skills/sanmu-doc2md/scripts");
+    const gate = join(scripts, "finish");
+    const raw = join(workspace, "mock-raw");
+    mkdirSync(scripts, { recursive: true });
+    mkdirSync(raw, { recursive: true });
+    writeFileSync(join(scripts, "build_markdown.py"), "# script discovery marker");
+    writeFileSync(join(scripts, "build_research_document.py"), `
+from pathlib import Path
+import sys, time
+gate = Path(__file__).with_name("finish")
+for _ in range(600):
+    if gate.exists():
+        break
+    time.sleep(0.025)
+sys.exit("fixture assembly stopped")
+`);
+    const pdfPath = join(workspace, "pending.pdf");
+    writePdf(pdfPath, "Document queue test");
+    try {
+      const started = await call("run_doc2md", { mode: "research", ocrEngine: "existing_raw", pdfPath,
+        existingRawDir: "mock-raw", saveDir: "mock-output", async: true });
+      const job = started.structuredContent.activeDoc2mdJob;
+      assert.equal(job.status, "running");
+      assert.equal(job.input.existingRawDir, raw);
+      const manage = (action, background = true) => call("manage_doc2md", { action, jobId: job.jobId, async: background });
+      const duplicate = await manage("resume");
+      assert.match(duplicate.content[0].text, /正在后台运行/);
+      assert.equal((await manage("clear_all")).structuredContent.clearedDoc2mdCount, 0);
+      const deletion = await manage("delete");
+      writeFileSync(gate, "");
+      let current;
+      for (let i = 0; i < 100; i++) {
+        current = (await manage("status")).structuredContent.activeDoc2mdJob;
+        if (current?.status === "failed") break;
+        await new Promise(resolve => setTimeout(resolve, 30));
+      }
+      assert.equal(current?.status, "failed");
+      assert.match(current.error, /fixture assembly stopped/);
+      expectError(deletion, /运行/);
+      expectError(await manage("rebuild", false), /fixture assembly stopped/);
+      assert.equal((await manage("delete")).structuredContent.deletedDoc2mdJobId, job.jobId);
+    } finally {
+      rmSync(scripts, { recursive: true, force: true });
+    }
   });
 
   await t.test("v1.9.0 doc2md: pick_system_path, list_zotero_pdf_items, run_doc2md research+SI & preview server", async () => {
