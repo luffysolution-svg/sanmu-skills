@@ -104,6 +104,8 @@ class EasyScholarAndAi4ScholarTests(unittest.TestCase):
             code2 = run_cli(["rank", "Angewandte Chemie", "--out", str(out_dir2)], client=client)
             self.assertEqual(code2, 0)
             self.assertEqual(len(calls), 1)
+            self.assertEqual(json.loads((out_dir2 / "response.json").read_text(encoding="utf-8")), [])
+            self.assertEqual(list((out_dir2 / "raw").glob("*.json")), [])
 
     def test_rank_cache_ttl_refreshes_positive_negative_and_alias_entries(self):
         expired = (datetime.now(timezone.utc) - timedelta(days=31)).isoformat()

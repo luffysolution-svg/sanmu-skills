@@ -13,7 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request
 
-from _core import InputError, deduplicate, doi, dumps, ids, location, now, prepare_out, record, unique, write_bundle
+from _core import InputError, RUN_EXIT_CODES, deduplicate, doi, ids, location, now, prepare_out, record, unique, write_bundle
 from _providers import S2_AUTHOR_FIELDS, S2_BASE_FIELDS, S2_FIELDS, SourceError, normalize as normalize_provider_paper, plain_text, s2_id
 
 BASE_URL = "https://ai4scholar.net"
@@ -532,6 +532,7 @@ def execute(args, client):
             raise InputError("Auto-cite manual mode requires at least one [CITE] marker in the text")
 
     out = prepare_out(args.out)
+    raw_start = len(client.raw)
     papers = []
     results_payload = []
     extra = {"ai4scholar_mode": mode}
@@ -1182,8 +1183,6 @@ def execute(args, client):
         "charged_total": charged_total,
         "remaining_latest": remaining_latest,
     }
-    (out / "results.json").write_text(dumps(client.redactor.clean(results_payload)) + "\n", encoding="utf-8")
-    (out / "response.json").write_text(dumps(client.redactor.clean(client.raw)) + "\n", encoding="utf-8")
     run = write_bundle(
         out,
         "ai4scholar",
@@ -1198,9 +1197,9 @@ def execute(args, client):
         },
         papers,
         sources,
-        client.raw,
+        client.raw[raw_start:],
         client.redactor,
+        results=results_payload,
         extra=extra,
     )
-    code = 3 if run["status"] == "failed" else (1 if run["status"] == "partial" else 0)
-    return run, code
+    return run, RUN_EXIT_CODES[run["status"]]

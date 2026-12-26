@@ -10,7 +10,7 @@ from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
-from _core import InputError, deduplicate, ids, now, prepare_out, record, write_bundle
+from _core import InputError, RUN_EXIT_CODES, deduplicate, ids, now, prepare_out, record, write_bundle
 from _providers import SourceError
 
 ENDPOINT = "https://api.exa.ai/search"
@@ -194,7 +194,7 @@ def publications(results):
 def execute(args, client):
     payload = plan(args, client)
     out = prepare_out(args.out)
-    start = len(client.raw)
+    raw_start = len(client.raw)
     results, papers = [], []
     try:
         data = post(client, payload)
@@ -205,7 +205,7 @@ def execute(args, client):
     except SourceError as exc:
         status = {"status": "error", "error": str(exc), "http_status": exc.status,
                   "fetched": 0, "truncated": True}
-    audits = client.raw[start:]
+    audits = client.raw[raw_start:]
     if getattr(args, "with_ranks", False) and papers:
         from _easyscholar import enrich_papers_with_ranks
         enrich_papers_with_ranks(client, papers, max_lookups=15)
@@ -218,5 +218,5 @@ def execute(args, client):
              "limit_scope": "per_request_result_budget", "ordering": "provider_order",
              "identity_verified": False, "request_attempts": len(audits)}
     run = write_bundle(out, "exa", payload, papers, {"exa": status}, audits, client.redactor, extra,
-                       exa_data={"results": results, "responses": audits})
-    return run, {"success": 0, "partial": 1, "failed": 3}[run["status"]]
+                       results=results)
+    return run, RUN_EXIT_CODES[run["status"]]

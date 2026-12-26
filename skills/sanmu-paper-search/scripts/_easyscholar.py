@@ -11,7 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request
 
-from _core import InputError, dumps, load_papers, now, prepare_out, write_bundle
+from _core import InputError, RUN_EXIT_CODES, load_papers, now, prepare_out, write_bundle
 from _providers import SourceError
 
 ENDPOINT = "https://www.easyscholar.cc/open/getPublicationRank"
@@ -507,6 +507,7 @@ def execute(args, client):
 
     papers = load_papers(run_input) if run_input else []
     out = prepare_out(args.out)
+    raw_start = len(client.raw)
     cache = load_rank_cache(client.env)
     results = []
     errors = []
@@ -539,17 +540,15 @@ def execute(args, client):
     completed = sum(1 for r in results if "error" not in r) + diagnostics.get("completed", 0)
     if errors and completed:
         sources["easyscholar:completed"] = {"status": "ok", "fetched": sources["easyscholar"]["fetched"], "truncated": False}
-    (out / "results.json").write_text(dumps(client.redactor.clean(results)) + "\n", encoding="utf-8")
-    (out / "response.json").write_text(dumps(client.redactor.clean(client.raw)) + "\n", encoding="utf-8")
     run = write_bundle(
         out,
         "rank",
         {"venues": venues, "run": str(run_input) if run_input else None},
         papers,
         sources,
-        client.raw,
+        client.raw[raw_start:],
         client.redactor,
+        results=results,
         extra={"venue_ranks": results},
     )
-    code = 3 if run["status"] == "failed" else (1 if run["status"] == "partial" else 0)
-    return run, code
+    return run, RUN_EXIT_CODES[run["status"]]

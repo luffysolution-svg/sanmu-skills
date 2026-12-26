@@ -7,7 +7,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request
 
-from _core import InputError, now, prepare_out, write_bundle
+from _core import InputError, RUN_EXIT_CODES, now, prepare_out, write_bundle
 from _providers import SourceError
 
 MODES = ("search", "images", "news", "maps", "places", "videos", "shopping", "scholar",
@@ -404,5 +404,5 @@ def execute(args, client):
              "limit_scope": "local_per_query_total", "result_truncated": any(s.get("truncated") for s in statuses.values()),
              "result_artifact": "results.json", "response_artifact": "response.json"}
     run = write_bundle(out, "serper", query, [], statuses, client.raw[raw_start:], client.redactor, extra,
-                       serper_data={"results": typed, "responses": responses})
-    return run, {"success": 0, "partial": 1, "failed": 3}[run["status"]]
+                       results=typed, responses=responses)
+    return run, RUN_EXIT_CODES[run["status"]]

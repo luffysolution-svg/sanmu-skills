@@ -17,7 +17,7 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request
 from xml.etree import ElementTree
 
-from _core import InputError, deduplicate, ids, location, now, prepare_out, record, write_bundle
+from _core import InputError, RUN_EXIT_CODES, deduplicate, ids, location, now, prepare_out, record, write_bundle
 from _providers import SourceError, parse_id, plain_text
 
 ENDPOINT = "https://www.ebi.ac.uk/europepmc/webservices/rest"
@@ -406,7 +406,7 @@ def execute(args, client):
         "cursorMark": "*"
     }
     search_url = ENDPOINT + "/search?" + urlencode(params)
-    start_audit_len = len(client.raw)
+    raw_start = len(client.raw)
     papers = []
     hit_count = 0
     raw_results = []
@@ -486,12 +486,10 @@ def execute(args, client):
                 "status": "skipped",
                 "reason": "Target paper does not have a PMCID in Europe PMC (XML/SI download requires PMCID)"
             }
-    audits = client.raw[start_audit_len:]
+    audits = client.raw[raw_start:]
     if getattr(args, "with_ranks", False) and papers:
         from _easyscholar import enrich_papers_with_ranks
         enrich_papers_with_ranks(client, papers, max_lookups=15)
-    epmc_data["results"] = raw_results
-    epmc_data["responses"] = audits
     if xml_content:
         epmc_data["fulltext_xml"] = xml_content
         epmc_data["fulltext_summary"] = xml_summary
@@ -505,6 +503,5 @@ def execute(args, client):
         "fetch_mode": fetch_mode
     }
     run = write_bundle(out, "epmc", query_str, papers, sources_status, audits, client.redactor,
-                       extra=extra, epmc_data=epmc_data)
-    exit_code = {"success": 0, "partial": 1, "failed": 3}[run["status"]]
-    return run, exit_code
+                       extra=extra, results=raw_results, epmc_data=epmc_data)
+    return run, RUN_EXIT_CODES[run["status"]]

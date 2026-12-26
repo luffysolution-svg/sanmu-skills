@@ -25,7 +25,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from _core import (InputError, PROVIDERS, SCHEMA, Redactor, check_bundle, deduplicate, dumps,
+from _core import (InputError, PROVIDERS, RUN_EXIT_CODES, SCHEMA, Redactor, check_bundle, deduplicate, dumps,
                    load_papers, prepare_out, unique, write_bundle, zotero_records)
 from _providers import Client, Providers, SourceError, parse_id
 from _serper import MODES, execute as execute_serper, page_budget, positive_page
@@ -375,6 +375,7 @@ def execute(args, client):
         else:
             parse_id(args.input)
     out = prepare_out(args.out)
+    raw_start = len(client.raw)
     papers, statuses, extra = [], {}, {}
     if command in ("search", "lookup", "related"):
         search_sort = getattr(args, "sort", "relevance") or "relevance"
@@ -572,8 +573,8 @@ def execute(args, client):
     extra["global_dropped_count"] = 0
     extra["limit_scope"] = "per_source_candidate_budget" if limit else "all_input_records"
     extra["ordering"] = "source_order_then_provider_order; no_cross_provider_reranking"
-    result = write_bundle(out, command, query, papers, redactor.clean(statuses), client.raw, redactor, extra)
-    return result, {"success": 0, "partial": 1, "failed": 3}[result["status"]]
+    result = write_bundle(out, command, query, papers, redactor.clean(statuses), client.raw[raw_start:], redactor, extra)
+    return result, RUN_EXIT_CODES[result["status"]]
 
 
 def main(argv=None, client=None):

@@ -45,6 +45,40 @@ class CoreTests(unittest.TestCase):
             code = main(argv, client)
         return code, json.loads(output.getvalue())
 
+    def test_reused_client_preserves_history_but_bundles_only_this_run(self):
+        with tempfile.TemporaryDirectory() as directory:
+            env = {"AI4SCHOLAR_API_KEY": "fixture-ai", "SCIVERSE_API_KEY": "fixture-sci",
+                   "EASYSCHOLAR_SECRET_KEY": "fixture-rank", "EASYSCHOLAR_CACHE_PATH": str(Path(directory) / "ranks")}
+            def unavailable(request, timeout):
+                raise HTTPError(request.full_url, 401, "unauthorized", {}, io.BytesIO(b'{}'))
+
+            client = Client(env, unavailable, lambda _: None)
+            client.raw.append({"body": "irrelevant earlier run"})
+            for args in (["search", "x", "--sources", "openalex"], ["ai4scholar", "x"],
+                         ["sciverse", "x"], ["rank", "Journal"]):
+                with self.subTest(command=args[0]):
+                    out = Path(directory) / args[0]
+                    start = len(client.raw)
+                    code, run = self.invoke([*args, "--out", str(out)], client)
+                    self.assertEqual(code, 3, run)
+                    self.assertEqual(client.raw[0]["body"], "irrelevant earlier run")
+                    audits = client.raw[start:]
+                    self.assertTrue(audits)
+                    self.assertEqual(run["counts"]["raw_responses"], len(audits))
+                    saved = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((out / "raw").glob("*.json"))]
+                    self.assertEqual(saved, audits)
+                    if args[0] != "search":
+                        self.assertEqual(json.loads((out / "response.json").read_text(encoding="utf-8")), saved)
+                        self.assertTrue((out / "results.json").is_file())
+                    self.assertEqual(check_bundle(out)["status"], "success")
+                    if args[0] == "sciverse":
+                        path = out / "manifest.json"
+                        manifest = json.loads(path.read_text(encoding="utf-8"))
+                        manifest["files"] = [f for f in manifest["files"] if f["path"] != "response.json"]
+                        path.write_text(json.dumps(manifest), encoding="utf-8")
+                        (out / "response.json").unlink()
+                        self.assertIn("Not in manifest: response.json", check_bundle(out)["issues"])
+
     def test_transitive_ids_conservative_fallback_and_conflicts(self):
         authors = [{"name": "A Name", "identifiers": {}, "affiliations": []}]
         def paper(title, identifiers, kind="journal-article"):

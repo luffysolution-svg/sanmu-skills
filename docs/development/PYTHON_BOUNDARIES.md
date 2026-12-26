@@ -50,3 +50,10 @@ evidence_tools / topic_tools / benchmark_collector / si_probe / extract_si_figur
 - Serper 的唯一转发调用改由适配器直接调用本模块的 `post`。客户端仍注入传输、日志和脱敏。删除无消费者的 `Client.last`，限速状态由 `RateLimiter` 独占。保留计费 POST 只发一次的行为。
 - Markdown 扫描器、保护范围、Wiki 链接识别统一在 `markdown_resources`。预览、提取、校验、教材索引和归一化直接从此处导入。已有 Python 调用方仍可从 `normalize_math` 导入 `scan_math`、`MathSpan` 和 `protected_markdown`，它们指向相同对象。删除未对外声明的正则模拟器和两处原样返回的修复函数。仅确需寻找括号时屏蔽后续公式，避免为每条普通公式重新解析行尾。
 - 验证包含 13 种 Serper 路由、CRLF 下的公式与资源互斥、跨行异常偏移。用 15 组输入两两拼接，对照基线 225 例，检查归一化文本、保护范围和资源列表。AST 守卫位于 [test_skill_dependencies.py](../../tests/sanmu-paper-search/test_skill_dependencies.py)，随检索离线测试运行。它检查当前平铺模块名，无运行时导入，不覆盖动态装载或子进程。
+
+### 2. 按单次请求隔离审计，统一写入与校验
+
+- 一个注入式 `Client` 可连续执行多个 CLI 命令。基线用例先保留一条历史记录，再依次向四个模拟返回 401 的来源请求。通用检索、AI4Scholar、SciVerse、分区四个目录分别误存 2、3、4、5 条记录。命中分区缓存时也曾复用上次的响应。
+- 沿用 Exa、Europe PMC 和 Serper 的区间切片，各 `execute` 在首个请求前记录 `raw_start`，仅提交自己的审计区间。不清空注入客户端的历史，保留分区富集前的费用统计边界。该约定针对单客户端顺序复用，并发任务各自构造客户端。
+- 六条结果型命令共用 `_core.write_bundle` 的 `results` 和可选 `responses`，统一生成 `results.json`、`response.json`、审计、清单。保留 Serper 请求信封、Europe PMC 全文附件和已有结束换行。写入和完整性检查读同一 `RESULT_COMMANDS`；SciVerse 自首次提交 `27096c2` 就写两个文件，补齐检查缺口。七处按运行状态映射退出码的逻辑统一为 `RUN_EXIT_CODES`；输入错误和校验失败仍由 CLI 单独处理。
+- [test_core.py](../../tests/sanmu-paper-search/test_core.py) 回归复用历史、首次失败、响应记录一致及移除 SciVerse 响应文件和清单条目。分区缓存命中后断言审计为空。未改变任何已有文献记录、运行目录或凭证。

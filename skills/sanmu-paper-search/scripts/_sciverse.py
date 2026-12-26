@@ -14,7 +14,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request
 
-from _core import InputError, deduplicate, doi, dumps, ids, location, now, prepare_out, record, unique, write_bundle
+from _core import InputError, RUN_EXIT_CODES, deduplicate, doi, ids, location, now, prepare_out, record, unique, write_bundle
 from _providers import SourceError, plain_text
 
 DEFAULT_BASE_URL = "https://api.sciverse.space"
@@ -739,6 +739,7 @@ def execute(args, client):
         raise InputError("schema-in-paper requires a search query (or --paragraph-id / --marker)")
 
     out = prepare_out(args.out)
+    raw_start = len(client.raw)
     papers = []
     results_payload = []
     sources = {}
@@ -1374,8 +1375,6 @@ def execute(args, client):
         from _easyscholar import enrich_papers_with_ranks
         enrich_papers_with_ranks(client, papers, max_lookups=15)
 
-    (out / "results.json").write_text(dumps(client.redactor.clean(results_payload)) + "\n", encoding="utf-8")
-    (out / "response.json").write_text(dumps(client.redactor.clean(client.raw)) + "\n", encoding="utf-8")
     run = write_bundle(
         out,
         "sciverse",
@@ -1392,9 +1391,9 @@ def execute(args, client):
         },
         papers,
         sources,
-        client.raw,
+        client.raw[raw_start:],
         client.redactor,
+        results=results_payload,
         extra=extra,
     )
-    code = 3 if run["status"] == "failed" else (1 if run["status"] == "partial" else 0)
-    return run, code
+    return run, RUN_EXIT_CODES[run["status"]]

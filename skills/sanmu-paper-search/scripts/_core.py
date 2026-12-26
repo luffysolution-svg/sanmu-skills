@@ -10,6 +10,8 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit, urlunsplit, parse_qsl, urlencode, quote
 
 SCHEMA = "sanmu-paper-search/v1"
+RUN_EXIT_CODES = {"success": 0, "partial": 1, "failed": 3}
+RESULT_COMMANDS = ("serper", "exa", "epmc", "ai4scholar", "rank", "sciverse")
 PROVIDERS = ("openalex", "semantic-scholar", "crossref")
 SECRET_NAMES = ("S2_API_KEY", "SEMANTIC_SCHOLAR_API_KEY", "OPENALEX_API_KEY",
                 "UNPAYWALL_EMAIL", "CROSSREF_EMAIL", "SERPER_API_KEY", "EXA_API_KEY", "OPENALEX_EMAIL", "POLITE_EMAIL",
@@ -450,7 +452,9 @@ def prepare_out(path):
     return path
 
 
-def write_bundle(out, command, query, papers, sources, raw, redactor, extra=None, serper_data=None, exa_data=None, epmc_data=None):
+def write_bundle(out, command, query, papers, sources, raw, redactor, extra=None, *,
+                 results=None, responses=None, epmc_data=None):
+    """Write one run. Serper supplies a typed response envelope instead of raw audit records."""
     errors = [s for s in sources.values() if s.get("status") == "error"]
     usable = [s for s in sources.values() if s.get("status") in ("ok", "not_found")]
     status = ("partial" if usable or papers else "failed") if errors else "success"
@@ -463,25 +467,22 @@ def write_bundle(out, command, query, papers, sources, raw, redactor, extra=None
     run, papers = redactor.clean(run), redactor.clean(papers)
     (out / "raw").mkdir(exist_ok=True)
     artifacts = {"run.json": dumps(run), "papers.json": dumps(papers)}
-    if serper_data is not None:
-        artifacts["results.json"] = dumps(redactor.clean(serper_data["results"]))
-        artifacts["response.json"] = dumps(redactor.clean(serper_data["responses"]))
-    if exa_data is not None:
-        artifacts["results.json"] = dumps(redactor.clean(exa_data["results"]))
-        artifacts["response.json"] = dumps(redactor.clean(exa_data["responses"]))
-    if epmc_data is not None:
-        artifacts["results.json"] = dumps(redactor.clean(epmc_data.get("results", [])))
-        artifacts["response.json"] = dumps(redactor.clean(epmc_data.get("responses", [])))
-        if "fulltext_xml" in epmc_data and epmc_data["fulltext_xml"] is not None:
+    if command in RESULT_COMMANDS:
+        # Keep the trailing newline for commands whose JSON files have always included it.
+        ending = "\n" if command in ("rank", "ai4scholar", "sciverse") else ""
+        artifacts["results.json"] = dumps(redactor.clean(results)) + ending
+        artifacts["response.json"] = dumps(redactor.clean(raw if responses is None else responses)) + ending
+    if epmc_data:
+        if epmc_data.get("fulltext_xml") is not None:
             artifacts["fulltext.xml"] = epmc_data["fulltext_xml"]
-        if "fulltext_summary" in epmc_data and epmc_data["fulltext_summary"] is not None:
+        if epmc_data.get("fulltext_summary") is not None:
             artifacts["fulltext_summary.json"] = dumps(redactor.clean(epmc_data["fulltext_summary"]))
-        if "supplementary_manifest" in epmc_data and epmc_data["supplementary_manifest"] is not None:
+        if epmc_data.get("supplementary_manifest") is not None:
             artifacts["supplementary_manifest.json"] = dumps(redactor.clean(epmc_data["supplementary_manifest"]))
     for i, response in enumerate(raw, 1):
         artifacts[f"raw/{i:04d}.json"] = dumps(redactor.clean(response))
     lines = ["# Paper search report", "", f"Status: {status}", f"Command: {command}"]
-    if serper_data is not None:
+    if command == "serper":
         lines.extend([f"Results: {run['result_count']}", f"Returned: {run['returned_count']}",
                       f"Credits reported: {run['credits_reported']}",
                       f"Responses with unknown credits: {run['credits_unknown_responses']}"])
@@ -498,7 +499,7 @@ def write_bundle(out, command, query, papers, sources, raw, redactor, extra=None
     if extra and "global_dropped_count" in extra:
         lines.extend(["", f"Global cap dropped {extra['global_dropped_count']} deduplicated records; "
                       "source order then provider order; no cross-provider reranking."])
-    if serper_data is not None:
+    if command == "serper":
         lines.extend(["", "Untrusted remote data; full text and scholarly identity are not verified.",
                       "See summary.md for results and results.json / response.json for complete data."])
     else:
@@ -509,14 +510,14 @@ def write_bundle(out, command, query, papers, sources, raw, redactor, extra=None
                          f"DOI={', '.join(p['identifiers'].get('doi', [])) or 'missing'}")
         lines.extend(["", "Metadata/abstract evidence only. OA resolution does not download or verify a PDF.",
                       "License and OA flags are separate; a URL alone is not evidence of open access."])
-    if exa_data is not None:
+    if command == "exa":
         lines.extend(["", f"Exa returned results: {run['result_count']}",
                       f"Reported cost subtotal (USD): {run['cost_usd_reported']}",
                       f"Cost completeness: {'incomplete / unknown' if run['cost_unknown_responses'] else 'all responses reported'}",
                       f"Responses with unknown cost: {run['cost_unknown_responses']}",
                       "Text is remote content, not a verified abstract or full-text reading.",
                       "Publication entities remain candidates until scholarly identifiers are checked."])
-    if epmc_data is not None:
+    if command == "epmc":
         lines.extend(["", f"Europe PMC search hit count: {run.get('hit_count', 'unknown')}",
                       f"Papers extracted: {len(papers)}",
                       f"Full text XML fetched: {run.get('fulltext_xml_fetched', False)}",
@@ -532,7 +533,7 @@ def write_bundle(out, command, query, papers, sources, raw, redactor, extra=None
         stable = [f"{k}:{v}" for k, values in p["identifiers"].items() for v in values]
         summary.append(f"| {i} | {p.get('year') or 'n.d.'} | {title} | {authors or 'missing'} | "
                        f"{p.get('venue') or p.get('type') or 'n.a.'} | {', '.join(stable[:3]) or 'missing'} | {p.get('evidence_level')} |")
-    if epmc_data is not None:
+    if command == "epmc":
         summary = ["| # | Year | Title | Authors | Venue / Source | Identifiers | Relations | FT/SI |",
                    "| --- | --- | --- | --- | --- | --- | --- | --- |"]
         for i, p in enumerate(papers, 1):
@@ -546,14 +547,14 @@ def write_bundle(out, command, query, papers, sources, raw, redactor, extra=None
             ft_si = f"FT:{'Y' if extra_info.get('has_fulltext_xml') else 'N'}, SI:{'Y' if extra_info.get('has_suppl') else 'N'}"
             summary.append(f"| {i} | {p.get('year') or 'n.d.'} | {title} | {authors or 'missing'} | "
                            f"{p.get('venue') or p.get('type') or 'n.a.'} | {', '.join(stable) or 'missing'} | {rels} | {ft_si} |")
-    if serper_data is not None:
+    if command == "serper":
         def cell(value):
             return " ".join(str(value if value is not None else "").split()).replace("|", "\\|")
 
         summary = ["| # | Type | Title / Value | URL | Year | Snippet |",
                    "| --- | --- | --- | --- | --- | --- |"]
-        queries = serper_data["results"]["queries"]
-        for i, item in enumerate(serper_data["results"]["results"], 1):
+        queries = results["queries"]
+        for i, item in enumerate(results["results"], 1):
             data = item["data"]
             metadata = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
             title = data.get("title") or data.get("value") or metadata.get("title") or "[untitled]"
@@ -617,7 +618,7 @@ def check_bundle(path, include_metadata=False):
     if (root / "run.json").is_file():
         try:
             run = read_json(root / "run.json")
-            if isinstance(run, dict) and run.get("command") in ("serper", "exa", "epmc", "ai4scholar", "rank"):
+            if isinstance(run, dict) and run.get("command") in RESULT_COMMANDS:
                 for required in ("results.json", "response.json"):
                     if required not in seen:
                         issues.append("Not in manifest: " + required)
