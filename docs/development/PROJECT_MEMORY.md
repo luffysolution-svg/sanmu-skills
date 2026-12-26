@@ -17,10 +17,8 @@
      - 可移植 CLI `sanmu.mjs`（子命令 `mcp`、`search`、`doc2md`、`reader`、`panel`、`doctor`、`setup`）。
   3. **完整科研工作台（`assets/panel.html`）**：
      - 8600+ 行无外部构建依赖的完整 Web 工作台文档，包含检索发现、检索结果、Obsidian 级 60fps 物理力导向星系图谱、年份演进时间轴、文献收藏篮、历史批次管理、文档解析全流程控制及 9 大 API 密钥配置面板。
-- **维护克隆约定**：
-  - **主维护克隆**：`F:\个人知识库\.agents\repos\wusen-skills`（所有开发、测试、构建和发布操作在此执行）。
-  - **用户级副本**：`C:\Users\Administrator\.agents\repos\wusen-skills`（发布后通过 `git merge --ff-only` 安全快进同步）。
-  - **联接入口**：`F:\个人知识库\.agents\skills\` 与 `C:\Users\Administrator\.agents\skills\` 指向各克隆的 `skills/` 子目录，合集仓库置于发现目录之外，避免重复加载。
+- **本机维护入口**：`E:\开发\sanmu-skills`。隔离开发使用此仓库的 Git worktree。知识库和用户目录不再维护副克隆。运行时使用包内相对路径，保留宿主的标准技能安装位置。
+- **本地资料**：迁移前的检索记录、配置、发布回执及调研证据保存在已排除的 `.local/`，禁止提交或打包。`dist/` 仅存可重新生成的构建和验证产物。
 
 ---
 
@@ -49,6 +47,8 @@
 ├── tests/                      # 离线回归、各宿主集成测试与夹具
 └── 各宿主描述文件               # plugin.json、mcp.json、cordis.patch.yml 等
 ```
+
+并行维护前按[架构地图](ARCHITECTURE.md)确认修改入口、状态归属和测试。批次、决策、复核结果与待确认项见[治理进度](GOVERNANCE.md)。涉及页面先读根目录 [DESIGN.md](../../DESIGN.md)。
 
 ### 单源原则（Single Source of Truth）
 1. **技能业务逻辑仅存在于 `skills/`**：严禁在宿主外壳或发布目录下维护分叉的 Python 代码。
@@ -115,7 +115,7 @@
 - 未跟踪的文件不会被打包；如果属于必选运行时，构建校验会直接报错终止。
 
 ### 3. 静态检查与完整离线回归
-在执行构建前，必须在主克隆根目录运行并通过全部检查：
+在执行构建前，在当前工作树根目录运行并通过全部检查：
 ```bash
 # 1. 静态分发规范与元数据检查
 python distribution/build.py check
@@ -132,6 +132,10 @@ node --test tests/zcode-paper-search/test_mcp_server.mjs tests/zcode-paper-searc
 # 4. 技能级 Python 离线测试
 python -m unittest discover -s tests/sanmu-paper-search -v
 python -m unittest discover -s tests/sanmu-paper-reader -v
+python -B tests/sanmu-doc2md/_selftest.py
+
+# 5. 页面变更额外运行浏览器布局检查
+python tests/zcode-paper-search/check_layout.py
 ```
 
 ### 4. 正式构建打包
@@ -185,10 +189,10 @@ gh release create v<version> <平铺资产目录>/* \
   --notes-file <发布说明.md>
 ```
 
-### 7. 发布后验证与副克隆同步
+### 7. 发布后验证
 1. **重新下载远端资产校验**：使用 `gh release download` 将 GitHub 上的资产下载到临时目录，逐一比对 SHA-256，确保 CDN 传输无损且与 `SHA256SUMS` 100% 一致。
 2. **远端 CI 检查**：核验 GitHub Actions（Ubuntu / Windows 离线测试与构建工作流）全部成功。
-3. **副克隆同步**：进入 `C:\Users\Administrator\.agents\repos\wusen-skills`，执行 `git fetch origin && git merge --ff-only origin/main`，保持双克隆严格对齐。
+3. **本地维护记录**：在当前维护仓库记录资产校验与平台审核结果。
 
 ---
 
@@ -196,7 +200,7 @@ gh release create v<version> <平铺资产目录>/* \
 
 1. **绝对禁止污染知识库根目录**：
    - 严禁在 `F:\个人知识库\` 根目录下创建 `plugins/` 或 `dist/` 目录。
-   - 所有临时构建、测试夹具、诊断日志必须收敛在仓库隐藏目录内（如 `dist/` 或 `.agents/repos/wusen-skills/dist/`）。
+   - 临时构建、测试夹具和诊断日志放在当前仓库的 `dist/`。本地私有资料放在已排除的 `.local/`。
 2. **严禁破坏用户现有可用环境**：
    - 用户已有的 ZCode 本地插件配置、凭证和运行数据属于受保护财产，任何调试或更新不得无故清空或破坏。
    - 不随意修改已保存的 API Key（SciVerse、AI4Scholar、MinerU 等），凭证脱敏展示与传输。
@@ -208,4 +212,4 @@ gh release create v<version> <平铺资产目录>/* \
    - 单元测试与 mock 回归不代替真实桌面端验证；真实界面验证后须恢复用户的原主题与字体偏好。
    - 测试用本地 PDF 转换使用 `local_fast` 原生引擎，不得随意消耗用户的云端 MinerU Token。
 5. **保持文档与实现的双向维护**：
-   - 本记忆文档若有扩展或修改，由主维护克隆首发，并通过 Git 提交同步至远端与副克隆。各 Harness 的本地入口（`AGENTS.md`、`MEMORY.md`）应保持轻量索引，统一引用本文档。
+   - 本记忆文档随维护仓库更新，通过 Git 提交同步至远端。各 Harness 的本地入口（`AGENTS.md`、`MEMORY.md`）应保持轻量索引，统一引用本文档。
