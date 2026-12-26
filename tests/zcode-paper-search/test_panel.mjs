@@ -962,3 +962,56 @@ test('v1.7.0 panel features: topic/author sort & topic filter, comprehensive rec
   assert.equal(noteInputAfterRebuild.focused, true);
 });
 
+
+test('configuration uses one stable toggle and preserves all save and clear field contracts', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const byId = id => p.document.getElementById(id);
+  const toggle = byId('btnToggleConfig');
+  assert.equal(toggle.tagName, 'BUTTON');
+  toggle.click();
+  p.updatePanelData(emptyState());
+  assert.equal(byId('btnToggleConfig'), toggle);
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  const fields = {
+    cfgSciverseKey: 'sciverseApiKey', cfgAi4scholarKey: 'ai4scholarApiKey',
+    cfgMineruToken: 'mineruApiToken', cfgEasyscholarKey: 'easyscholarSecretKey',
+    cfgOpenalexKey: 'openalexApiKey', cfgS2Key: 's2ApiKey',
+    cfgExaKey: 'exaApiKey', cfgSerperKey: 'serperApiKey',
+  };
+  for (const [id, arg] of Object.entries(fields)) set(p, id, ' Bearer sample ' + arg + ' ');
+  set(p, 'cfgPoliteEmail', 'example@example.org');
+  p.document.querySelector('.api-vis-btn[data-target="cfgExaKey"]').click();
+  await click(p, 'btnCloseConfig');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(byId('cfgExaKey').type, 'password');
+  toggle.click();
+  await click(p, 'btnSaveConfig');
+  const saved = tools(p).at(-1).params.arguments;
+  for (const arg of Object.values(fields)) {
+    assert.equal(saved[arg], (arg === 'easyscholarSecretKey' ? 'sample' : 'sample ') + arg);
+  }
+  assert.equal(saved.politeEmail, 'example@example.org');
+  answer(p);
+  await flush();
+  await click(p, 'btnClearSavedKeys');
+  assert.deepEqual([...tools(p).at(-1).params.arguments.clearKeys].sort(), Object.values(fields).sort());
+  answer(p);
+  await flush();
+  for (const id of Object.keys(fields)) assert.equal(byId(id).value, '');
+});
+
+test('extended channels use the same portal and focus target as configuration', async () => {
+  const p = makePanel();
+  await initialize(p);
+  for (const [channel, target] of [['sciverse:meta-search', 'cfgSciverseKey'], ['ai4s:patents', 'cfgAi4scholarKey'],
+    ['serper:patents', 'cfgSerperKey'], ['exa:auto', 'cfgExaKey']]) {
+    const select = p.document.getElementById('qExtChannel');
+    select.value = channel;
+    select.dispatchEvent({ type: 'change' });
+    const portal = p.document.querySelector('.api-get-link-btn[data-target-input="' + target + '"]');
+    assert.equal(p.document.getElementById('btnGetExtKeyLink').dataset.url, portal.dataset.url);
+    await click(p, 'btnJumpConfigFromSerper');
+    assert.equal(p.document.getElementById(target).focused, true);
+  }
+});

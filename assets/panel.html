@@ -299,6 +299,11 @@
       color: #ffffff;
       border-color: var(--accent);
     }
+    .api-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+      gap: 16px;
+    }
     .api-input-group {
       display: flex;
       align-items: center;
@@ -936,7 +941,10 @@
         <span class="brand-sub">v1.10.4</span>
       </div>
       <div class="status-strip" id="statusStrip">
-        <span class="pill info" id="btnToggleConfig">⚙ 设置与API</span>
+        <button class="pill err hidden" data-cfg-pill="1" aria-controls="configPanel" aria-expanded="false" id="pythonStatus">缺少 Python</button>
+        <button class="pill" data-cfg-pill="1" aria-controls="configPanel" aria-expanded="false" id="apiStatus">数据源</button>
+        <button class="pill" data-cfg-pill="1" aria-controls="configPanel" aria-expanded="false" id="zoteroStatus">Zotero</button>
+        <button class="btn sm" data-cfg-pill="1" aria-controls="configPanel" aria-expanded="false" id="btnToggleConfig">设置</button>
       </div>
     </div>
 
@@ -965,133 +973,12 @@
     <!-- Collapsible API & Preferences Config Panel (Deduplicated & Inline Status) -->
     <div id="configPanel" class="card hidden">
       <div class="card-header">
-        <h3 class="card-title">⚙ 数据源 API、本机 Zotero 与下载目录设置（点击「🔗 获取Key ↗」跳转官方控制台，粘贴后默认加密展示，可点「👁 预览」核对）</h3>
+        <h3 class="card-title">数据源与本地设置</h3>
         <button class="btn sm" id="btnCloseConfig">收起</button>
       </div>
       <div class="form-grid">
-        <div class="form-row" style="align-items: stretch;">
-          <div class="field">
-            <div class="field-label-row">
-              <label for="cfgSciverseKey">SciVerse API Key (全文语义RAG / 原文切片与原图 / Paper Schema)</label>
-              <div class="field-meta-row">
-                <span id="badgeSciverseKey" class="pill static"></span>
-                <button type="button" class="api-link-btn api-get-link-btn" data-target-input="cfgSciverseKey" data-url="https://sciverse.space" title="点击在浏览器中打开 SciVerse 控制台 (https://sciverse.space) 创建并复制 API Key">🔗 获取Key ↗</button>
-              </div>
-            </div>
-            <div class="api-input-group">
-              <input type="password" class="api-secret-input" id="cfgSciverseKey" data-default-placeholder="粘贴或输入 sci_... 密钥（默认加密展示）" placeholder="粘贴或输入 sci_... 密钥（默认加密展示）" autocomplete="off" spellcheck="false" />
-              <button type="button" class="btn sm api-vis-btn" data-target="cfgSciverseKey" title="点击切换明文预览 / 加密隐藏（默认加密显示）">👁 预览</button>
-            </div>
-          </div>
-          <div class="field">
-            <div class="field-label-row">
-              <label for="cfgAi4scholarKey">AI4Scholar API Key (S2 / 谷歌学术 / 专利 / PubMed / 科研绘图)</label>
-              <div class="field-meta-row">
-                <span id="badgeAi4scholarKey" class="pill static"></span>
-                <button type="button" class="api-link-btn api-get-link-btn" data-target-input="cfgAi4scholarKey" data-url="https://ai4scholar.net" title="点击在浏览器中打开 AI4Scholar 控制台 (https://ai4scholar.net) 创建并复制 API Key">🔗 获取Key ↗</button>
-              </div>
-            </div>
-            <div class="api-input-group">
-              <input type="password" class="api-secret-input" id="cfgAi4scholarKey" data-default-placeholder="粘贴或输入 sk-user-... 密钥（默认加密展示）" placeholder="粘贴或输入 sk-user-... 密钥（默认加密展示）" autocomplete="off" spellcheck="false" />
-              <button type="button" class="btn sm api-vis-btn" data-target="cfgAi4scholarKey" title="点击切换明文预览 / 加密隐藏（默认加密显示）">👁 预览</button>
-            </div>
-          </div>
-        </div>
-        <div class="form-row" style="align-items: stretch;">
-          <div class="field">
-            <div class="field-label-row">
-              <label for="cfgEasyscholarKey">easyScholar Secret Key (期刊分区 / IF / CCF / 预警)</label>
-              <div class="field-meta-row">
-                <span id="badgeEasyscholarKey" class="pill static"></span>
-                <button type="button" class="api-link-btn api-get-link-btn" data-target-input="cfgEasyscholarKey" data-url="https://www.easyscholar.cc" title="点击在浏览器中打开 easyScholar 开放接口页 (https://www.easyscholar.cc) 获取 SecretKey">🔗 获取Key ↗</button>
-              </div>
-            </div>
-            <div class="api-input-group">
-              <input type="password" class="api-secret-input" id="cfgEasyscholarKey" data-default-placeholder="粘贴或输入开放接口 SecretKey（默认加密展示）" placeholder="粘贴或输入开放接口 SecretKey（默认加密展示）" autocomplete="off" spellcheck="false" />
-              <button type="button" class="btn sm api-vis-btn" data-target="cfgEasyscholarKey" title="点击切换明文预览 / 加密隐藏（默认加密显示）">👁 预览</button>
-            </div>
-          </div>
-          <div class="field">
-            <div class="field-label-row">
-              <label for="cfgPoliteEmail">联系邮箱 (Polite Pool 加速 + Unpaywall)</label>
-              <div class="field-meta-row">
-                <span id="badgePoliteEmail" class="pill static"></span>
-                <button type="button" class="api-link-btn api-get-link-btn" data-target-input="cfgPoliteEmail" data-url="https://unpaywall.org/products/api" title="填入个人常用邮箱即可免注册进入 OpenAlex / Crossref / Unpaywall 礼貌加速池">🔗 礼貌池说明 ↗</button>
-              </div>
-            </div>
-            <input type="text" id="cfgPoliteEmail" data-default-placeholder="例如 researcher@university.edu（免注册，填常用邮箱即可）" placeholder="例如 researcher@university.edu（免注册，填常用邮箱即可）" />
-          </div>
-        </div>
-        <div class="form-row" style="align-items: stretch;">
-          <div class="field">
-            <div class="field-label-row">
-              <label for="cfgSerperKey">Serper API Key (Google Scholar / 专利备选)</label>
-              <div class="field-meta-row">
-                <span id="badgeSerperKey" class="pill static"></span>
-                <button type="button" class="api-link-btn api-get-link-btn" data-target-input="cfgSerperKey" data-url="https://serper.dev/api-key" title="点击在浏览器中打开 Serper 控制台 (https://serper.dev/api-key) 获取 API Key">🔗 获取Key ↗</button>
-              </div>
-            </div>
-            <div class="api-input-group">
-              <input type="password" class="api-secret-input" id="cfgSerperKey" data-default-placeholder="粘贴或输入 Serper API Key（默认加密展示）" placeholder="粘贴或输入 Serper API Key（默认加密展示）" autocomplete="off" spellcheck="false" />
-              <button type="button" class="btn sm api-vis-btn" data-target="cfgSerperKey" title="点击切换明文预览 / 加密隐藏（默认加密显示）">👁 预览</button>
-            </div>
-          </div>
-          <div class="field">
-            <div class="field-label-row">
-              <label for="cfgExaKey">Exa API Key (AI 自然语言语义搜论文)</label>
-              <div class="field-meta-row">
-                <span id="badgeExaKey" class="pill static"></span>
-                <button type="button" class="api-link-btn api-get-link-btn" data-target-input="cfgExaKey" data-url="https://dashboard.exa.ai/api-keys" title="点击在浏览器中打开 Exa AI 控制台 (https://dashboard.exa.ai/api-keys) 获取 API Key">🔗 获取Key ↗</button>
-              </div>
-            </div>
-            <div class="api-input-group">
-              <input type="password" class="api-secret-input" id="cfgExaKey" data-default-placeholder="粘贴或输入 Exa API Key（默认加密展示）" placeholder="粘贴或输入 Exa API Key（默认加密展示）" autocomplete="off" spellcheck="false" />
-              <button type="button" class="btn sm api-vis-btn" data-target="cfgExaKey" title="点击切换明文预览 / 加密隐藏（默认加密显示）">👁 预览</button>
-            </div>
-          </div>
-        </div>
-        <div class="form-row" style="align-items: stretch;">
-          <div class="field">
-            <div class="field-label-row">
-              <label for="cfgS2Key">Semantic Scholar API Key (1 RPS 独立配额)</label>
-              <div class="field-meta-row">
-                <span id="badgeS2Key" class="pill static"></span>
-                <button type="button" class="api-link-btn api-get-link-btn" data-target-input="cfgS2Key" data-url="https://www.semanticscholar.org/product/api#api-key-form" title="点击在浏览器中打开 Semantic Scholar 官方 API Key 免费申请页">🔗 申请Key ↗</button>
-              </div>
-            </div>
-            <div class="api-input-group">
-              <input type="password" class="api-secret-input" id="cfgS2Key" data-default-placeholder="粘贴或输入 S2 API Key（默认加密展示）" placeholder="粘贴或输入 S2 API Key（默认加密展示）" autocomplete="off" spellcheck="false" />
-              <button type="button" class="btn sm api-vis-btn" data-target="cfgS2Key" title="点击切换明文预览 / 加密隐藏（默认加密显示）">👁 预览</button>
-            </div>
-          </div>
-          <div class="field">
-            <div class="field-label-row">
-              <label for="cfgOpenalexKey">OpenAlex API Key (可选 · 免费高配额)</label>
-              <div class="field-meta-row">
-                <span id="badgeOpenalexKey" class="pill static"></span>
-                <button type="button" class="api-link-btn api-get-link-btn" data-target-input="cfgOpenalexKey" data-url="https://openalex.org/settings/api" title="点击在浏览器中打开 OpenAlex 账号设置页 (https://openalex.org/settings/api) 免费获取 API Key">🔗 获取Key ↗</button>
-              </div>
-            </div>
-            <div class="api-input-group">
-              <input type="password" class="api-secret-input" id="cfgOpenalexKey" data-default-placeholder="粘贴或输入 OpenAlex API Key（默认加密展示）" placeholder="粘贴或输入 OpenAlex API Key（默认加密展示）" autocomplete="off" spellcheck="false" />
-              <button type="button" class="btn sm api-vis-btn" data-target="cfgOpenalexKey" title="点击切换明文预览 / 加密隐藏（默认加密显示）">👁 预览</button>
-            </div>
-          </div>
-        </div>
-        <div class="form-row" style="align-items: stretch;">
-          <div class="field">
-            <div class="field-label-row">
-              <label for="cfgMineruToken">MinerU API Token (文档解析 PDF/PPTX/教材转 Markdown)</label>
-              <div class="field-meta-row">
-                <span id="badgeMineruToken" class="pill static"></span>
-                <button type="button" class="api-link-btn api-get-link-btn" data-target-input="cfgMineruToken" data-url="https://mineru.net/apiManage/token" title="点击在浏览器中打开 MinerU Token 管理页 (https://mineru.net/apiManage/token) 免费创建 Token">🔗 获取Token ↗</button>
-              </div>
-            </div>
-            <div class="api-input-group">
-              <input type="password" class="api-secret-input" id="cfgMineruToken" data-default-placeholder="粘贴或输入 MinerU Token（默认加密展示）" placeholder="粘贴或输入 MinerU Token（默认加密展示）" autocomplete="off" spellcheck="false" />
-              <button type="button" class="btn sm api-vis-btn" data-target="cfgMineruToken" title="点击切换明文预览 / 加密隐藏（默认加密显示）">👁 预览</button>
-            </div>
-          </div>
+        <div class="api-fields" id="apiFields"></div>
+        <div class="form-row">
           <div class="field">
             <label for="cfgDoc2mdSubdirInput">📝 文档解析默认存放目录（支持工作区相对路径或本地绝对路径）</label>
             <input type="text" id="cfgDoc2mdSubdirInput" value="00-收件箱-待整理/文献解析" placeholder="如 00-收件箱-待整理/文献解析 或 D:\知识库\文献解析" />
@@ -1099,11 +986,11 @@
         </div>
         <div class="form-row">
           <div class="field">
-            <label>本机 Zotero 服务地址 <span id="badgeZoteroLocal" class="pill static"></span></label>
+            <label for="cfgZoteroUrl">本机 Zotero 服务地址 <span id="badgeZoteroLocal" class="pill static"></span></label>
             <input type="text" id="cfgZoteroUrl" value="http://127.0.0.1:23119" />
           </div>
           <div class="field">
-            <label>📁 PDF/SI 默认下载目录（支持工作区相对路径或本地绝对路径）</label>
+            <label for="globalSaveDirInput">PDF/SI 默认下载目录（支持工作区相对路径或本地绝对路径）</label>
             <input type="text" id="globalSaveDirInput" value="00-收件箱-待整理/文献检索" title="支持当前工作区相对路径，或任意本地绝对路径（如 D:\文献下载）" placeholder="工作区相对路径 或 本地绝对路径 (如 D:\文献下载)" />
           </div>
         </div>
@@ -1199,7 +1086,7 @@
               <div id="serperKeyHint" class="notice warn hidden">
                 <span id="serperKeyHintText">当前检索通道需要配置 API Key。</span>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <button type="button" class="btn sm" id="btnGetExtKeyLink" data-url="https://sciverse.space">🔗 获取此通道 Key ↗</button>
+                  <button type="button" class="btn sm" id="btnGetExtKeyLink">🔗 获取此通道 Key ↗</button>
                   <button type="button" class="btn sm primary" id="btnJumpConfigFromSerper">⚙ 去填写 Key</button>
                 </div>
               </div>
@@ -1692,7 +1579,7 @@
             <div id="doc2mdMineruHint" class="notice warn hidden">
               <span style="flex:1; font-size:11.5px;">⚠ 当前未检测到 MINERU_API_TOKEN 配置。云端高精度公式/双栏 OCR 需要配置 Token，或者您可以切换为免 Token 的本地原生提取模式：</span>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="btn sm" id="btnGetMineruTokenLink" data-url="https://mineru.net/apiManage/token">🔗 免费获取 MinerU Token ↗</button>
+                <button type="button" class="btn sm" id="btnGetMineruTokenLink">🔗 免费获取 MinerU Token ↗</button>
                 <button type="button" class="btn sm primary" id="btnJumpConfigFromDoc2md">⚙ 去填写 MinerU Token</button>
                 <button type="button" class="btn sm" id="btnSwitchLocalFastEngine">⚡ 切换为本地原生直提</button>
               </div>
@@ -3601,12 +3488,17 @@
           }
         }
 
-        const extKeyLinkBtn = document.getElementById("btnGetExtKeyLink");
+        const provider = extendedProvider(val);
+        if (!provider) {
+          hintBox.classList.add("hidden");
+          return;
+        }
+        const link = document.getElementById("btnGetExtKeyLink");
+        link.dataset.url = provider.url;
+        link.textContent = `🔗 获取 ${provider.label} Key ↗`;
+        hintText.textContent = `使用 ${provider.label} 通道需先配置 API Key。`;
+        hintBox.classList.toggle("hidden", Boolean(cs[provider.key]?.configured));
         if (val.startsWith("sciverse:")) {
-          if (extKeyLinkBtn) {
-            extKeyLinkBtn.dataset.url = "https://sciverse.space";
-            extKeyLinkBtn.textContent = "🔗 获取 SciVerse Key ↗";
-          }
           if (val === "sciverse:semantic-search") {
             queryInput.placeholder = "输入自然语言科研问题（中英文均可），如：How do single-atom Ni cocatalysts enhance H2 evolution on g-C3N4?";
           } else if (val === "sciverse:meta-search") {
@@ -3618,17 +3510,7 @@
           } else {
             queryInput.placeholder = "输入研究主题或方法关键词，检索 Paper Schema 结构化论文（含问题/贡献/结论/代码）...";
           }
-          if (!cs.sciverse_api_key?.configured) {
-            hintText.textContent = "使用 SciVerse 通道需先配置 SciVerse API Key (sci_...)。";
-            hintBox.classList.remove("hidden");
-          } else {
-            hintBox.classList.add("hidden");
-          }
         } else if (val.startsWith("ai4s:")) {
-          if (extKeyLinkBtn) {
-            extKeyLinkBtn.dataset.url = "https://ai4scholar.net";
-            extKeyLinkBtn.textContent = "🔗 获取 AI4Scholar Key ↗";
-          }
           if (val === "ai4s:patents") {
             queryInput.placeholder = "例如: single atom catalyst photocatalyst hydrogen";
           } else if (val === "ai4s:pubmed-search") {
@@ -3638,54 +3520,67 @@
           } else {
             queryInput.placeholder = "例如: single atom NiO carbon nitride photocatalytic hydrogen";
           }
-          if (!cs.ai4scholar_api_key?.configured) {
-            hintText.textContent = "使用 AI4Scholar 通道需先配置 AI4Scholar API Key。";
-            hintBox.classList.remove("hidden");
-          } else {
-            hintBox.classList.add("hidden");
-          }
         } else if (val.startsWith("serper:")) {
-          if (extKeyLinkBtn) {
-            extKeyLinkBtn.dataset.url = "https://serper.dev/api-key";
-            extKeyLinkBtn.textContent = "🔗 获取 Serper Key ↗";
-          }
           if (val === "serper:patents") {
             queryInput.placeholder = "例如: nickel oxide single atom photocatalyst hydrogen";
           } else {
             queryInput.placeholder = "例如: single atom NiO carbon nitride photocatalytic hydrogen";
           }
-          if (!cs.serper_api_key?.configured) {
-            hintText.textContent = "使用 Serper 通道需先配置 Serper API Key（或切换上方 AI4Scholar 通道）。";
-            hintBox.classList.remove("hidden");
-          } else {
-            hintBox.classList.add("hidden");
-          }
         } else if (val.startsWith("exa:")) {
-          if (extKeyLinkBtn) {
-            extKeyLinkBtn.dataset.url = "https://dashboard.exa.ai/api-keys";
-            extKeyLinkBtn.textContent = "🔗 获取 Exa Key ↗";
-          }
           queryInput.placeholder = "支持直接用自然语言或中文描述，如：NiOx单原子助催化剂光催化析氢的近三年研究";
-          if (!cs.exa_api_key?.configured) {
-            hintText.textContent = "使用 Exa AI 语义检索需先配置 Exa API Key。";
-            hintBox.classList.remove("hidden");
-          } else {
-            hintBox.classList.add("hidden");
-          }
         }
       }
 
-      const API_KEY_ITEMS = [
-        { key: "sciverse_api_key", label: "SciVerse", badgeId: "badgeSciverseKey", inputId: "cfgSciverseKey", url: "https://sciverse.space" },
-        { key: "ai4scholar_api_key", label: "AI4Scholar", badgeId: "badgeAi4scholarKey", inputId: "cfgAi4scholarKey", url: "https://ai4scholar.net" },
-        { key: "mineru_api_token", label: "MinerU", badgeId: "badgeMineruToken", inputId: "cfgMineruToken", url: "https://mineru.net/apiManage/token" },
-        { key: "easyscholar_secret_key", label: "easyScholar", badgeId: "badgeEasyscholarKey", inputId: "cfgEasyscholarKey", url: "https://www.easyscholar.cc" },
-        { key: "polite_email", label: "礼貌邮箱", badgeId: "badgePoliteEmail", inputId: "cfgPoliteEmail", url: "https://unpaywall.org/products/api", isEmail: true },
-        { key: "serper_api_key", label: "Serper", badgeId: "badgeSerperKey", inputId: "cfgSerperKey", url: "https://serper.dev/api-key" },
-        { key: "exa_api_key", label: "Exa", badgeId: "badgeExaKey", inputId: "cfgExaKey", url: "https://dashboard.exa.ai/api-keys" },
-        { key: "semantic_scholar_api_key", label: "S2 Key", badgeId: "badgeS2Key", inputId: "cfgS2Key", url: "https://www.semanticscholar.org/product/api#api-key-form" },
-        { key: "openalex_api_key", label: "OpenAlex Key", badgeId: "badgeOpenalexKey", inputId: "cfgOpenalexKey", url: "https://openalex.org/settings/api" }
+      // Status keys come from open_panel. Fields are the public save_config arguments.
+      const API_FIELDS = [
+        { id: "SciverseKey", key: "sciverse_api_key", field: "sciverseApiKey", label: "SciVerse", channel: "sciverse",
+          description: "全文语义检索、原文与 Paper Schema", url: "https://sciverse.space" },
+        { id: "Ai4scholarKey", key: "ai4scholar_api_key", field: "ai4scholarApiKey", label: "AI4Scholar", channel: "ai4s",
+          description: "S2、谷歌学术、专利、PubMed 与科研绘图", url: "https://ai4scholar.net" },
+        { id: "EasyscholarKey", key: "easyscholar_secret_key", field: "easyscholarSecretKey", label: "easyScholar",
+          description: "期刊分区、IF、CCF 与预警", url: "https://www.easyscholar.cc", stripSpaces: true },
+        { id: "PoliteEmail", key: "polite_email", field: "politeEmail", label: "联系邮箱", isEmail: true,
+          description: "Polite Pool 与 Unpaywall", url: "https://unpaywall.org/products/api" },
+        { id: "SerperKey", key: "serper_api_key", field: "serperApiKey", label: "Serper", channel: "serper",
+          description: "谷歌学术与专利备选通道", url: "https://serper.dev/api-key" },
+        { id: "ExaKey", key: "exa_api_key", field: "exaApiKey", label: "Exa", channel: "exa",
+          description: "自然语言语义检索", url: "https://dashboard.exa.ai/api-keys" },
+        { id: "S2Key", key: "semantic_scholar_api_key", field: "s2ApiKey", label: "Semantic Scholar",
+          description: "提高检索配额", url: "https://www.semanticscholar.org/product/api#api-key-form" },
+        { id: "OpenalexKey", key: "openalex_api_key", field: "openalexApiKey", label: "OpenAlex",
+          description: "提高检索配额", url: "https://openalex.org/settings/api" },
+        { id: "MineruToken", key: "mineru_api_token", field: "mineruApiToken", label: "MinerU", channel: "mineru",
+          description: "PDF、PPTX 与教材解析", url: "https://mineru.net/apiManage/token", credential: "Token" }
       ];
+      const SECRET_FIELDS = API_FIELDS.filter(item => !item.isEmail);
+      const CONFIG_SOURCES = { panel: "面板自定义已生效", userConfig: "插件设置已生效", systemEnv: "系统环境变量已生效" };
+
+      function extendedProvider(value) {
+        return API_FIELDS.find(item => item.channel && value.startsWith(item.channel + ":"));
+      }
+
+      // Build once. Refreshing status must preserve focus, manual edits and visibility.
+      document.getElementById("apiFields").innerHTML = API_FIELDS.map(item => {
+        const id = "cfg" + item.id;
+        const credential = item.credential || "Key";
+        const placeholder = item.isEmail ? "researcher@example.org" : `输入 ${item.label} ${credential}`;
+        return `<div class="field">
+          <div class="field-label-row">
+            <label for="${id}">${item.label} · ${item.description}</label>
+            <div class="field-meta-row">
+              <span id="badge${item.id}" class="pill static"></span>
+              <button type="button" class="api-link-btn api-get-link-btn" data-target-input="${id}" data-url="${item.url}"
+                title="${item.url}">${item.isEmail ? "礼貌池说明" : "获取 " + credential} ↗</button>
+            </div>
+          </div>
+          <div class="api-input-group">
+            <input id="${id}" type="${item.isEmail ? "text" : "password"}" class="${item.isEmail ? "" : "api-secret-input"}"
+              data-default-placeholder="${placeholder}" placeholder="${placeholder}" autocomplete="off" spellcheck="false" />
+            ${item.isEmail ? "" : `<button type="button" class="btn sm api-vis-btn" data-target="${id}"
+              aria-controls="${id}" aria-pressed="false" title="显示或隐藏新输入的密钥">👁 预览</button>`}
+          </div>
+        </div>`;
+      }).join("");
 
       function cleanPastedSecretValue(raw, stripAllWhitespace = false) {
         if (typeof raw !== "string") return "";
@@ -3705,7 +3600,7 @@
         if (btnEl) {
           btnEl.classList.toggle("active", Boolean(showPlain));
           btnEl.textContent = showPlain ? "🙈 隐藏" : "👁 预览";
-          btnEl.title = showPlain ? "点击恢复加密隐藏展示" : "点击切换明文预览 / 加密隐藏（默认加密显示）";
+          btnEl.setAttribute("aria-pressed", String(showPlain));
         }
         return Boolean(showPlain);
       }
@@ -3718,12 +3613,11 @@
         const showPlain = curType === "password";
         setApiInputVisibility(inputEl, btnEl, showPlain);
         if (showPlain && !inputEl.value) {
-          const itemMeta = API_KEY_ITEMS.find((it) => it.inputId === targetId);
+          const itemMeta = API_FIELDS.find(it => "cfg" + it.id === targetId);
           const st = itemMeta ? state.panelData?.configStatus?.[itemMeta.key] : null;
           if (st?.configured) {
-            const srcMap = { panel: "面板自定义已生效", userConfig: "插件设置已生效", systemEnv: "系统环境变量已生效" };
             showBanner(
-              `🔒 ${itemMeta.label} 当前已生效密钥脱敏摘要：${st.masked || "••••••••"}（来源：${srcMap[st.source] || st.source}）。您新粘贴或输入的密钥现将以明文预览展示。`,
+              `🔒 ${itemMeta.label} 当前已生效密钥脱敏摘要：${st.masked || "••••••••"}（来源：${CONFIG_SOURCES[st.source] || st.source}）。您新粘贴或输入的密钥现将以明文预览展示。`,
               "info"
             );
           }
@@ -3743,61 +3637,50 @@
         const url = e.currentTarget?.dataset?.url;
         if (url) await openExternalUrl(url);
       });
-      onAction(document.getElementById("btnGetMineruTokenLink"), "click", async (e) => {
-        const url = e.currentTarget?.dataset?.url || "https://mineru.net/apiManage/token";
-        await openExternalUrl(url);
+      const mineru = API_FIELDS.find(item => item.channel === "mineru");
+      onAction(document.getElementById("btnGetMineruTokenLink"), "click", () => openExternalUrl(mineru.url));
+
+      function setConfigOpen(open, focusId) {
+        document.getElementById("configPanel").classList.toggle("hidden", !open);
+        document.querySelectorAll("[data-cfg-pill]").forEach(btn => btn.setAttribute("aria-expanded", String(open)));
+        if (!open) resetAllApiInputsToMasked();
+        if (focusId) document.getElementById(focusId)?.focus();
+      }
+
+      document.querySelectorAll("[data-cfg-pill]").forEach(btn => {
+        btn.addEventListener("click", () => setConfigOpen(btn.getAttribute("aria-expanded") !== "true"));
       });
       document.getElementById("btnJumpConfigFromSerper").addEventListener("click", () => {
-        document.getElementById("configPanel").classList.remove("hidden");
-        const val = document.getElementById("qExtChannel").value;
-        if (val.startsWith("sciverse:")) document.getElementById("cfgSciverseKey").focus();
-        else if (val.startsWith("ai4s:")) document.getElementById("cfgAi4scholarKey").focus();
-        else if (val.startsWith("exa:")) document.getElementById("cfgExaKey").focus();
-        else document.getElementById("cfgSerperKey").focus();
+        const provider = extendedProvider(document.getElementById("qExtChannel").value);
+        if (provider) setConfigOpen(true, "cfg" + provider.id);
       });
 
       function renderStatusStrip(data) {
         const cs = data?.configStatus || {};
-        const strip = document.getElementById("statusStrip");
-        const pyOk = cs.python_runtime?.configured !== false;
-
-        const keyItems = API_KEY_ITEMS;
-        const configuredCount = keyItems.filter((it) => cs[it.key]?.configured).length;
-
         const zOnline = Boolean(cs.zotero_local?.online);
-        strip.innerHTML = `
-          ${!pyOk ? `<span class="pill err" data-cfg-pill="1" title="未检测到 Python 3.10+">⚠ 缺少Python</span>` : ""}
-          <span class="pill ok" data-cfg-pill="1" title="点击查看各数据源 API 状态">🟢 检索源就绪 (${configuredCount}/${keyItems.length} Key)</span>
-          <span class="pill ${zOnline ? "ok" : ""}" data-cfg-pill="1" title="本机 Zotero 桌面端连接状态">📚 Zotero: ${zOnline ? "已连接" : "未启动"}</span>
-          <span class="pill info" id="btnToggleConfig">⚙ 设置</span>
-        `;
-
-        strip.querySelectorAll("[data-cfg-pill], #btnToggleConfig").forEach((el) => {
-          el.addEventListener("click", () => {
-            const cfgPanel = document.getElementById("configPanel");
-            const willHide = !cfgPanel.classList.contains("hidden");
-            cfgPanel.classList.toggle("hidden");
-            if (willHide) resetAllApiInputsToMasked();
-          });
-        });
+        const configuredCount = API_FIELDS.filter(it => cs[it.key]?.configured).length;
+        document.getElementById("pythonStatus").classList.toggle("hidden", cs.python_runtime?.configured !== false);
+        document.getElementById("apiStatus").textContent = `已配置 ${configuredCount}/${API_FIELDS.length}`;
+        const zotero = document.getElementById("zoteroStatus");
+        zotero.textContent = zOnline ? "Zotero 已连接" : "Zotero 未连接";
+        zotero.classList.toggle("ok", zOnline);
 
         // Update inline field badges and placeholders inside #configPanel (no duplicate status strip!)
-        const srcMap = { panel: "面板自定义已生效", userConfig: "插件设置已生效", systemEnv: "系统环境变量已生效" };
-        for (const it of keyItems) {
+        for (const it of API_FIELDS) {
           const st = cs[it.key] || {};
-          const badgeEl = document.getElementById(it.badgeId);
-          const inputEl = document.getElementById(it.inputId);
+          const badgeEl = document.getElementById("badge" + it.id);
+          const inputEl = document.getElementById("cfg" + it.id);
           if (badgeEl) {
             badgeEl.className = `pill static ${st.configured ? "ok" : ""}`;
-            badgeEl.textContent = st.configured ? `✓ ${srcMap[st.source] || "已就绪"}` : "未配置";
+            badgeEl.textContent = st.configured ? `✓ ${CONFIG_SOURCES[st.source] || "已就绪"}` : "未配置";
           }
           if (inputEl && !it.isEmail) {
             const defaultPh =
               inputEl.dataset?.defaultPlaceholder ||
               inputEl.getAttribute("data-default-placeholder") ||
-              "粘贴或输入密钥（默认加密展示）";
+              "粘贴或输入密钥（默认遮蔽）";
             const nextPh = st.configured
-              ? `✅ 已配置 (${st.masked || "••••••••"} · ${srcMap[st.source] || "已就绪"}) — 粘贴新值可覆盖`
+              ? `✅ 已配置 (${st.masked || "••••••••"} · ${CONFIG_SOURCES[st.source] || "已就绪"}) — 粘贴新值可覆盖`
               : defaultPh;
             inputEl.placeholder = nextPh;
             inputEl.setAttribute("placeholder", nextPh);
@@ -7829,8 +7712,7 @@
       });
 
       document.getElementById("btnCloseConfig").addEventListener("click", () => {
-        document.getElementById("configPanel").classList.add("hidden");
-        resetAllApiInputsToMasked();
+        setConfigOpen(false, "btnToggleConfig");
       });
 
       document.querySelectorAll(".api-get-link-btn").forEach((btn) => {
@@ -7862,17 +7744,18 @@
         });
       });
 
-      document.querySelectorAll(".api-secret-input").forEach((inp) => {
+      SECRET_FIELDS.forEach(item => {
+        const inp = document.getElementById("cfg" + item.id);
         inp.addEventListener("paste", (e) => {
           const pasted = e.clipboardData?.getData?.("text");
           if (typeof pasted === "string" && pasted) {
             e.preventDefault();
-            inp.value = cleanPastedSecretValue(pasted, inp.id === "cfgEasyscholarKey");
+            inp.value = cleanPastedSecretValue(pasted, item.stripSpaces);
           }
         });
         inp.addEventListener("change", () => {
           if (inp.value) {
-            inp.value = cleanPastedSecretValue(inp.value, inp.id === "cfgEasyscholarKey");
+            inp.value = cleanPastedSecretValue(inp.value, item.stripSpaces);
           }
         });
       });
@@ -7880,37 +7763,17 @@
       onAction(document.getElementById("btnSaveConfig"), "click", async (e) => {
         const exportSubdir = getChosenSaveDir();
         const doc2mdSubdir = document.getElementById("cfgDoc2mdSubdirInput")?.value?.trim() || getChosenDoc2mdSaveDir();
-        const sciverseVal = cleanPastedSecretValue(document.getElementById("cfgSciverseKey").value);
-        const ai4scholarVal = cleanPastedSecretValue(document.getElementById("cfgAi4scholarKey").value);
-        const mineruVal = cleanPastedSecretValue(document.getElementById("cfgMineruToken")?.value || "");
-        const easyscholarVal = cleanPastedSecretValue(document.getElementById("cfgEasyscholarKey").value, true);
-        const openalexVal = cleanPastedSecretValue(document.getElementById("cfgOpenalexKey").value);
-        const s2Val = cleanPastedSecretValue(document.getElementById("cfgS2Key").value);
-        const exaVal = cleanPastedSecretValue(document.getElementById("cfgExaKey").value);
-        const serperVal = cleanPastedSecretValue(document.getElementById("cfgSerperKey").value);
-
-        document.getElementById("cfgSciverseKey").value = sciverseVal;
-        document.getElementById("cfgAi4scholarKey").value = ai4scholarVal;
-        if (document.getElementById("cfgMineruToken")) document.getElementById("cfgMineruToken").value = mineruVal;
-        document.getElementById("cfgEasyscholarKey").value = easyscholarVal;
-        document.getElementById("cfgOpenalexKey").value = openalexVal;
-        document.getElementById("cfgS2Key").value = s2Val;
-        document.getElementById("cfgExaKey").value = exaVal;
-        document.getElementById("cfgSerperKey").value = serperVal;
-
+        const fields = {};
+        for (const item of API_FIELDS) {
+          const input = document.getElementById("cfg" + item.id);
+          if (!item.isEmail) input.value = cleanPastedSecretValue(input.value, item.stripSpaces);
+          fields[item.field] = input.value;
+        }
         resetAllApiInputsToMasked();
         await callTool(
           "save_config",
           {
-            politeEmail: document.getElementById("cfgPoliteEmail").value,
-            sciverseApiKey: sciverseVal,
-            ai4scholarApiKey: ai4scholarVal,
-            mineruApiToken: mineruVal,
-            easyscholarSecretKey: easyscholarVal,
-            openalexApiKey: openalexVal,
-            s2ApiKey: s2Val,
-            exaApiKey: exaVal,
-            serperApiKey: serperVal,
+            ...fields,
             zoteroUrl: document.getElementById("cfgZoteroUrl").value,
             exportSubdir,
             doc2mdSubdir
@@ -7922,13 +7785,13 @@
           document.getElementById("doc2mdSaveDirInput").value = doc2mdSubdir;
           updateDoc2mdOutputPreview();
         }
-        showBanner("✅ 设置已保存并立即生效（API 密钥已默认加密隐藏，可点击「👁 预览」核对）！", "success");
+        showBanner("✅ 设置已保存并立即生效（新输入的密钥已遮蔽，可点击「👁 预览」核对）！", "success");
       });
 
       onAction(document.getElementById("btnClearSavedKeys"), "click", async (e) => {
         await callTool(
           "save_config",
-          { clearKeys: ["openalexApiKey", "s2ApiKey", "exaApiKey", "serperApiKey", "easyscholarSecretKey", "ai4scholarApiKey", "sciverseApiKey", "mineruApiToken"] },
+          { clearKeys: SECRET_FIELDS.map(item => item.field) },
           "正在重置面板自定义 Key...",
           e.currentTarget
         );
@@ -8426,8 +8289,7 @@
         updateDoc2mdOutputPreview();
       });
       document.getElementById("btnJumpConfigFromDoc2md")?.addEventListener("click", () => {
-        document.getElementById("configPanel")?.classList.remove("hidden");
-        document.getElementById("cfgMineruToken")?.focus();
+        setConfigOpen(true, "cfg" + mineru.id);
       });
       document.getElementById("btnSwitchLocalFastEngine")?.addEventListener("click", () => {
         const engSel = document.getElementById("doc2mdEngineSelect");
