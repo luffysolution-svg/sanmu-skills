@@ -14,7 +14,7 @@ from pathlib import Path, PureWindowsPath
 from markdown_it import MarkdownIt
 
 from build_support import contained, relative_name
-from normalize_math import scan_math
+from markdown_resources import scan_math
 
 
 _TYPES = {'text', 'body_text', 'page_footnote', 'equation'}

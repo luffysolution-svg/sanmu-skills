@@ -76,6 +76,21 @@ class MathTests(unittest.TestCase):
         self.assertNotIn('$code$', masked)
         self.assertNotIn('$alt$', masked)
 
+    def test_math_and_resources_keep_original_offsets_and_ignore_each_other(self):
+        from markdown_resources import mask_math, parse_resources
+        source = ('---\r\ntitle: $metadata$\r\n---\r\n'
+                  '[ref]: img/$file$.png\r\n\r\n![plot $alt$][ref]\r\n'
+                  r'$\text{![internal](math.png)} + x$' + '\r\n'
+                  '[[notes/$wiki$]] and $bad\r\n')
+        spans, errors = scan_math(source)
+        self.assertEqual([s.body for s in spans], [r'\text{![internal](math.png)} + x'])
+        self.assertEqual([(e['offset'], e['line']) for e in errors], [(source.index('$bad'), 8)])
+        masked = mask_math(source)
+        self.assertEqual(len(masked), len(source))
+        self.assertEqual(masked.count('\r\n'), source.count('\r\n'))
+        self.assertNotIn('math.png', masked)
+        self.assertEqual([r.destination for r in parse_resources(source)], ['img/$file$.png', 'notes/$wiki$'])
+
     def test_adjacent_inline_formulas_do_not_open_display(self):
         spans, errors = scan_math(r'$z_{+}\\nu_{+} =$$|z_{-}|\\nu_{-}$ 的关系')
         self.assertEqual(errors, [])

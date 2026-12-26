@@ -44,7 +44,6 @@ class Client:
         self.clock = clock or time.monotonic
         shared = (opener is None and sleep is None and clock is None) if shared_rate_limit is None else shared_rate_limit
         self.rate_limiter = rate_limiter or RateLimiter(shared=shared, clock=clock, sleep=self.sleep)
-        self.last = {}
         self.raw = []
 
     def wait(self, source, key=None, interval=None, max_wait=10.0):
@@ -76,10 +75,6 @@ class Client:
             return max(0.0, (date - datetime.now(timezone.utc)).total_seconds())
         except (ValueError, TypeError, OverflowError, AttributeError):
             return 1.0
-
-    def post_serper(self, mode, payload):
-        from _serper import post
-        return post(self, mode, payload)
 
     def contact_email(self, source):
         preferred = {"openalex": "OPENALEX_EMAIL", "crossref": "CROSSREF_EMAIL",

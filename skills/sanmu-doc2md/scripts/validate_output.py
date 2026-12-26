@@ -37,10 +37,10 @@ try:
 except ImportError:
     Image = None
 
-from normalize_math import MATH_SPAN, paren_issues, scan_math, protected_markdown
+from normalize_math import paren_issues
 from portable_paths import safe_path as _safe_path, walk_files, read_text
 from markdown_resources import (parse_resources, resolve_resource, check_anchor,
-                                markdown_parser, mask_math)
+                                markdown_parser, mask_math, protected_markdown, scan_math)
 
 # 不该出现在交付内容里的编辑痕迹
 LEAK_PATTERNS = [

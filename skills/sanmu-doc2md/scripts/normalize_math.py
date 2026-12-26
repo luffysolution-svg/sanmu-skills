@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Conservative LaTeX normalization and shared Markdown math scanning.
+"""Conservative LaTeX normalization over shared Markdown source spans.
 
 Ambiguous OCR (unknown commands, multiple/truncated tags) is preserved for
 source review. Parsing/compilation can detect errors, not certify accuracy.
@@ -7,11 +7,13 @@ source review. Parsing/compilation can detect errors, not certify accuracy.
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
 import re
-import sys
-from console_output import safe_print as print
 from pathlib import Path
+
+from console_output import safe_print as print
+# Keep the historical scanner imports available for consumers of this script.
+from markdown_resources import (TEXT_GROUP, MathSpan, escaped, group_end, mask_math,
+                                protected_markdown, protected_ranges, scan_math)
 
 CJK = r'\u4e00-\u9fff'
 GREEK = {
@@ -25,210 +27,6 @@ MISC = {r'\circ': '°', r'\times': '×', r'\cdot': '·', r'\pm': '±', r'\approx
         r'\geq': '≥', r'\leq': '≤', r'\infty': '∞', r'\sim': '∼', r'\rightarrow': '→'}
 # Match a COMPLETE control word; never split a prefix of a valid macro.
 STUCK_COMMANDS = re.compile(r'\\(?:vert(?:Hg|[A-Za-z])|cdotkg)(?![A-Za-z])')
-TEXT_GROUP = re.compile(r'\\(?:text[a-zA-Z]*|mbox|hbox|operatorname)\*?\s*\{')
-
-
-def escaped(text: str, index: int) -> bool:
-    start = index
-    while start and text[start - 1] == '\\':
-        start -= 1
-    return (index - start) % 2 == 1
-
-
-def group_end(text: str, start: int) -> int | None:
-    """Exclusive end of a balanced brace/bracket/parenthesis group."""
-    closing = {'{': '}', '[': ']', '(': ')'}[text[start]]
-    depth = 1
-    for pos in range(start + 1, len(text)):
-        if escaped(text, pos):
-            continue
-        if text[pos] == text[start]:
-            depth += 1
-        elif text[pos] == closing:
-            depth -= 1
-            if not depth:
-                return pos + 1
-    return None
-
-
-def _block_ranges(text: str) -> list[tuple[int, int]]:
-    from markdown_resources import code_ranges, _reference_definitions
-    return sorted(code_ranges(text) + [(m.start(), m.end()) for m in _reference_definitions(text)])
-
-
-def _protected_end(text: str, pos: int) -> int | None:
-    if escaped(text, pos):
-        return None
-    wiki = re.match(r'!?\[\[[^\n]+?\]\]', text[pos:])
-    if wiki:
-        return pos + wiki.end()
-    if text[pos] == '`':
-        run = re.match(r'`+', text[pos:])[0]
-        end = re.search(r'(?<!`)`{' + str(len(run)) + r'}(?!`)', text[pos + len(run):])
-        if end:
-            return pos + len(run) + end.end()
-    if text.startswith('![', pos):
-        end = group_end(text, pos + 1)
-        if end:
-            if end < len(text) and text[end] in '([':
-                return group_end(text, end) or end
-            return end
-    # Link destinations and HTML attributes are not formula content.
-    if text.startswith('](', pos):
-        return group_end(text, pos + 1)
-    if text[pos] == '<':
-        raw = re.match(r'<(pre|code|script|style)\b[^>]*>', text[pos:], re.I)
-        if raw:
-            end = re.search(r'</' + raw[1] + r'\s*>', text[pos + raw.end():], re.I)
-            return pos + raw.end() + end.end() if end else len(text)
-        if text.startswith('<!--', pos):
-            end = text.find('-->', pos + 4)
-            return end + 3 if end >= 0 else len(text)
-        tag = re.match(r'<(?:/?[A-Za-z][^>]*|https?://[^>]*|[^\s<>]+@[^\s<>]+)>', text[pos:])
-        if tag:
-            return pos + tag.end()
-    return None
-
-
-def protected_markdown(text: str) -> str:
-    """Blank non-prose regions, preserving length/newlines for diagnostics.
-
-    Includes code, image alt/destinations and HTML tags. Math remains intact;
-    use scan_math on the ORIGINAL text to locate complete math spans.
-    """
-    masked = list(text)
-    ranges = _block_ranges(text)
-    block_index, pos = 0, 0
-    while pos < len(text):
-        while block_index < len(ranges) and ranges[block_index][1] <= pos:
-            block_index += 1
-        if block_index < len(ranges) and ranges[block_index][0] <= pos:
-            end = ranges[block_index][1]
-        else:
-            end = _protected_end(text, pos)
-        if end:
-            for index in range(pos, end):
-                if text[index] not in '\r\n':
-                    masked[index] = ' '
-            pos = end
-        else:
-            pos += 1
-    return ''.join(masked)
-
-
-@dataclass(frozen=True)
-class MathSpan:
-    source: str
-    begin: int
-    stop: int
-    delimiter: str
-
-    @property
-    def display(self) -> bool:
-        return self.delimiter in ('$$', r'\[')
-
-    @property
-    def body(self) -> str:
-        width = len(self.delimiter)
-        return self.source[self.begin + width:self.stop - width]
-
-    def start(self) -> int:
-        return self.begin
-
-    def end(self) -> int:
-        return self.stop
-
-    def group(self, index: int = 0) -> str:
-        if index != 0:
-            raise IndexError(index)
-        return self.source[self.begin:self.stop]
-
-
-def scan_math(text: str) -> tuple[list[MathSpan], list[dict]]:
-    """Scan once, ignoring code, image alt/destinations and escaped dollars.
-
-    Inline math cannot cross lines or protected Markdown. LaTeX text groups
-    are opaque: their internal $ and \\(…\\) do not close outer math.
-    """
-    spans, issues = [], []
-    blocks = _block_ranges(text)
-    block_index, pos = 0, 0
-    while pos < len(text):
-        while block_index < len(blocks) and blocks[block_index][1] <= pos:
-            block_index += 1
-        if block_index < len(blocks) and blocks[block_index][0] <= pos:
-            pos = blocks[block_index][1]
-            continue
-        protected = _protected_end(text, pos)
-        if protected:
-            pos = protected
-            continue
-        delimiter = None
-        if not escaped(text, pos):
-            if text.startswith('$$', pos):
-                delimiter = '$$'
-            elif text[pos] == '$':
-                delimiter = '$'
-            elif text.startswith((r'\(', r'\['), pos):
-                delimiter = text[pos:pos + 2]
-        if delimiter is None:
-            pos += 1
-            continue
-        closing = {r'\(': r'\)', r'\[': r'\]'}.get(delimiter, delimiter)
-        cursor = pos + len(delimiter)
-        inner_block_index = block_index
-        found = False
-        while cursor < len(text):
-            while inner_block_index < len(blocks) and blocks[inner_block_index][1] <= cursor:
-                inner_block_index += 1
-            if delimiter in ('$', r'\(') and text[cursor] in '\r\n':
-                break
-            if inner_block_index < len(blocks) and blocks[inner_block_index][0] <= cursor < blocks[inner_block_index][1]:
-                block_start = blocks[inner_block_index][0]
-                fenced = re.match(r' {0,3}(?:`{3,}|~{3,})', text[block_start:])
-                if delimiter not in ('$$', r'\[') or fenced:
-                    break
-            # Only text-mode groups can contain inner math dollar delimiters.
-            group = TEXT_GROUP.match(text, cursor)
-            if group and not escaped(text, cursor):
-                end = group_end(text, group.end() - 1)
-                if end:
-                    cursor = end
-                    continue
-            if not escaped(text, cursor) and text.startswith(closing, cursor):
-                stop = cursor + len(closing)
-                spans.append(MathSpan(text, pos, stop, delimiter))
-                pos, found = stop, True
-                break
-            if text[cursor] == '`' and _protected_end(text, cursor):
-                break
-            cursor += 1
-        if not found:
-            issues.append({'offset': pos, 'line': text.count('\n', 0, pos) + 1,
-                           'error': f'Unpaired math delimiter {delimiter}; Agent must review source',
-                           'tex': text[pos:pos + 100]})
-            pos += len(delimiter)
-    return spans, issues
-
-
-class _MathPattern:
-    """Compatibility interface for callers formerly using regex MATH_SPAN."""
-    def __init__(self, inline: bool = False):
-        self.inline = inline
-
-    def finditer(self, text: str):
-        return iter(s for s in scan_math(text)[0] if not self.inline or not s.display)
-
-    def sub(self, replacement, text: str) -> str:
-        result, cursor = [], 0
-        for span in self.finditer(text):
-            result.extend((text[cursor:span.start()], replacement(span) if callable(replacement) else replacement))
-            cursor = span.end()
-        return ''.join(result) + text[cursor:]
-
-
-MATH_SPAN = _MathPattern()
-INLINE_MATH = _MathPattern(inline=True)
 
 
 def _fix_stuck_commands(text: str) -> str:
@@ -238,15 +36,6 @@ def _fix_stuck_commands(text: str) -> str:
             return r'\vert ' + s[5:]
         return r'\cdot kg'
     return STUCK_COMMANDS.sub(_repl, text)
-
-
-def _dedup_tags(text: str) -> str:
-    """Ambiguous tags must survive unchanged for source review."""
-    return text
-
-
-def _fix_arrows_and_tags(text: str) -> str:
-    return text
 
 
 def normalize_math(text: str) -> str:
@@ -307,7 +96,7 @@ def normalize_math(text: str) -> str:
             continue
         out.append(text[pos])
         pos += 1
-    return _dedup_tags(''.join(out))
+    return ''.join(out)
 
 
 def _math_skeleton(body: str, include_text: bool = False) -> str:
@@ -340,9 +129,6 @@ def fix_inline_parens(text: str) -> str:
     spans = scan_math(text)[0]
     for index, span in enumerate(spans):
         prose, body = text[cursor:span.start()], span.body
-        after = text[span.end():].split('\n', 1)[0]
-        after = MATH_SPAN.sub('', after)
-        after = after.split('`', 1)[0]
         prefix, suffix = '', ''
         skeleton = _math_skeleton(body)
         visible = _math_skeleton(body, include_text=True)
@@ -358,9 +144,11 @@ def fix_inline_parens(text: str) -> str:
                         body = body[:-1].rstrip()
                         break
                 if body.startswith(opening) and skeleton.count(opening) == skeleton.count(closing) + 1:
+                    line_tail = text[span.end():].split('\n', 1)[0]
+                    after = mask_math(line_tail).split('`', 1)[0]
                     has_mate = bool(re.match(r'[^$\n`]*?' + re.escape(closing) + '|' + r'[^$\n`]*?' + re.escape(full_close), after))
                     if not has_mate:
-                        line_tail = text[span.end():].split('\n', 1)[0].split('`', 1)[0]
+                        line_tail = line_tail.split('`', 1)[0]
                         for other_span in spans[index + 1:]:
                             if other_span.start() > span.end() + len(line_tail):
                                 break
@@ -467,7 +255,6 @@ def normalize_prose_brackets(text: str) -> str:
     Prevents Markdown/Obsidian link parser from intercepting explanatory brackets containing
     math or Chinese text, while preserving actual Markdown links, images, footnotes, and citations.
     """
-    from markdown_resources import protected_ranges
     ranges = protected_ranges(text)
     math = scan_math(text)[0]
     protected = [False] * len(text)

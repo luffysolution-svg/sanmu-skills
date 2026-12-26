@@ -28,9 +28,9 @@ from urllib.parse import quote, unquote
 
 from console_output import safe_print as print
 
-from normalize_math import scan_math, math_issues
+from normalize_math import math_issues
 from portable_paths import safe_path, read_text
-from markdown_resources import markdown_parser, parse_resources, resolve_resource, anchor_ids
+from markdown_resources import markdown_parser, parse_resources, resolve_resource, anchor_ids, scan_math
 CDN = 'https://cdn.jsdelivr.net/npm/katex@0.19.0/dist'
 IMAGE_TYPES = {
     '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',

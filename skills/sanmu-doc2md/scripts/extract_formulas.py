@@ -14,7 +14,8 @@ import json
 from pathlib import Path
 from console_output import safe_print as print
 
-from normalize_math import scan_math, math_issues
+from markdown_resources import scan_math
+from normalize_math import math_issues
 
 
 from portable_paths import safe_path as _safe_path, walk_files, read_text, write_text

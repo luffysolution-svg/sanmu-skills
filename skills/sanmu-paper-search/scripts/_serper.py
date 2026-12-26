@@ -334,7 +334,7 @@ def execute(args, client):
         before = len(client.raw)
         data, error = None, None
         try:
-            data = client.post_serper(args.type, payload)
+            data = post(client, args.type, payload)
         except SourceError as exc:
             error = exc
         audit = client.raw[-1] if len(client.raw) > before else {}

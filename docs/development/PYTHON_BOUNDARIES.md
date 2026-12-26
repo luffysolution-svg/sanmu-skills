@@ -1,0 +1,52 @@
+# 科研技能 Python 边界与决策
+
+适用范围为 `skills/sanmu-*/scripts/*.py`。每个技能都能单独打包。宿主、MCP 和独立 CLI 通过参数、退出码、JSON、Markdown 和产物路径与技能交互。宿主挂载、分发约束和版本请查 [PROJECT_MEMORY.md](PROJECT_MEMORY.md)。
+
+## 依赖与所有权
+
+下图按直接依赖合并同一层的叶子节点。箭头由调用方指向提供方。扫描 `import` 和 `from … import`，包括函数体、分支内的导入，计 36 个顶层脚本、74 条包内边。运行时子进程与文件交接另列。
+
+```text
+sanmu-paper-search   11 个脚本，26 条边
+paper_search → _ai4scholar / _epmc / _exa / _sciverse → _easyscholar
+             → _easyscholar / _serper
+以上各模块 → _providers → _rate_limit
+以上各模块（除 _rate_limit 外）→ _core
+fetch_pdf  独立下载 CLI
+
+sanmu-doc2md   19 个脚本，48 条边，以下省去通用 console_output 和 portable_paths
+build_markdown → audit_figures / book_features / build_support / figure_identifiers
+               → research_metadata / markdown_resources / normalize_math
+build_research_document → build_support / research_metadata
+audit_figures → build_support / figure_identifiers
+book_features → build_support / markdown_resources
+research_metadata → figure_identifiers / markdown_resources
+validate_output → book_features / markdown_metadata / markdown_resources / normalize_math
+preview_server → markdown_metadata / markdown_resources / normalize_math
+extract_formulas → markdown_resources / normalize_math
+normalize_math → markdown_resources → markdown_metadata
+zotero_sync → zotero_export / markdown_metadata
+mineru_ocr / doctor  各自独立入口
+
+sanmu-paper-reader   6 个脚本，0 条边
+evidence_tools / topic_tools / benchmark_collector / si_probe / extract_si_figures / crop_subfigures
+```
+
+| 改动入口 | 负责的状态和规则 | 边界 |
+| --- | --- | --- |
+| `paper_search.main`，各源的 `execute` | 命令选择、参数预检、退出码，适配器负责查询构造和上游响应差异 | 先完成输入检查再创建运行目录或调用计费接口 |
+| `_core` | 论文记录、标识、去重与冲突、脱敏、`write_bundle` 和 `check_bundle` | `sanmu-paper-search/v1`。外部数据在进入持久化结果和审计时脱敏 |
+| `_providers.Client`，`_rate_limit.RateLimiter` | 单次任务的环境、请求审计与等待。跨进程记录按来源和凭证摘要分桶，测试可注入本地时钟和传输 | 不传递原始凭证到锁文件。分区缓存由 `_easyscholar` 管理，与限速状态分开 |
+| `mineru_ocr`，构建脚本与 `build_support` | OCR 作业和原始内容、暂存目录、发布与恢复；文档和教材共享构建约束 | 文档产物在磁盘交接。校验、预览与公式导出各有 CLI，`validate_math.cjs` 负责 KaTeX 编译 |
+| `markdown_metadata`，`markdown_resources`，`normalize_math` | 依次负责 YAML 边界、源文本区间与资源定位、公式修复和结构诊断 | 源文本索引按字符，保留换行。保护可重写的正文、识别公式、定位资源分别有不同屏蔽条件 |
+| `zotero_export`，`zotero_sync` | 本地文献库导出、增量同步与状态文件 | 与检索工作台的 JS 端入库和撤销分开 |
+| 阅读技能 | `topic_tools` 生成、校验和查询候选索引，可读文档技能的 `chunks.jsonl`。`evidence_tools` 检查证据台账和来源。其余四个 CLI 分别处理 CSV、SI 文本、图像提取与裁剪 | 仅经文件交换。证据检查与主题切块对路径、正文和章节边界的要求不同。前两者保留纯标准库实现 |
+
+## 已实施的决策
+
+### 1. 按数据的读取方向消除两处隐式循环
+
+- 基线 `51efa09` 上，新增的 AST 测试发现 `_providers ↔ _serper` 与 `normalize_math ↔ markdown_resources`。延迟导入只是拖后触发依赖，增加新公共包则影响独立分发。
+- Serper 的唯一转发调用改由适配器直接调用本模块的 `post`。客户端仍注入传输、日志和脱敏。删除无消费者的 `Client.last`，限速状态由 `RateLimiter` 独占。保留计费 POST 只发一次的行为。
+- Markdown 扫描器、保护范围、Wiki 链接识别统一在 `markdown_resources`。预览、提取、校验、教材索引和归一化直接从此处导入。已有 Python 调用方仍可从 `normalize_math` 导入 `scan_math`、`MathSpan` 和 `protected_markdown`，它们指向相同对象。删除未对外声明的正则模拟器和两处原样返回的修复函数。仅确需寻找括号时屏蔽后续公式，避免为每条普通公式重新解析行尾。
+- 验证包含 13 种 Serper 路由、CRLF 下的公式与资源互斥、跨行异常偏移。用 15 组输入两两拼接，对照基线 225 例，检查归一化文本、保护范围和资源列表。AST 守卫位于 [test_skill_dependencies.py](../../tests/sanmu-paper-search/test_skill_dependencies.py)，随检索离线测试运行。它检查当前平铺模块名，无运行时导入，不覆盖动态装载或子进程。

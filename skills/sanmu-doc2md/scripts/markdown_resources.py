@@ -15,6 +15,10 @@ from urllib.parse import unquote, urlsplit
 from portable_paths import safe_path, walk_files, read_text
 
 
+TEXT_GROUP = re.compile(r'\\(?:text[a-zA-Z]*|mbox|hbox|operatorname)\*?\s*\{')
+WIKI_LINK = re.compile(r'(!?)\[\[([^\n]+?)\]\]')
+
+
 def markdown_parser():
     try:
         from markdown_it import MarkdownIt
@@ -24,7 +28,7 @@ def markdown_parser():
     parser = MarkdownIt('commonmark', {'html': True}).enable('table').use(footnote_plugin, move_to_end=False)
 
     def wiki(state, silent):
-        match = re.match(r'(!?)\[\[([^\n]+?)\]\]', state.src[state.pos:])
+        match = WIKI_LINK.match(state.src, state.pos)
         if not match:
             return False
         if not silent:
@@ -32,7 +36,7 @@ def markdown_parser():
             target, _, alias = match[2].partition('|')
             token.attrs = {'src' if match[1] else 'href': target}
             token.content = alias or target
-        state.pos += match.end()
+        state.pos = match.end()
         return True
 
     parser.inline.ruler.before('image', 'obsidian_wiki', wiki)
@@ -96,9 +100,190 @@ def _reference_definitions(text):
     return list(re.finditer(pattern, text))
 
 
+def escaped(text: str, index: int) -> bool:
+    start = index
+    while start and text[start - 1] == '\\':
+        start -= 1
+    return (index - start) % 2 == 1
+
+
+def group_end(text: str, start: int) -> int | None:
+    """Exclusive end of a balanced brace/bracket/parenthesis group."""
+    closing = {'{': '}', '[': ']', '(': ')'}[text[start]]
+    depth = 1
+    for pos in range(start + 1, len(text)):
+        if escaped(text, pos):
+            continue
+        if text[pos] == text[start]:
+            depth += 1
+        elif text[pos] == closing:
+            depth -= 1
+            if not depth:
+                return pos + 1
+    return None
+
+
+def _block_ranges(text: str) -> list[tuple[int, int]]:
+    return sorted(code_ranges(text) + [(m.start(), m.end()) for m in _reference_definitions(text)])
+
+
+def _protected_end(text: str, pos: int) -> int | None:
+    if escaped(text, pos):
+        return None
+    wiki = WIKI_LINK.match(text, pos)
+    if wiki:
+        return wiki.end()
+    if text[pos] == '`':
+        run = re.match(r'`+', text[pos:])[0]
+        end = re.search(r'(?<!`)`{' + str(len(run)) + r'}(?!`)', text[pos + len(run):])
+        if end:
+            return pos + len(run) + end.end()
+    if text.startswith('![', pos):
+        end = group_end(text, pos + 1)
+        if end:
+            if end < len(text) and text[end] in '([':
+                return group_end(text, end) or end
+            return end
+    # Link destinations and HTML attributes are not formula content.
+    if text.startswith('](', pos):
+        return group_end(text, pos + 1)
+    if text[pos] == '<':
+        raw = re.match(r'<(pre|code|script|style)\b[^>]*>', text[pos:], re.I)
+        if raw:
+            end = re.search(r'</' + raw[1] + r'\s*>', text[pos + raw.end():], re.I)
+            return pos + raw.end() + end.end() if end else len(text)
+        if text.startswith('<!--', pos):
+            end = text.find('-->', pos + 4)
+            return end + 3 if end >= 0 else len(text)
+        tag = re.match(r'<(?:/?[A-Za-z][^>]*|https?://[^>]*|[^\s<>]+@[^\s<>]+)>', text[pos:])
+        if tag:
+            return pos + tag.end()
+    return None
+
+
+def protected_markdown(text: str) -> str:
+    """Blank non-prose regions, preserving length/newlines for diagnostics.
+
+    Includes code, image alt/destinations and HTML tags. Math remains intact;
+    use scan_math on the ORIGINAL text to locate complete math spans.
+    """
+    masked = list(text)
+    ranges = _block_ranges(text)
+    block_index, pos = 0, 0
+    while pos < len(text):
+        while block_index < len(ranges) and ranges[block_index][1] <= pos:
+            block_index += 1
+        if block_index < len(ranges) and ranges[block_index][0] <= pos:
+            end = ranges[block_index][1]
+        else:
+            end = _protected_end(text, pos)
+        if end:
+            for index in range(pos, end):
+                if text[index] not in '\r\n':
+                    masked[index] = ' '
+            pos = end
+        else:
+            pos += 1
+    return ''.join(masked)
+
+
+@dataclass(frozen=True)
+class MathSpan:
+    source: str
+    begin: int
+    stop: int
+    delimiter: str
+
+    @property
+    def display(self) -> bool:
+        return self.delimiter in ('$$', r'\[')
+
+    @property
+    def body(self) -> str:
+        width = len(self.delimiter)
+        return self.source[self.begin + width:self.stop - width]
+
+    def start(self) -> int:
+        return self.begin
+
+    def end(self) -> int:
+        return self.stop
+
+    def group(self, index: int = 0) -> str:
+        if index != 0:
+            raise IndexError(index)
+        return self.source[self.begin:self.stop]
+
+
+def scan_math(text: str) -> tuple[list[MathSpan], list[dict]]:
+    """Scan once, ignoring code, image alt/destinations and escaped dollars.
+
+    Inline math cannot cross lines or protected Markdown. LaTeX text groups
+    are opaque: their internal $ and \\(…\\) do not close outer math.
+    """
+    spans, issues = [], []
+    blocks = _block_ranges(text)
+    block_index, pos = 0, 0
+    while pos < len(text):
+        while block_index < len(blocks) and blocks[block_index][1] <= pos:
+            block_index += 1
+        if block_index < len(blocks) and blocks[block_index][0] <= pos:
+            pos = blocks[block_index][1]
+            continue
+        protected = _protected_end(text, pos)
+        if protected:
+            pos = protected
+            continue
+        delimiter = None
+        if not escaped(text, pos):
+            if text.startswith('$$', pos):
+                delimiter = '$$'
+            elif text[pos] == '$':
+                delimiter = '$'
+            elif text.startswith((r'\(', r'\['), pos):
+                delimiter = text[pos:pos + 2]
+        if delimiter is None:
+            pos += 1
+            continue
+        closing = {r'\(': r'\)', r'\[': r'\]'}.get(delimiter, delimiter)
+        cursor = pos + len(delimiter)
+        inner_block_index = block_index
+        found = False
+        while cursor < len(text):
+            while inner_block_index < len(blocks) and blocks[inner_block_index][1] <= cursor:
+                inner_block_index += 1
+            if delimiter in ('$', r'\(') and text[cursor] in '\r\n':
+                break
+            if inner_block_index < len(blocks) and blocks[inner_block_index][0] <= cursor < blocks[inner_block_index][1]:
+                block_start = blocks[inner_block_index][0]
+                fenced = re.match(r' {0,3}(?:`{3,}|~{3,})', text[block_start:])
+                if delimiter not in ('$$', r'\[') or fenced:
+                    break
+            # Only text-mode groups can contain inner math dollar delimiters.
+            group = TEXT_GROUP.match(text, cursor)
+            if group and not escaped(text, cursor):
+                end = group_end(text, group.end() - 1)
+                if end:
+                    cursor = end
+                    continue
+            if not escaped(text, cursor) and text.startswith(closing, cursor):
+                stop = cursor + len(closing)
+                spans.append(MathSpan(text, pos, stop, delimiter))
+                pos, found = stop, True
+                break
+            if text[cursor] == '`' and _protected_end(text, cursor):
+                break
+            cursor += 1
+        if not found:
+            issues.append({'offset': pos, 'line': text.count('\n', 0, pos) + 1,
+                           'error': f'Unpaired math delimiter {delimiter}; Agent must review source',
+                           'tex': text[pos:pos + 100]})
+            pos += len(delimiter)
+    return spans, issues
+
+
 def protected_ranges(text: str) -> list[tuple[int, int]]:
     """Half-open source ranges safe to leave intact during prose/SI rewriting."""
-    from normalize_math import _protected_end, escaped, group_end
     ranges = code_ranges(text)
     definitions = _reference_definitions(text)
     ranges.extend((m.start(), m.end()) for m in definitions)
@@ -117,32 +302,25 @@ def protected_ranges(text: str) -> list[tuple[int, int]]:
             ranges.append((pos, end))
             pos = end
             continue
-        if not escaped(text, pos):
-            wiki = re.match(r'!?\[\[[^\n]+?\]\]', text[pos:])
-            if wiki:
-                end = pos + wiki.end()
-                ranges.append((pos, end))
-                pos = end
-                continue
-            if text[pos] == '[':
-                end = group_end(text, pos)
-                if end:
-                    label = ' '.join(text[pos + 1:end - 1].split()).casefold()
-                    stop = None
-                    if end < len(text) and text[end] == '(':
-                        stop = group_end(text, end)
-                    elif end < len(text) and text[end] == '[':
-                        ref_end = group_end(text, end)
-                        if ref_end:
-                            ref = ' '.join(text[end + 1:ref_end - 1].split()).casefold() or label
-                            if ref in labels:
-                                stop = ref_end
-                    elif label in labels or label.startswith('^'):
-                        stop = end
-                    if stop:
-                        ranges.append((pos, stop))
-                        pos = stop
-                        continue
+        if text[pos] == '[' and not escaped(text, pos):
+            end = group_end(text, pos)
+            if end:
+                label = ' '.join(text[pos + 1:end - 1].split()).casefold()
+                stop = None
+                if end < len(text) and text[end] == '(':
+                    stop = group_end(text, end)
+                elif end < len(text) and text[end] == '[':
+                    ref_end = group_end(text, end)
+                    if ref_end:
+                        ref = ' '.join(text[end + 1:ref_end - 1].split()).casefold() or label
+                        if ref in labels:
+                            stop = ref_end
+                elif label in labels or label.startswith('^'):
+                    stop = end
+                if stop:
+                    ranges.append((pos, stop))
+                    pos = stop
+                    continue
         pos += 1
     # Preserve entire HTML anchor contents, not only its attributes/tags.
     for match in re.finditer(r'<a\b[^>]*>[\s\S]*?</a\s*>', text, re.I):
@@ -203,7 +381,6 @@ class _HTMLResources(HTMLParser):
 
 
 def mask_math(text: str) -> str:
-    from normalize_math import scan_math
     chars = list(text)
     for span in scan_math(text)[0]:
         for i in range(span.start(), span.end()):
