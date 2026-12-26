@@ -93,6 +93,62 @@ test("MCP offline regressions", async (t) => {
     } finally { await client.close(); }
   });
 
+  await t.test("Codex workspace belongs to one request, including legacy RPCs and failures", async () => {
+    reset();
+    const other = join(root, "other space");
+    mkdirSync(other, { recursive: true });
+    const client = startMcpServer(serverPath, {
+      env: { ...env, SANMU_HOST: "codex", SANMU_WORKSPACE_ROOT: "", SANMU_PANEL_WORKER: "1",
+        SANMU_DATA_DIR: data, SANMU_DISABLE_SCIVERSE_CRED_FILE: "1" },
+      cwd: workspace
+    });
+    const request = (meta) => client.request("tools/call", { name: "open_panel", arguments: {}, _meta: meta });
+    const settings = (reply) => reply.result.structuredContent.settings;
+    const meta = { "codex/sandbox-state": { sandboxCwd: pathToFileURL(other).href } };
+    const alternate = { "codex/sandbox-state-meta": { sandboxCwd: other } };
+    try {
+      const scoped = settings(await request(meta));
+      assert.equal(scoped.workspaceRoot, other);
+      assert.equal(scoped.resolvedExportDir, join(other, env.USER_CONFIG_EXPORT_SUBDIR));
+      assert.equal(existsSync(scoped.resolvedExportDir), false, "opening a panel must not create output directories");
+      writeFileSync(join(other, "relative.txt"), "other workspace");
+      const relative = await client.request("tools/call", { name: "read_run_file",
+        arguments: { relativePath: "relative.txt" }, _meta: alternate });
+      assert.equal(relative.result.structuredContent.content, "other workspace");
+      assert.equal(settings(await request()).workspaceRoot, workspace);
+      const note = await client.request("_set_paper_note_tags", { paperKey: "doi:10.1234/key",
+        userTags: ["first", "first"], userNote: " saved ", _meta: alternate });
+      assert.equal(settings(note).workspaceRoot, other);
+      assert.equal(note.result.content[0].text, "已保存文献标签与随手批注 (doi:10.1234/key)。");
+      assert.deepEqual(note.result.structuredContent.updatedNoteTags,
+        { paperKey: "doi:10.1234/key", user_tags: ["first"], user_note: "saved" });
+      const failed = await client.request("tools/call", { name: "read_run_file", arguments: {
+        relativePath: "missing.txt" }, _meta: meta });
+      expectError(failed.result);
+      assert.equal(settings(await request({ "codex/sandbox-state": { sandboxCwd: "relative" } })).workspaceRoot, workspace);
+    } finally { await client.close(); }
+  });
+
+  await t.test("legacy and public calls share the queue, redaction and error contract", async () => {
+    reset();
+    const key = "doi:10.1234/x";
+    const other = (method, params) => handleRequest({ jsonrpc: "2.0", id: id++, method, params });
+    const [badFile, saved, updated] = await Promise.all([
+      call("read_run_file", { relativePath: "missing.txt" }),
+      other("_set_paper_note_tags", { paperKey: key, userNote: env.USER_CONFIG_EXA_API_KEY }),
+      call("manage_basket", { action: "set_note_tags", paperKey: key, user_tags: ["later"] })
+    ]);
+    expectError(badFile);
+    assert.equal(badFile.structuredContent.error.code, "execution_failed");
+    assert.equal(saved.result.structuredContent.updatedNoteTags.user_note, "[REDACTED]");
+    assert.equal(updated.structuredContent.evidenceMap[key].user_note, "[REDACTED]");
+    assert.deepEqual(updated.structuredContent.evidenceMap[key].user_tags, ["later"]);
+    assert.equal((await other("tools/call", { name: "missing" })).error.code, -32601);
+    assert.equal((await other("missing", {})).error.code, -32601);
+    const badNote = await other("_set_paper_note_tags", { paperKey: " ", userNote: "empty" });
+    assert.equal(badNote.result.structuredContent.error.code, "execution_failed");
+  });
+
   await t.test("configuration inherits userConfig and panel overrides without exposing keys", async () => {
     reset();
     const initial = await call("open_panel");

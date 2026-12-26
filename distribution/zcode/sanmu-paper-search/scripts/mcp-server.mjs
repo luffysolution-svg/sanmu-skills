@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -61,7 +62,12 @@ function resolveHostPaths(envObj = process.env) {
 }
 
 const { pluginRoot: PLUGIN_ROOT, workspaceRoot: INITIAL_WORKSPACE_ROOT, pluginData: PLUGIN_DATA } = resolveHostPaths(process.env);
-let WORKSPACE_ROOT = INITIAL_WORKSPACE_ROOT;
+// A background doc2md job retains its originating workspace after the tool returns.
+const requestScope = new AsyncLocalStorage();
+function workspaceRoot() {
+  return requestScope.getStore()?.root ?? INITIAL_WORKSPACE_ROOT;
+}
+
 const runtimePath = join(PLUGIN_ROOT, "scripts", "runtime.mjs");
 const sharedRuntime = existsSync(runtimePath) ? await import(pathToFileURL(runtimePath).href) : null;
 let preparedRuntime = null;
@@ -87,7 +93,7 @@ const FETCH_PDF_PY = join(SEARCH_SCRIPTS, "fetch_pdf.py");
 let browserPanel = null;
 
 async function ensureBrowserPanel() {
-  if (browserPanel && browserPanel.workspaceRoot === WORKSPACE_ROOT) return browserPanel;
+  if (browserPanel && browserPanel.workspaceRoot === workspaceRoot()) return browserPanel;
   if (browserPanel) { await browserPanel.close(); browserPanel = null; }
   const panelServerPath = join(PLUGIN_ROOT, "scripts", "panel-server.mjs");
   if (!existsSync(panelServerPath)) throw new Error("浏览器工作台启动器缺失，请重新安装完整的 sanmu-skills 插件。");
@@ -96,7 +102,7 @@ async function ensureBrowserPanel() {
     hostRoot: PLUGIN_ROOT,
     port: Number(process.env.SANMU_PANEL_PORT) || 55497,
     openBrowser: false,
-    env: { ...process.env, SANMU_PLUGIN_ROOT: PLUGIN_ROOT, SANMU_DATA_DIR: PLUGIN_DATA, SANMU_WORKSPACE_ROOT: WORKSPACE_ROOT }
+    env: { ...process.env, SANMU_PLUGIN_ROOT: PLUGIN_ROOT, SANMU_DATA_DIR: PLUGIN_DATA, SANMU_WORKSPACE_ROOT: workspaceRoot() }
   });
   return browserPanel;
 }
@@ -105,16 +111,17 @@ async function prepareDocumentRuntime() {
   if (!sharedRuntime) return;
   preparedRuntime = await sharedRuntime.ensureRuntime({ root: PLUGIN_ROOT, dataDir: PLUGIN_DATA, env: getEffectiveConfig().childEnv });
   cachedPythonRuntime = null;
-  cachedKatexInfo = null;
+  const scope = requestScope.getStore();
+  if (scope) delete scope.katexInfo;
 }
 
 mkdirSync(RUNS_DIR, { recursive: true });
 mkdirSync(DOC2MD_JOBS_DIR, { recursive: true });
 
-let cachedDoc2mdScriptsDir = null;
-let cachedKatexInfo = null;
-
 function resolveDoc2mdScriptsDir() {
+  const scope = requestScope.getStore();
+  const cachedDoc2mdScriptsDir = scope?.scriptsDir;
+  const WORKSPACE_ROOT = workspaceRoot();
   if (cachedDoc2mdScriptsDir && existsSync(join(cachedDoc2mdScriptsDir, "build_markdown.py"))) {
     return cachedDoc2mdScriptsDir;
   }
@@ -130,7 +137,7 @@ function resolveDoc2mdScriptsDir() {
   for (const dir of candidates) {
     try {
       if (existsSync(join(dir, "build_markdown.py"))) {
-        cachedDoc2mdScriptsDir = dir;
+        if (scope) scope.scriptsDir = dir;
         return dir;
       }
     } catch {}
@@ -139,6 +146,9 @@ function resolveDoc2mdScriptsDir() {
 }
 
 function resolveKatexNodeModules(doc2mdScriptsDir = resolveDoc2mdScriptsDir()) {
+  const scope = requestScope.getStore();
+  const cachedKatexInfo = scope?.katexInfo;
+  const WORKSPACE_ROOT = workspaceRoot();
   if (
     cachedKatexInfo?.nodeModulesDir &&
     existsSync(join(cachedKatexInfo.nodeModulesDir, "katex", "package.json"))
@@ -158,11 +168,12 @@ function resolveKatexNodeModules(doc2mdScriptsDir = resolveDoc2mdScriptsDir()) {
     try {
       if (existsSync(join(nmDir, "katex", "package.json"))) {
         const distDir = join(nmDir, "katex", "dist");
-        cachedKatexInfo = {
+        const info = {
           nodeModulesDir: nmDir,
           katexDistDir: existsSync(distDir) ? distDir : null
         };
-        return cachedKatexInfo;
+        if (scope) scope.katexInfo = info;
+        return info;
       }
     } catch {}
   }
@@ -603,12 +614,17 @@ function validateZoteroUrl(value) {
   return url.origin;
 }
 
-function resolveTargetSaveDir(customDir) {
-  const { settings } = getEffectiveConfig();
-  const raw = String(customDir || settings.exportSubdir || "00-收件箱-待整理/文献检索").trim();
-  const destDir = isAbsolutePath(raw)
-    ? resolve(raw)
-    : resolve(WORKSPACE_ROOT, raw.replace(/^[/\\]+/, ""));
+function resolveWorkspacePath(path) {
+  return isAbsolutePath(path) ? resolve(path) : resolve(workspaceRoot(), path);
+}
+
+function resolveOutputDir(path) {
+  // Preserve the existing save-directory treatment of a single leading backslash.
+  return resolveWorkspacePath(isAbsolutePath(path) ? path : path.replace(/^[/\\]+/, ""));
+}
+
+function ensureSaveDir(customDir, fallback = "resolvedExportDir") {
+  const destDir = customDir ? resolveOutputDir(String(customDir).trim()) : getEffectiveConfig().settings[fallback];
   mkdirSync(destDir, { recursive: true });
   return destDir;
 }
@@ -628,11 +644,10 @@ function makeSafeFileStem(year, title, fallbackId = "paper", doiOrKey = "") {
   return baseStem;
 }
 
-function scanSaveDirPdfIndex(customDir = null) {
+function scanSaveDirPdfIndex(saveDir = getEffectiveConfig().settings.resolvedExportDir) {
   const byExactStem = new Map();
   const entries = [];
   try {
-    const saveDir = resolveTargetSaveDir(customDir);
     if (!existsSync(saveDir)) return { byExactStem, entries };
     for (const entry of readdirSync(saveDir, { withFileTypes: true })) {
       if (!entry.isFile() || extname(entry.name).toLowerCase() !== ".pdf") continue;
@@ -996,18 +1011,14 @@ function getEffectiveConfig() {
       apiPortalUrls: API_PORTAL_URLS,
       zoteroUrl,
       exportSubdir,
-      resolvedExportDir: isAbsolutePath(exportSubdir)
-        ? resolve(exportSubdir)
-        : resolve(WORKSPACE_ROOT, exportSubdir.replace(/^[/\\]+/, "")),
+      resolvedExportDir: resolveOutputDir(exportSubdir),
       doc2mdSubdir,
-      resolvedDoc2mdDir: isAbsolutePath(doc2mdSubdir)
-        ? resolve(doc2mdSubdir)
-        : resolve(WORKSPACE_ROOT, doc2mdSubdir.replace(/^[/\\]+/, "")),
+      resolvedDoc2mdDir: resolveOutputDir(doc2mdSubdir),
       defaultSources: cfg.defaultSources || ["openalex", "semantic-scholar", "crossref"],
       defaultLimit: cfg.defaultLimit || 10,
       runsDir: RUNS_DIR,
       doc2mdJobsDir: DOC2MD_JOBS_DIR,
-      workspaceRoot: WORKSPACE_ROOT
+      workspaceRoot: workspaceRoot()
     }
   };
 }
@@ -1731,7 +1742,6 @@ function setPaperNoteAndTags(state, paperKey, userTags, userNote, paperObj = nul
         : bp
     );
   }
-  return { paperKey: key, user_tags: nextTags || [], user_note: nextNote || "" };
 }
 
 async function savePaperToLocalZotero(paper, collectionKey = "") {
@@ -2107,10 +2117,10 @@ function compactVenueRank(vr) {
   return rest;
 }
 
-function createEnrichContext(state) {
+function createEnrichContext(state, exportDir) {
   return {
     basketKeys: new Set((state?.basket || []).map((p) => p.paper_key || computePaperKey(p))),
-    pdfIndex: scanSaveDirPdfIndex(),
+    pdfIndex: scanSaveDirPdfIndex(exportDir),
     ownersByPath: buildEvidencePdfOwnersMap(state),
     rankCache: readJsonSafe(EASYSCHOLAR_CACHE_PATH, {}) || {}
   };
@@ -3367,7 +3377,7 @@ function inspectPdfBufferNode(buf) {
 async function claimBrowserPdf(input = {}) {
   const cleanDoi = input.doi ? String(input.doi).trim() : "";
   const cleanTitle = input.title ? String(input.title).trim() : "";
-  const destDir = resolveTargetSaveDir(input.saveDir);
+  const destDir = ensureSaveDir(input.saveDir);
   const customDownloadDir = resolveEnvPath(process.env.SANMU_BROWSER_DOWNLOAD_DIR);
   const scanDirs = [
     ...(customDownloadDir ? [resolve(customDownloadDir)] : [join(homedir(), "Downloads")]),
@@ -3963,16 +3973,6 @@ function buildRelationshipGraph(activeBundle, recentRuns, basket, state, zoteroM
   };
 }
 
-function resolveTargetDoc2mdDir(customDir) {
-  const { settings } = getEffectiveConfig();
-  const raw = String(customDir || settings.doc2mdSubdir || "00-收件箱-待整理/文献解析").trim();
-  const destDir = isAbsolutePath(raw)
-    ? resolve(raw)
-    : resolve(WORKSPACE_ROOT, raw.replace(/^[/\\]+/, ""));
-  mkdirSync(destDir, { recursive: true });
-  return destDir;
-}
-
 function sanitizeDoc2mdTitle(title, maxLen = 100) {
   let t = String(title || "").replace(/:/g, " - ");
   t = t.replace(/[\\/*?"<>|\r\n\t]+/g, "_").replace(/\s+/g, " ").trim();
@@ -4060,9 +4060,7 @@ function isSupplementalFilename(name) {
 
 function inspectLocalDocumentFile(rawPath) {
   if (!rawPath || typeof rawPath !== "string" || !rawPath.trim()) return null;
-  const fullPath = isAbsolutePath(rawPath.trim())
-    ? resolve(rawPath.trim())
-    : resolve(WORKSPACE_ROOT, rawPath.trim());
+  const fullPath = resolveWorkspacePath(rawPath.trim());
   assertReadablePath(fullPath);
   if (!existsSync(fullPath)) return null;
   const st = statSync(fullPath);
@@ -4161,11 +4159,7 @@ function pickSystemPath(input = {}) {
     input.title || (mode === "folder" ? "选择存放文件夹" : "选择待解析的学术文档 (PDF / PPTX)")
   ).slice(0, 120);
   const rawInitDir = input.initialDir ? String(input.initialDir).trim() : "";
-  const initialDir = rawInitDir
-    ? isAbsolutePath(rawInitDir)
-      ? resolve(rawInitDir)
-      : resolve(WORKSPACE_ROOT, rawInitDir)
-    : WORKSPACE_ROOT;
+  const initialDir = rawInitDir ? resolveWorkspacePath(rawInitDir) : workspaceRoot();
 
   let chosenPaths = [];
   let canceled = false;
@@ -4232,7 +4226,7 @@ function pickSystemPath(input = {}) {
         SANMU_DLG_MODE: mode,
         SANMU_DLG_FILTER: winFilter,
         SANMU_DLG_TITLE: dialogTitle,
-        SANMU_DLG_INIT_DIR: existsSync(initialDir) ? initialDir : WORKSPACE_ROOT
+        SANMU_DLG_INIT_DIR: existsSync(initialDir) ? initialDir : workspaceRoot()
       }
     });
     const outText = String(res.stdout || "").trim().split(/\r?\n/).pop() || "";
@@ -4281,7 +4275,7 @@ function pickSystemPath(input = {}) {
     };
   }
 
-  const resolvedPaths = chosenPaths.map((p) => (isAbsolutePath(p) ? resolve(p) : resolve(WORKSPACE_ROOT, p)));
+  const resolvedPaths = chosenPaths.map(resolveWorkspacePath);
   for (const rp of resolvedPaths) {
     assertReadablePath(rp);
   }
@@ -5466,7 +5460,7 @@ async function runStandaloneDoc2mdValidators(
 
 async function startKatexPreviewServer(outDir, requestedPort = 8766, openInBrowser = true) {
   await prepareDocumentRuntime();
-  const resolvedOut = isAbsolutePath(outDir) ? resolve(outDir) : resolve(WORKSPACE_ROOT, outDir);
+  const resolvedOut = resolveWorkspacePath(outDir);
   assertReadablePath(resolvedOut);
   if (!existsSync(resolvedOut) || !statSync(resolvedOut).isDirectory()) {
     throw new Error(`预览目录不存在: ${resolvedOut}`);
@@ -5556,7 +5550,8 @@ async function startOrRunDoc2mdJob(input = {}) {
   let pdfPath = input.pdfPath ? String(input.pdfPath).trim() : "";
   let siPdfPath = input.siPdfPath ? String(input.siPdfPath).trim() : "";
   let pptxPath = input.pptxPath ? String(input.pptxPath).trim() : "";
-  const existingRawDir = input.existingRawDir ? String(input.existingRawDir).trim() : "";
+  const rawDirectory = input.existingRawDir?.trim();
+  const existingRawDir = rawDirectory ? resolveWorkspacePath(rawDirectory) : null;
 
   if (pdfPath) {
     const info = inspectLocalDocumentFile(pdfPath);
@@ -5590,14 +5585,13 @@ async function startOrRunDoc2mdJob(input = {}) {
 
   if (ocrEngine === "existing_raw") {
     if (!existingRawDir) throw new Error("选择「复用已有 OCR 目录」时，请提供 existingRawDir 路径。");
-    const resolvedRaw = isAbsolutePath(existingRawDir) ? resolve(existingRawDir) : resolve(WORKSPACE_ROOT, existingRawDir);
-    assertReadablePath(resolvedRaw);
-    if (!existsSync(resolvedRaw)) throw new Error(`指定的 OCR 目录不存在: ${resolvedRaw}`);
+    assertReadablePath(existingRawDir);
+    if (!existsSync(existingRawDir)) throw new Error(`指定的 OCR 目录不存在: ${existingRawDir}`);
   } else if (!pdfPath && !(mode === "slides" && pptxPath)) {
     throw new Error("请先选择或提供要解析的本地 PDF（或课件 PPTX）文件路径。");
   }
 
-  const baseSaveDir = resolveTargetDoc2mdDir(input.saveDir);
+  const baseSaveDir = ensureSaveDir(input.saveDir, "resolvedDoc2mdDir");
   const primarySource = pdfPath || pptxPath || existingRawDir;
   const fallbackStem = basename(primarySource, extname(primarySource)) || "document";
   const metadata = input.metadata && typeof input.metadata === "object" ? input.metadata : {};
@@ -5626,8 +5620,7 @@ async function startOrRunDoc2mdJob(input = {}) {
           (pptxPath && matchingPriorJob.input?.pptxPath && resolve(matchingPriorJob.input.pptxPath) === resolve(pptxPath)) ||
           (existingRawDir &&
             matchingPriorJob.input?.existingRawDir &&
-            resolve(matchingPriorJob.input.existingRawDir) ===
-              resolve(isAbsolutePath(existingRawDir) ? existingRawDir : resolve(WORKSPACE_ROOT, existingRawDir))))
+            resolve(matchingPriorJob.input.existingRawDir) === existingRawDir))
     );
     if (matchingPriorJob && (isSameSource || Boolean(input.outputFolderName))) {
       priorJobToSeedStateFrom = matchingPriorJob;
@@ -5674,7 +5667,7 @@ async function startOrRunDoc2mdJob(input = {}) {
       pdfPath: pdfPath || null,
       siPdfPath: siPdfPath || null,
       pptxPath: pptxPath || null,
-      existingRawDir: existingRawDir ? (isAbsolutePath(existingRawDir) ? resolve(existingRawDir) : resolve(WORKSPACE_ROOT, existingRawDir)) : null,
+      existingRawDir,
       chaptersJsonPath: input.chaptersJsonPath || null,
       language: input.language || (mode === "research" ? "en" : "ch"),
       autoRepairs: input.autoRepairs !== false,
@@ -5819,11 +5812,7 @@ async function manageDoc2mdAction(input = {}) {
   if (act === "validate") {
     await prepareDocumentRuntime();
     const job = input.jobId ? loadDoc2mdJob(input.jobId) : null;
-    const targetOut = input.outDir
-      ? isAbsolutePath(input.outDir)
-        ? resolve(input.outDir)
-        : resolve(WORKSPACE_ROOT, input.outDir)
-      : job?.outDir;
+    const targetOut = input.outDir ? resolveWorkspacePath(input.outDir) : job?.outDir;
     if (!targetOut || !existsSync(targetOut)) {
       throw new Error("未找到要校验的知识库输出目录。");
     }
@@ -5940,7 +5929,7 @@ async function manageDoc2mdAction(input = {}) {
 async function getFullPanelState(activeRunId = null) {
   const state = loadState();
   const eff = getEffectiveConfig();
-  const enrichCtx = createEnrichContext(state);
+  const enrichCtx = createEnrichContext(state, eff.settings.resolvedExportDir);
   const recentRuns = listRecentRuns(35);
   const targetRunId = activeRunId || state.lastRunId || recentRuns[0]?.runId || null;
 
@@ -6553,7 +6542,7 @@ const TOOLS = [
         const supplSrcDir = join(outDir, "supplementary");
         const hasSuppl = existsSync(supplSrcDir) && statSync(supplSrcDir).isDirectory();
         if (hasSuppl) {
-          const baseSaveDir = resolveTargetSaveDir(input.saveDir);
+          const baseSaveDir = ensureSaveDir(input.saveDir);
           const papers = readJsonSafe(join(outDir, "papers.json"), []);
           const firstPaper = papers[0] || {};
           const folderName = `${makeSafeFileStem(firstPaper.year, firstPaper.title, input.id || input.query || runId)}_EPMC`;
@@ -6829,7 +6818,7 @@ const TOOLS = [
         }
 
         // Copy verified PDF to user's chosen saveDir with a clean, readable filename!
-        const destDir = resolveTargetSaveDir(input.saveDir);
+        const destDir = ensureSaveDir(input.saveDir);
         const fileStem = makeSafeFileStem(input.year, input.title, input.doi || runId, input.doi || input.paperKey || "");
         const savedPdfPath = uniqueDestination(destDir, `${fileStem}.pdf`, input.doi || input.paperKey || runId);
         copyFileSync(join(outDir, "paper.pdf"), savedPdfPath, fsConstants.COPYFILE_EXCL);
@@ -7104,7 +7093,7 @@ const TOOLS = [
       let target;
       const rawRel = String(input.relativePath || "").trim();
       if (input.runId === "__custom_dir__") {
-        target = resolveTargetSaveDir(rawRel);
+        target = ensureSaveDir(rawRel);
       } else if (isAbsolutePath(rawRel)) {
         target = resolve(rawRel);
       } else if (input.runId && input.runId !== "local") {
@@ -7114,8 +7103,8 @@ const TOOLS = [
           throw new Error("文件路径不能越出指定批次目录。");
         }
       } else {
-        target = resolve(WORKSPACE_ROOT, rawRel);
-        if (!isWithin(WORKSPACE_ROOT, target)) throw new Error("相对文件路径不能越出工作区；请提供明确的本地绝对路径。");
+        target = resolve(workspaceRoot(), rawRel);
+        if (!isWithin(workspaceRoot(), target)) throw new Error("相对文件路径不能越出工作区；请提供明确的本地绝对路径。");
       }
 
       assertReadablePath(target);
@@ -7422,7 +7411,7 @@ const TOOLS = [
             ...(input.reason !== undefined ? { reason: input.reason } : {}),
             updatedAt: new Date().toISOString()
           };
-          if (input.user_tags !== undefined || input.user_note !== undefined) {
+          if (act === "set_note_tags" || input.user_tags !== undefined || input.user_note !== undefined) {
             setPaperNoteAndTags(latestState, targetKey, input.user_tags, input.user_note, input.paper);
           }
         }
@@ -7770,7 +7759,7 @@ const TOOLS = [
             const rawImg = String(img).trim();
             const resolvedImg =
               !rawImg.startsWith("http") && !rawImg.startsWith("data:") && !isAbsolutePath(rawImg)
-                ? resolve(WORKSPACE_ROOT, rawImg)
+                ? resolve(workspaceRoot(), rawImg)
                 : rawImg;
             args.push("--image", resolvedImg);
           }
@@ -7798,7 +7787,7 @@ const TOOLS = [
       requirePythonBundle(pyRes, outDir, `AI4Scholar ${mode} failed`);
 
       // Copy generated figure or auto-cite files (PNG, SVG, PDF, PPTX, MD, BIB) to user's saveDir
-      const destDir = resolveTargetSaveDir(input?.saveDir);
+      const destDir = ensureSaveDir(input?.saveDir);
       const copiedPaths = {};
       const runJson = readJsonSafe(join(outDir, "run.json"), {});
       const drawRes = runJson?.draw_result || {};
@@ -8138,7 +8127,7 @@ const TOOLS = [
         const figSrcDir = join(outDir, "figures");
         const hasFigs = existsSync(figSrcDir) && statSync(figSrcDir).isDirectory();
         if (hasExcerpt || hasMaterials || hasFigs) {
-          const baseSaveDir = resolveTargetSaveDir(input?.saveDir);
+          const baseSaveDir = ensureSaveDir(input?.saveDir);
           const papers = readJsonSafe(join(outDir, "papers.json"), []);
           const knownP = input?.paperKey ? findKnownPaperByAnyId(input.paperKey, loadState()) : null;
           const firstPaper = papers[0] || knownP || {};
@@ -8524,7 +8513,11 @@ function validateToolInput(name, input) {
   if (name === "manage_basket") {
     const isBatchAdd = input.action === "add" && Array.isArray(input.papers) && input.papers.length > 0;
     if (!isBatchAdd && ["add", "save_to_zotero", "enrich_abstract"].includes(input.action) && (!input.paper || typeof input.paper.title !== "string" || !input.paper.title.trim())) throw new Error("请提供有标题的论文数据。");
-    if (["remove", "update_evidence", "set_note_tags"].includes(input.action) && !input.paperKey && !input.paper?.paper_key) requiredText("paperKey");
+    if (["remove", "update_evidence", "set_note_tags"].includes(input.action)) {
+      const key = String(input.paperKey || input.paper?.paper_key || "").trim();
+      if (!key) throw new Error("paperKey 不能为空。");
+      if (["__proto__", "prototype", "constructor"].includes(key)) throw new Error("paperKey 无效。");
+    }
     for (const key of ["paperKey", "zoteroItemKey", "collectionKey"]) if (["__proto__", "prototype", "constructor"].includes(input[key])) throw new Error(`${key} 无效。`);
     if (["zoteroItemKey", "collectionKey"].some((key) => input[key] && !/^[23456789A-Z]{8}$/.test(input[key]))) throw new Error("Zotero 条目或分类 Key 格式无效。");
     for (const paper of [...(input.paper ? [input.paper] : []), ...(input.papers || [])]) {
@@ -8648,15 +8641,80 @@ function buildToolsList() {
 
 let toolQueue = Promise.resolve();
 
-function applyRequestWorkspace(params) {
-  if (process.env.SANMU_HOST !== "codex" || resolveEnvPath(process.env.SANMU_WORKSPACE_ROOT)) return;
+function resolveRequestWorkspace(params) {
+  if (process.env.SANMU_HOST !== "codex" || resolveEnvPath(process.env.SANMU_WORKSPACE_ROOT)) return INITIAL_WORKSPACE_ROOT;
   const state = params?._meta?.["codex/sandbox-state"] || params?._meta?.["codex/sandbox-state-meta"];
   const cwd = state?.sandboxCwd;
-  if (typeof cwd !== "string" || !cwd.trim()) return;
-  let candidate;
-  try { candidate = cwd.startsWith("file:") ? fileURLToPath(cwd) : cwd; } catch { return; }
-  if (!isAbsolutePath(candidate)) return;
-  try { if (statSync(candidate).isDirectory()) WORKSPACE_ROOT = resolve(candidate); } catch {}
+  if (typeof cwd === "string" && cwd.trim()) {
+    try {
+      const path = cwd.startsWith("file:") ? fileURLToPath(cwd) : cwd;
+      if (isAbsolutePath(path) && statSync(path).isDirectory()) return resolve(path);
+    } catch {
+      // Invalid or unavailable host metadata falls back to this process's initial workspace.
+    }
+  }
+  return INITIAL_WORKSPACE_ROOT;
+}
+
+function legacyNoteInput(params) {
+  validateInput({ type: "object" }, params || {});
+  const input = {
+    action: "set_note_tags", paperKey: params?.paperKey, paper: params?.paper,
+    user_tags: params?.user_tags ?? params?.userTags,
+    user_note: params?.user_note ?? params?.userNote
+  };
+  return Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
+}
+
+async function handleToolRequest({ id, method, params }) {
+  const legacyNote = method === "_set_paper_note_tags";
+  try {
+    let execute;
+    let input;
+    if (method === "_claim_browser_pdf") {
+      // The legacy method takes the original, unwrapped PDF parameters.
+      execute = () => claimBrowserPdf(params || {});
+    } else {
+      const name = legacyNote ? "manage_basket" : params?.name;
+      const tool = TOOLS.find((entry) => entry.name === name);
+      if (!tool) return { jsonrpc: "2.0", id, error: { code: -32601, message: `Tool not found: ${name}` } };
+      input = legacyNote ? legacyNoteInput(params) : params.arguments === undefined ? {} : params.arguments;
+      validateInput(tool.inputSchema, input);
+      validateToolInput(name, input);
+      execute = () => tool.execute(input);
+    }
+    // All writers share one queue. A rejected operation must not block the next request.
+    const operation = toolQueue.then(() => requestScope.run({ root: resolveRequestWorkspace(params) }, execute));
+    toolQueue = operation.catch(() => {});
+    const out = await operation;
+    if (legacyNote) {
+      const paperKey = String(input.paperKey || input.paper.paper_key).trim();
+      const { user_tags = [], user_note = "" } = out.structured.evidenceMap[paperKey] || {};
+      out.text = `已保存文献标签与随手批注 (${paperKey})。`;
+      out.structured.updatedNoteTags = { paperKey, user_tags, user_note };
+    }
+    return redactSecrets({
+      jsonrpc: "2.0",
+      id,
+      result: {
+        ...(out.isError ? { isError: true } : {}),
+        content: [{ type: "text", text: out.text || "OK" }],
+        structuredContent: out.structured || {}
+      }
+    });
+  } catch (err) {
+    const message = redactSecrets(err instanceof Error ? err.message : String(err));
+    const error = { code: "execution_failed", message };
+    if (err?.runId) Object.assign(error, { runId: err.runId, exitCode: err.exitCode });
+    return {
+      jsonrpc: "2.0", id,
+      result: {
+        isError: true,
+        content: [{ type: "text", text: `[sanmu-paper-search error] ${message}` }],
+        structuredContent: { error }
+      }
+    };
+  }
 }
 
 async function handleRequest(message) {
@@ -8734,124 +8792,8 @@ async function handleRequest(message) {
       }
     };
   }
-  if (method === "_claim_browser_pdf") {
-    try {
-      const operation = toolQueue.then(() => claimBrowserPdf(params || {}));
-      toolQueue = operation.catch(() => {});
-      const out = await operation;
-      return redactSecrets({
-        jsonrpc: "2.0",
-        id,
-        result: {
-          content: [{ type: "text", text: out.text || "OK" }],
-          structuredContent: out.structured || {}
-        }
-      });
-    } catch (err) {
-      const msg = redactSecrets(err instanceof Error ? err.message : String(err));
-      return {
-        jsonrpc: "2.0",
-        id,
-        result: {
-          isError: true,
-          content: [{ type: "text", text: `[sanmu-paper-search error] ${msg}` }],
-          structuredContent: { error: { code: "execution_failed", message: msg } }
-        }
-      };
-    }
-  }
-  if (method === "_set_paper_note_tags") {
-    try {
-      validateInput({ type: "object" }, params || {});
-      const input = Object.fromEntries(Object.entries({
-        action: "set_note_tags", paperKey: params?.paperKey, paper: params?.paper,
-        user_tags: params?.user_tags ?? params?.userTags,
-        user_note: params?.user_note ?? params?.userNote
-      }).filter(([, value]) => value !== undefined));
-      validateInput(TOOLS.find((tool) => tool.name === "manage_basket").inputSchema, input);
-      validateToolInput("manage_basket", input);
-      const operation = toolQueue.then(async () => {
-        let saved;
-        updateStateTransaction((state) => {
-          saved = setPaperNoteAndTags(
-            state,
-            params?.paperKey,
-            params?.user_tags ?? params?.userTags,
-            params?.user_note ?? params?.userNote,
-            params?.paper
-          );
-        });
-        const panelState = await getFullPanelState();
-        return {
-          text: `已保存文献标签与随手批注 (${saved.paperKey})。`,
-          structured: { ...panelState, updatedNoteTags: saved }
-        };
-      });
-      toolQueue = operation.catch(() => {});
-      const out = await operation;
-      return redactSecrets({
-        jsonrpc: "2.0",
-        id,
-        result: {
-          content: [{ type: "text", text: out.text }],
-          structuredContent: out.structured
-        }
-      });
-    } catch (err) {
-      const msg = redactSecrets(err instanceof Error ? err.message : String(err));
-      return {
-        jsonrpc: "2.0",
-        id,
-        result: {
-          isError: true,
-          content: [{ type: "text", text: `[sanmu-paper-search error] ${msg}` }],
-          structuredContent: { error: { code: "execution_failed", message: msg } }
-        }
-      };
-    }
-  }
-  if (method === "tools/call") {
-    const toolName = params?.name;
-    const tool = TOOLS.find((t) => t.name === toolName);
-    if (!tool) {
-      return {
-        jsonrpc: "2.0",
-        id,
-        error: { code: -32601, message: `Tool not found: ${toolName}` }
-      };
-    }
-    try {
-      const input = params?.arguments === undefined ? {} : params.arguments;
-      validateInput(tool.inputSchema, input);
-      validateToolInput(toolName, input);
-      // One writer per MCP process: UI/model calls must not overwrite state read before an await.
-      const operation = toolQueue.then(() => {
-        applyRequestWorkspace(params);
-        return tool.execute(input);
-      });
-      toolQueue = operation.catch(() => {});
-      const out = await operation;
-      return redactSecrets({
-        jsonrpc: "2.0",
-        id,
-        result: {
-          ...(out.isError ? { isError: true } : {}),
-          content: [{ type: "text", text: out.text || "OK" }],
-          structuredContent: out.structured || {}
-        }
-      });
-    } catch (err) {
-      const msg = redactSecrets(err instanceof Error ? err.message : String(err));
-      return {
-        jsonrpc: "2.0",
-        id,
-        result: {
-          isError: true,
-          content: [{ type: "text", text: `[sanmu-paper-search error] ${msg}` }],
-          structuredContent: { error: { code: "execution_failed", message: msg, ...(err.runId ? { runId: err.runId, exitCode: err.exitCode } : {}) } }
-        }
-      };
-    }
+  if (method === "tools/call" || method === "_claim_browser_pdf" || method === "_set_paper_note_tags") {
+    return handleToolRequest(message);
   }
   return {
     jsonrpc: "2.0",

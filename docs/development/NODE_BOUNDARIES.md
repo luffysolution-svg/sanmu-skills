@@ -1,0 +1,31 @@
+# Node 执行边界与治理记录
+
+宿主约束及发布流程以 [项目记忆](PROJECT_MEMORY.md) 为准。本页只记录 Node 层的调用契约、状态归属和变更证据。以下脚本均指根目录的 `scripts/`。外壳由 `python distribution/build.py sync-shell` 同步，独立 ZCode ZIP 另由构建器装配共享运行时。
+
+## 入口及依赖方向
+
+| 入口 | 对外契约与下游 | 写操作的归属 |
+| --- | --- | --- |
+| `sanmu.mjs` | `main(argv)` 解析 CLI，调用 `runtime.mjs` 检查或安装依赖，启动 Python、工作台或 stdio | 只选择入口、运行目录、环境与退出码 |
+| `runtime.mjs` | `resolveRuntimePaths`、`resolveConfigEnvironment`、`resolvePythonRuntime`、`inspectRuntime`、`ensureRuntime`、`runProcess` | 私有 venv、KaTeX、安装锁及 ready 标记。解释器探测缓存按启动参数、路径和文件签名区分 |
+| `panel-server.mjs` | `startPanelServer` 仅用于浏览器工作台，调用独立的 stdio 子进程。启动链接换取同源会话后，转发 MCP 请求 | 每个实例持有连接、消息上下文与会话，进程信号共用关闭逻辑 |
+| `mcp-server.mjs` | `startStdio` 逐行解析 JSON-RPC，`handleRequest` 处理协商、资源与工具。`TOOLS` 定义公开的输入、可见性和行为。文献检索交给技能脚本，文档任务调用 doc2md | 输入校验、队列、工作区、面板投影、脱敏、文件事务及子进程生命周期 |
+| `zotero-tools.mjs` | `executeZoteroLibrary` 接收目标服务、授权回调和可替换的 fetch。MCP 保留论文导入和撤销的业务语义 | 先读版本再请求授权，写后核验。MCP 拥有本机授权记录、导入快照和缓存失效 |
+
+浏览器进程链为 `CLI panel → panel-server → CLI mcp → MCP` 或 `MCP open_panel → panel-server → CLI mcp → MCP`。子进程有 `SANMU_PANEL_WORKER=1`，不会递归打开工作台。DSH 和 ZCode 原生侧栏不启动这条浏览器链。Node 模块之间只单向导入，子进程回到入口属于另一个进程。
+
+## 状态与数据契约
+
+- 插件数据目录由宿主启动配置选择。`config.json` 存工作台配置，`state.json` 存收藏、证据、历史导航、导出与 Zotero 导入快照。跨进程修改通过文件锁、重新读取和原子替换。损坏数据应保留并报错。旧字段 `evidence` 与 `evidenceMap` 兼容读写。
+- `runs/<id>/` 存 Python 批次、论文和校验清单。批次摘要缓存依赖文件签名。`doc2md-jobs/<id>/` 存任务状态，后台执行对象与预览进程只在发起进程内跟踪。Zotero 探测是短时缓存，凭证及文件在持久层单独保存。
+- `tools/call` 的未知工具用 JSON-RPC 错误返回，工具失败保留 `isError` 和 `structuredContent.error`。Python 失败可附带 `runId` 和 `exitCode`，有可用结果的 partial 批次允许继续。stdio 的 stdout 只输出协议，运行时安装日志走 stderr 并脱敏。重试逻辑归各提供方，协议层不重放有副作用的调用。
+
+## 决策 N1 · 请求作用域与单一执行队列
+
+基线在同一 stdio 进程先后发送带 Codex 工作区元数据和不带元数据的请求，后者继承了前者的目录。打开空面板还会创建导出目录。两个问题均有先失败后通过的测试。
+
+仅在请求返回后重置全局变量会让尚未结束的异步文档任务读错目录。向所有领域函数传入上下文需要大量无关参数。最终在统一执行队列内用 Node 内置 `AsyncLocalStorage` 绑定工作区及脚本和 KaTeX 的路径缓存。显式 `SANMU_WORKSPACE_ROOT` 优先，缺失或无效元数据回到启动工作区。路径解析和创建目录分开，仅实际保存或显式打开自定义目录时创建，查询 PDF 索引不写入工作区。
+
+`tools/call`、`_set_paper_note_tags` 与 `_claim_browser_pdf` 共用 `handleToolRequest` 的排队、作用域、结果和错误处理。旧批注请求只转换参数名和回执，写入走 `manage_basket`。旧 PDF 入口仍接收未包装参数，执行同一 `claimBrowserPdf`。移除统一入口会让三个调用方各自维护失败恢复、绑定及脱敏。
+
+验证使用 `node --test tests/harnesses/test_runtime.mjs tests/harnesses/test_panel_server.mjs tests/harnesses/test_zotero_tools.mjs tests/zcode-paper-search/test_mcp_server.mjs`。隔离目录按 CI 安装声明的 KaTeX 后，基线 50 项通过，迁移后 52 项通过。新增覆盖目录切换、相对读取、无效元数据、失败后排队、私有方法回执与脱敏。
