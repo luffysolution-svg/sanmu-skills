@@ -134,6 +134,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       --type-caption: 12px;
       --type-body: 14px;
+      --type-meta: 13px;
+      --reading-max: 760px;
       --type-input: 16px;
       --type-heading: 16px;
       --type-title: 18px;
@@ -413,11 +415,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     #jobHistory.no-jobs :is(h3, #btnClearDoc2mdJobs) { display: none; }
     #jobHistory.no-jobs #btnRefreshDoc2mdJobs { background: none; color: var(--text-secondary); }
     #doc2mdJobsListContainer progress { width: 100%; height: 6px; accent-color: var(--accent); }
-    .paper-notes { font-size: var(--type-caption); color: var(--text-secondary); padding-block: var(--space-1); }
-    .paper-notes summary { cursor: pointer; width: fit-content; padding-block: var(--space-1); }
-    .paper-notes summary:hover { color: var(--accent); }
     .card-title { font-size: var(--type-heading); font-weight: 600; margin: 0; }
-    #tab-search { max-width: 760px; margin-inline: auto; }
+    #tab-search { max-width: var(--reading-max); margin-inline: auto; }
     .wordmark {
       display: grid;
       justify-items: center;
@@ -733,78 +732,179 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       color: var(--danger);
       border-color: rgba(207, 34, 46, 0.4);
     }
-    .paper-list {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-    }
-    .paper-card {
-      background: var(--bg-primary);
-      border-bottom: 0;
-      padding: var(--space-4) 0;
-      cursor: pointer;
-    }
-    .paper-card:hover .paper-title { color: var(--accent); }
-    .paper-card .action-bar { border: 0; padding: 0; gap: var(--space-1); }
-    .paper-card .action-bar .btn:not(.danger, .success) {
-      background: transparent;
-      border-color: transparent;
-      color: var(--text-secondary);
-      font-weight: 500;
-    }
-    .paper-card .action-bar .btn:hover:not(:disabled) { color: var(--accent); background: var(--bg-secondary); }
-    .paper-card .paper-meta .pill { border: none; padding: 0; background: transparent; }
-    .paper-card .paper-meta { gap: var(--space-3); }
-    .paper-card .snippet-box { background: transparent; padding: var(--space-1) 0; font-size: var(--type-body); }
-    .paper-card .author-list-row { gap: var(--space-3); }
-    .inline-note-tags-bar {
-      margin-top: var(--space-2);
+    /* The query, filters and paper titles share one reading edge. */
+    #tab-results, #tab-basket, #tab-runs, .detail-view { max-width: var(--reading-max); margin-inline: auto; width: 100%; }
+    .run-summary, .run-options summary, .filter-toolbar, .sort-options, .task-items, .paper-tail,
+    .paper-meta, .inline-subrun-header, .source-row, .no-matches {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-2);
       align-items: center;
+      gap: var(--space-2) var(--space-3);
     }
-    .inline-note-tags-bar input { flex: 1 1 160px; min-height: var(--control-sm); font-size: var(--type-caption); }
-    .inline-note-tags-bar .inline-note-input { flex-grow: 2; }
-    #activeRunHeader .card { padding: var(--space-2) 0; background: transparent; border: 0; }
-    #activeRunHeader .card-title { font-size: var(--type-heading); }
-    .paper-card.excluded-card {
-      opacity: 0.56;
-      background: var(--bg-secondary);
-      border-style: dashed;
-      padding: 7px 12px;
-    }
-    .paper-card.excluded-card:hover {
-      opacity: 0.92;
-    }
-    .paper-card.excluded-card .snippet-wrap,
-    .paper-card.excluded-card .author-list-row {
-      display: none;
-    }
-    .filter-toolbar { display: grid; gap: var(--space-3); }
-    .filter-toolbar details > div { margin-top: var(--space-3); }
-    .filter-toolbar summary, .more-actions summary, .section-options summary, .run-options summary {
-      cursor: pointer;
-      font-size: var(--type-body);
+    .run-summary, .paper-meta, .extra-facts, .author-list-row, .inline-note-tags-bar {
       color: var(--text-secondary);
-      padding-block: var(--space-2);
-      width: fit-content;
+      font-size: var(--type-meta);
+      font-variant-numeric: tabular-nums;
     }
-    .run-options { margin-left: auto; }
-    .run-options[open] { flex-basis: 100%; }
-    .more-actions { flex: 1 0 auto; }
-    .run-options summary, .more-actions summary, .paper-notes summary { list-style: none; }
-    .run-options summary::after, .more-actions summary::after { content: " ⌄"; }
-    .more-actions[open] { flex-basis: 100%; }
-    .more-actions summary, .run-options summary { font-size: var(--type-caption); }
-    .paper-card .more-actions .action-bar { margin: 0; }
-    .paper-card .paper-notes summary { padding-block: var(--space-2); }
-    .paper-card .paper-tail { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-4); }
-    .paper-tail .paper-notes[open] { flex-basis: 100%; }
-    .paper-card .paper-tail .basket-toggle-btn { padding: 0; background: transparent; color: var(--text-secondary); }
-    .paper-card .paper-tail .basket-toggle-btn:hover, .paper-card .paper-tail .basket-toggle-btn.success { color: var(--accent); }
-    .paper-tail .basket-toggle-btn .ui-icon { width: 16px; height: 16px; }
-    .paper-tail .basket-toggle-btn.success .ui-icon { fill: currentColor; }
+    .run-summary { position: relative; gap: 0; justify-content: space-between; margin-block: var(--space-1) var(--space-3); }
+    #runTally { min-height: var(--control-sm); display: inline-flex; align-items: center; }
+    .run-options[open] { width: 100%; }
+    .run-options summary {
+      min-height: var(--control-sm);
+      list-style: none;
+      cursor: pointer;
+      gap: var(--space-1);
+    }
+    .run-options[open] summary { position: absolute; right: 0; top: 0; }
+    .run-options[open] .ui-icon, [aria-expanded="true"][data-paper-tool="actions"] .ui-icon { transform: rotate(180deg); }
+    .run-description { padding: var(--space-3) 0; }
+    .run-description :is(p, .status-strip) { margin: 0 0 var(--space-2); }
+    .run-description .pill { background: none; border: none; padding: 0; font-size: inherit; white-space: normal; }
+    .filter-toolbar { gap: var(--space-2); }
+    .result-search { flex: 1; min-width: 0; display: flex; align-items: center; position: relative; }
+    .result-search .ui-icon { position: absolute; left: var(--space-3); color: var(--text-secondary); pointer-events: none; }
+    .result-search #resultKeywordInput { padding-left: 38px; border-radius: var(--radius-md); font-size: var(--type-meta); }
+    .filter-toolbar .btn, .choose-all { font-size: var(--type-meta); }
+    #filterPapers, .choose-all { color: var(--text-secondary); background: none; gap: var(--space-2); }
+    #filterPapers[aria-expanded="true"], #filterPapers.modified { background: var(--accent-soft); color: var(--accent); }
+    #resultOptions, .more-actions, .paper-notes, .bulk-tools {
+      width: 100%;
+      background: var(--bg-secondary);
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-4);
+    }
+    .paper-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
+    .filter-chip {
+      font: inherit;
+      font-size: var(--type-meta);
+      text-align: start;
+      padding: var(--space-2);
+      min-height: var(--control);
+      border-radius: var(--radius-sm);
+      border: 0;
+      background: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .filter-chip:hover { background: var(--bg-tertiary); }
+    .filter-chip.active { background: var(--bg-primary); color: var(--accent); font-weight: 600; }
+    .sort-options { margin: var(--space-3) var(--space-2) 0; font-size: var(--type-meta); }
+    .sort-options select { width: auto; max-width: 100%; background: var(--bg-primary); font-size: inherit; }
+    .sort-options .btn { margin-inline-start: auto; color: var(--accent); }
+    .bulk-tools:has(#selectedPapersCount.hidden-count) { display: none; }
+    .no-matches { margin-block: var(--space-8); justify-content: center; color: var(--text-secondary); }
+    .paper-card { position: relative; padding-block: var(--space-6); }
+    .paper-card + .paper-card { border-top: 1px solid var(--border-secondary); }
+    .paper-meta { min-height: var(--space-5); gap: var(--space-1) var(--space-3); }
+    .paper-meta:has(.paper-choice) { padding-inline-end: var(--space-8); }
+    .paper-meta > span:first-child { color: var(--text-primary); font-weight: 500; }
+    .paper-meta .paper-warning, .paper-warning { color: var(--danger); }
+    .paper-choice {
+      position: absolute;
+      right: 0;
+      top: var(--space-3);
+      display: flex;
+      align-items: center;
+      justify-content: end;
+      width: var(--control-lg);
+      height: var(--control-lg);
+      cursor: pointer;
+    }
+    .paper-choice input, .choose-all input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; margin: 0; }
+    .paper-title {
+      font-size: var(--type-title);
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: var(--space-1) 0;
+      line-height: 1.38;
+      letter-spacing: -.015em;
+      text-wrap: pretty;
+    }
+    .paper-title button, .author-chip, .abs-toggle-link {
+      text-align: start;
+      background: none;
+      color: inherit;
+      padding: 0;
+      border: 0;
+      cursor: pointer;
+    }
+    .paper-title button { font: inherit; letter-spacing: inherit; text-wrap: pretty; }
+    .paper-title button:hover, .author-chip:hover, .abs-toggle-link:hover { color: var(--accent); }
+    .author-chip:hover { text-decoration: underline; }
+    .author-list-row { line-height: 1.8; }
+    .snippet-box, .paper-keypoint {
+      color: var(--text-secondary);
+      margin: var(--space-2) 0 0;
+      font-size: var(--type-body);
+      line-height: 1.65;
+      text-wrap: pretty;
+    }
+    .snippet-box {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .snippet-box.expanded { display: block; overflow: visible; white-space: pre-wrap; color: var(--text-primary); }
+    .paper-card.excluded-card :is(.snippet-wrap, .author-list-row) { display: none; }
+    .paper-card.excluded-card .paper-title { color: var(--text-secondary); }
+    .paper-tail, .task-items { gap: 0 var(--space-5); }
+    .paper-tail { margin-top: var(--space-2); }
+    .paper-tail .btn, .task-items .btn, .raw-item-card .btn, .abs-toggle-link {
+      min-height: var(--control);
+      padding: var(--space-1) 0;
+      border: 0;
+      font-size: var(--type-meta);
+      color: var(--text-secondary);
+      background: transparent;
+      white-space: normal;
+      text-align: start;
+    }
+    .task-items .btn { color: var(--text-primary); }
+    .task-items .btn.danger { color: var(--danger); }
+    .paper-tail .btn[aria-pressed="true"], .paper-tail .btn[aria-expanded="true"] { color: var(--accent); }
+    .paper-tail .ui-icon, .run-options .ui-icon { width: 16px; height: 16px; }
+    .basket-toggle-btn[aria-pressed="true"] .ui-icon, #drwToggleBasket[aria-pressed="true"] .ui-icon { fill: currentColor; }
+    .more-actions, .paper-notes { margin-top: var(--space-2); }
+    .task-group {
+      display: grid;
+      grid-template-columns: 6em 1fr;
+      gap: 0 var(--space-3);
+      align-items: baseline;
+      font-size: var(--type-meta);
+    }
+    .task-group strong { font-weight: 500; color: var(--text-secondary); }
+    .extra-facts { padding-top: var(--space-2); line-height: 1.75; }
+    .inline-note-tags-bar { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+    .inline-note-tags-bar label { flex: 1 1 160px; }
+    .inline-note-tags-bar label + label { flex-grow: 2; }
+    .inline-note-tags-bar input { margin-top: var(--space-1); background: var(--bg-primary); }
+    .inline-subrun-drawer {
+      margin-top: var(--space-4);
+      padding-inline-start: var(--space-4);
+      border-inline-start: 2px solid var(--border-secondary);
+    }
+    .inline-subrun-header, .source-row { justify-content: space-between; }
+    .source-row { padding-block: var(--space-2); }
+    .source-row > :first-child { flex: 1 1 140px; min-width: 0; }
+    .raw-item-card .action-bar { border: 0; gap: var(--space-4); }
+    .section-options summary { cursor: pointer; padding-block: var(--space-2); color: var(--text-secondary); }
+    @media (max-width: 519px) {
+      .paper-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .filter-toolbar { gap: var(--space-1); }
+      #filterPapers { padding-inline: var(--space-2); gap: var(--space-1); }
+      .task-group { grid-template-columns: 1fr; }
+      .task-group + .task-group { margin-top: var(--space-2); }
+      .paper-tail, .task-items { gap: 0 var(--space-3); }
+      .paper-tail .btn .ui-icon { display: none; }
+      .paper-card { padding-block: var(--space-5); }
+      .paper-choice { top: var(--space-2); }
+      .paper-meta { column-gap: var(--space-2); }
+    }
+    @media (pointer: coarse) {
+      .paper-tail .btn, .task-items .btn, .filter-chip, .choose-all, .author-chip, .abs-toggle-link,
+      #filterPapers, .result-search #resultKeywordInput { min-height: var(--control-lg); }
+    }
     .section-options[open] > div { margin: var(--space-4) 0; }
     .section-options .section-box { border: 0; padding: 0; }
     #tab-doc2md .form-grid { gap: var(--space-5); }
@@ -815,78 +915,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     #tab-graph.no-graph > .card { display: none; }
     .graph-key { padding-block: var(--space-3); color: var(--text-secondary); }
     .graph-key summary { cursor: pointer; }
-
-    .bulk-tools:has(#selectedPapersCount.hidden-count) button { display: none; }
-    .filter-chip {
-      font-size: var(--type-caption);
-      padding: var(--space-1) var(--space-2);
-      min-height: var(--control-sm);
-      border-radius: var(--radius-sm);
-      border: none;
-      background: transparent;
-      color: var(--text-secondary);
-      cursor: pointer;
-    }
-    .filter-chip:hover { background: var(--bg-tertiary); }
-    .filter-chip.active {
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-weight: 600;
-    }
-    .paper-title {
-      font-size: var(--type-title);
-      font-weight: 600;
-      color: var(--text-primary);
-      margin: 0 0 var(--space-1);
-      line-height: 1.4;
-    }
-    .paper-title button {
-      text-align: left;
-      background: transparent;
-      color: inherit;
-      padding: 0;
-      border: 0;
-      cursor: pointer;
-    }
-    .paper-meta {
-      font-size: var(--type-caption);
-      color: var(--text-secondary);
-      margin-bottom: var(--space-2);
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-      align-items: center;
-    }
-    .author-chip, .abs-toggle-link {
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: var(--text-secondary);
-      font-size: var(--type-caption);
-      cursor: pointer;
-    }
-    .author-chip:hover, .abs-toggle-link:hover { text-decoration: underline; color: var(--accent); }
-    .snippet-box {
-      font-size: 12px;
-      color: var(--text-secondary);
-      background: var(--bg-secondary);
-      padding: 6px 8px;
-      border-radius: var(--radius-sm);
-      margin: 6px 0;
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      line-height: 1.55;
-    }
-    .snippet-box.expanded {
-      display: block;
-      -webkit-line-clamp: unset;
-      overflow: visible;
-      white-space: pre-wrap;
-      color: var(--text-primary);
-    }
-    .abs-toggle-link { color: var(--accent); font-weight: 600; }
     .graph-stage {
       width: 100%;
       height: 430px;
@@ -1135,25 +1163,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       color: var(--accent);
       font-weight: 600;
     }
-    .inline-subrun-drawer {
-      margin-top: 10px;
-      padding: 10px;
-      background: var(--bg-secondary);
-      border: 1px solid var(--accent);
-      border-left: 4px solid var(--accent);
-      border-radius: var(--radius-md);
-      cursor: default;
-    }
-    .inline-subrun-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 8px;
-      padding-bottom: 6px;
-      border-bottom: 1px dashed var(--border-primary);
-    }
     .graph-legend {
       display: flex;
       flex-wrap: wrap;
@@ -1312,10 +1321,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     @media (max-width: 719px) {
       :root { --gutter: var(--space-5); --panel-pad: var(--space-3); }
       .app-shell { padding-block: var(--space-4); gap: var(--space-3); }
-      .tabs { max-width: 368px; margin-bottom: var(--space-8); }
-      .tabs .tab-btn { padding: 0; font-size: 0; gap: 0; }
-      .tabs .ui-icon { width: 18px; height: 18px; }
-      #btnToggleConfig { padding: 0; }
+      .tabs { margin-bottom: var(--space-5); }
+      .tabs .tab-btn, .tabs #btnToggleConfig { padding: 0; gap: var(--space-1); font-size: var(--type-meta); }
       .search-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       #globalZoteroColSelect { max-width: min(156px, 44vw); }
       .batch-paper { grid-template-columns: 4ch minmax(0, 1fr); gap: var(--space-1) var(--space-3); padding: var(--space-4) 0; }
@@ -1325,6 +1332,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .batch-links .btn { padding: 0; }
       .btn { white-space: normal; max-width: 100%; }
       #tab-doc2md .form-row:has(#doc2mdSaveDirInput) { gap: var(--space-4); }
+    }
+    @media (max-width: 499px) {
+      .tabs .tab-btn, .tabs #btnToggleConfig { flex-direction: column; gap: 0; min-height: 48px; font-size: var(--type-caption); }
     }
     @media (max-width: 359px) {
       :root { --gutter: var(--space-3); }
@@ -1431,6 +1441,9 @@ SOFTWARE.
     <symbol id="ui-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
     <symbol id="ui-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="19" cy="12" r="1" /> <circle cx="5" cy="12" r="1" /></symbol>
     <symbol id="ui-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol>
+    <symbol id="ui-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol>
+    <symbol id="ui-notebook-pen" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" /> <path d="M2 6h4" /> <path d="M2 10h4" /> <path d="M2 14h4" /> <path d="M2 18h4" /> <path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" /></symbol>
+    <symbol id="ui-book-open" viewBox="0 0 24 24"><path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /></symbol>
   </svg>
   <div class="app-shell" id="appRoot">
     <!-- Notification / Loading Banner -->
@@ -1506,7 +1519,7 @@ SOFTWARE.
         <button class="tab-btn" data-tab="basket" aria-pressed="false" aria-controls="tab-basket" aria-label="收藏篮" title="收藏篮"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-bookmark"/></svg>收藏<span id="tabCountBasket">0</span></button>
         <button class="tab-btn" data-tab="runs" aria-pressed="false" aria-controls="tab-runs" aria-label="搜索历史" title="搜索历史"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-history"/></svg>历史<span id="tabCountRuns">0</span></button>
         <button class="tab-btn" data-tab="doc2md" aria-pressed="false" aria-controls="tab-doc2md" aria-label="文档解析" title="文档解析"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-file-text"/></svg>解析<span id="tabCountDoc2md">0</span></button>
-        <button aria-controls="configPanel" aria-expanded="false" id="btnToggleConfig" title="设置" aria-label="设置"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-settings"/></svg></button>
+        <button aria-controls="configPanel" aria-expanded="false" id="btnToggleConfig" title="设置" aria-label="设置"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-settings"/></svg>设置</button>
       </nav>
 
       <!-- TAB 1: SEARCH & DISCOVERY -->
@@ -4558,185 +4571,149 @@ SOFTWARE.
         updateExtChannelHint();
       }
 
-      function renderPaperCardHtml(p, isInsideSubDrawer = false) {
+      function icon(name) {
+        return `<svg class="ui-icon" aria-hidden="true"><use href="#ui-${name}"/></svg>`;
+      }
+
+      function paperByline(paper, interactive = false) {
+        const authors = paper.authors || [];
+        const names = authors.slice(0, 5).map((a, idx) => interactive
+          ? `<button type="button" class="author-chip" data-paper-key="${esc(paper.paper_key)}" data-author-idx="${idx}" title="查找 ${esc(a.name)} 的代表作">${esc(a.name)}</button>`
+          : esc(a.name));
+        if (authors.length > names.length) names.push(`等 ${authors.length} 位作者`);
+        return names.join("，");
+      }
+
+      function paperFacts(paper) {
+        const vr = paper.venue_rank || {};
+        const badges = (vr.badges || []).map(b => String(b).replace(/^🏆\s*/, ""));
+        const rank = badges.filter(b => /^(JCR|IF|CCF)\b/.test(b));
+        if (!rank.length && badges[0]) rank.push(badges[0]);
+        return [safeJournalStr(paper), paper.year, ...rank,
+          paper.citation_count != null && `被引 ${paper.citation_count}`]
+          .filter(Boolean).map(v => `<span>${esc(v)}</span>`).join("");
+      }
+
+      function paperNotices(p) {
+        const notices = [];
+        if (p.handoff_stage === "excluded") notices.push("已排除");
+        if (p.comment_corrections?.length) notices.push("存在撤稿或勘误记录");
+        if (p.venue_rank?.warning) notices.push(`期刊预警 · ${p.venue_rank.warning}`);
+        return notices.length ? `<span class="paper-warning">${esc(notices.join("，"))}</span>` : "";
+      }
+
+      function actionGroup(name, actions) {
+        if (!actions.trim()) return "";
+        return `<div class="task-group"><strong>${name}</strong><div class="task-items" data-lookup-anchor>${actions}</div></div>`;
+      }
+
+      function renderPaperCardHtml(p, isInsideSubDrawer = false, selectable = false) {
         const doi = p.identifiers?.doi?.[0] || "";
         const seedId = p.resolvable_seed_id || "";
-        const journalStr = safeJournalStr(p);
         const tldrStr = safeTldrStr(p);
-        const providers = [...new Set((p.provenance || []).map((pr) => pr.provider))].join(" + ");
         const isExcluded = p.handoff_stage === "excluded";
-        const autoStatusBadgeHtml = isExcluded
-          ? `<span class="pill static err" style="flex-shrink:0;">已排除</span>`
-          : p.in_basket
-            ? `<span class="pill static ok" style="flex-shrink:0;">已收藏</span>`
-            : p.zotero_match?.matched
-              ? `<span class="pill static ok" style="flex-shrink:0;">Zotero已收录</span>`
-              : p.local_pdf_path
-                ? `<span class="pill static ok" style="flex-shrink:0;">已存PDF</span>`
-                : "";
-
         const [firstOaPdf, ...fallbackCands] = paperPdfUrls(p);
-        const fallbackPdfJson = esc(JSON.stringify(fallbackCands));
         const zMatch = p.zotero_match;
         const zOnline = Boolean(state.panelData?.configStatus?.zotero_local?.online);
-        const zColTag = zMatch?.collections?.[0] ? ` · ${zMatch.collections[0]}` : "";
-
-        const authorsHtml = (p.authors || [])
-          .slice(0, 5)
-          .map(
-            (a, aIdx) =>
-              `<button type="button" class="author-chip" data-paper-key="${esc(p.paper_key)}" data-author-idx="${aIdx}" title="点击在本卡片下方原位展开学者 ${esc(a.name)} 的代表作">${esc(a.name)}</button>`
-          )
-          .join(" ");
-
+        const key = esc(p.paper_key);
+        const title = esc(p.title || "未命名论文");
+        const abstract = String(p.abstract || "").trim();
         const isAbsExpanded = isAbstractExpanded(p.paper_key);
-        const hasLongAbstract = Boolean(p.abstract && p.abstract.length > 160);
-        const isChecked = state.selectedPapers.has(p.paper_key);
-        const userTagsList = Array.isArray(p.user_tags) ? p.user_tags : [];
-        const userNoteStr = p.user_note || "";
-        const committedTagsStr = userTagsList.join(", ");
-        const committedNoteStr = userNoteStr;
-        const displayTagsVal = state.draftTagsByPaperKey.has(p.paper_key)
-          ? state.draftTagsByPaperKey.get(p.paper_key)
-          : committedTagsStr;
-        const displayNoteVal = state.draftNotesByPaperKey.has(p.paper_key)
-          ? state.draftNotesByPaperKey.get(p.paper_key)
-          : committedNoteStr;
-        const diffBadgeHtml =
-          p.diff_status === "added"
-            ? `<span class="pill ok static">新增文献</span>`
-            : p.diff_status === "changed"
-              ? `<span class="pill warn static" title="更新字段: ${esc((p.diff_fields || []).join(", "))}">题录更新</span>`
-              : p.diff_status === "removed"
-                ? `<span class="pill err static">旧批次独有</span>`
-                : "";
-
+        const hasLongAbstract = abstract.length > 160;
+        const committedTags = (p.user_tags || []).join(", ");
+        const committedNote = p.user_note || "";
+        const tags = state.draftTagsByPaperKey.get(p.paper_key) ?? committedTags;
+        const note = state.draftNotesByPaperKey.get(p.paper_key) ?? committedNote;
+        const editing = state.activeDraftFocus?.paperKey === p.paper_key;
+        const diff = { added: "新增文献", changed: "题录更新", removed: "旧批次独有" }[p.diff_status];
+        const extraFacts = [
+          ...(p.venue_rank?.badges || []).filter(b => !/^(JCR|IF|CCF)\b/.test(b)).map(b => String(b).replace(/^🏆\s*/, "")),
+          ...new Set((p.provenance || []).map(pr => pr.provider)),
+          p.fwci != null && `FWCI ${p.fwci}`, p.sciverse_doc_id && "含SciVerse全文",
+          p.sciverse_schema_id && "Paper Schema", p.sciverse_schema?.has_code && "含开源代码",
+          p.sciverse_chunks?.length && `原文片段×${p.sciverse_chunks.length}`,
+          !firstOaPdf && p.oa_locations?.length && "有开放获取页面", p.doc2md_out_dir && "已转 Markdown",
+          zMatch?.matched && `Zotero 已收录 ${zMatch.collections?.[0] || ""}`
+        ].filter(Boolean);
         const subEntry = !isInsideSubDrawer ? state.inlineSubRuns.get(p.paper_key) : null;
         let inlineSubHtml = "";
         if (subEntry?.bundle) {
-          const subPapers = subEntry.bundle.papers || [];
-          const subCandidates = subEntry.bundle.run?.author_candidates || [];
+          const { papers = [], run, runId } = subEntry.bundle;
+          const candidates = run?.author_candidates || [];
           inlineSubHtml = `
-            <div class="inline-subrun-drawer" data-sub-parent="${esc(p.paper_key)}" onclick="event.stopPropagation();">
+            <section class="inline-subrun-drawer" data-sub-parent="${key}" data-origin-run="${esc(runId)}" onclick="event.stopPropagation()">
               <div class="inline-subrun-header">
-                <div>
-                  <strong style="color:var(--accent); font-size:12.5px;">${esc(subEntry.label || "关联探索")}（共 ${subPapers.length || subCandidates.length} 条）</strong>
-                  <span style="font-size:11px; color:var(--text-secondary); margin-left:6px;">原位展开 · 不丢失当前查询列表 · 已同步至关系图谱</span>
-                </div>
-                <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                  <button class="btn sm sub-jump-graph-btn" data-seed-key="${esc(p.paper_key)}">图谱查看</button>
-                  <button class="btn sm primary sub-promote-main-btn" data-run-id="${esc(subEntry.bundle.runId)}">设为独立主视图</button>
-                  <button class="btn sm danger sub-close-drawer-btn" data-parent-key="${esc(p.paper_key)}">✕ 收起</button>
+                <strong>${esc(subEntry.label || "关联文献")}（${papers.length || candidates.length}）</strong>
+                <div class="task-items">
+                  <button class="btn sm sub-jump-graph-btn" data-seed-key="${key}">查看图谱</button>
+                  <button class="btn sm sub-promote-main-btn" data-run-id="${esc(runId)}">在结果页打开</button>
+                  <button class="btn sm sub-close-drawer-btn" data-parent-key="${key}">收起</button>
                 </div>
               </div>
-              ${
-                subPapers.length > 0
-                  ? `<div class="paper-list sub-papers-mount" data-parent-key="${esc(p.paper_key)}" style="max-height:420px; overflow-y:auto; padding-right:2px;">${subPapers.map((sp) => renderPaperCardHtml(sp, true)).join("")}</div>`
-                  : subCandidates.length > 0
-                    ? `<div class="paper-list">${subCandidates
-                        .map(
-                          (c, idx) => `
-                          <div class="paper-card" style="padding:7px 10px;">
-                            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-                              <strong>${idx + 1}. ${esc(c.name)} <span style="font-weight:normal; font-size:11px; color:var(--text-secondary);">(${esc(c.provider)}:${esc(c.author_id)}) · ${esc((c.affiliations || []).join("; ") || "机构未注明")}</span></strong>
-                              <button class="btn sm primary sub-cand-works-btn exec-btn" data-prov="${esc(c.provider)}" data-id="${esc(c.author_id)}" data-name="${esc(c.name)}" data-parent-key="${esc(p.paper_key)}">拉取代表作</button>
-                            </div>
-                          </div>`
-                        )
-                        .join("")}</div>`
-                    : `<div style="font-size:12px; color:var(--text-secondary);">未找到匹配的关联文献记录。</div>`
-              }
-            </div>
-          `;
+              ${papers.length
+                ? `<div class="paper-list sub-papers-mount" data-parent-key="${key}">${papers.map(sp => renderPaperCardHtml(sp, true)).join("")}</div>`
+                : candidates.length ? candidates.map(c => `
+                  <div class="source-row" data-lookup-anchor>
+                    <div><strong>${esc(c.name)}</strong> ${esc(c.provider)} ${esc(c.author_id)}<br>${esc((c.affiliations || []).join("; "))}</div>
+                    <button class="btn sm sub-cand-works-btn exec-btn" data-prov="${esc(c.provider)}" data-id="${esc(c.author_id)}" data-name="${esc(c.name)}" data-parent-key="${key}">查看代表作</button>
+                  </div>`).join("") : "没有找到相关文献。"}
+            </section>`;
         }
 
+        const relationTools = seedId ? [
+          ["references", "参考文献"], ["citations", "施引文献"], ["recommendations", "相似论文"]
+        ].map(([rel, label]) => `<button class="btn rel-quick-btn exec-btn" data-paper-key="${key}" data-id="${esc(seedId)}" data-rel="${rel}">${label}</button>`).join("") : "";
+        const fileTools = `
+          ${doi || p.url ? `<button class="btn open-doi-btn" data-url="${esc(doi ? "https://doi.org/" + doi : p.url)}">打开原文</button>` : ""}
+          ${!p.local_pdf_path ? `<button class="btn claim-browser-pdf-btn exec-btn" data-doi="${esc(doi)}" data-title="${title}" data-year="${esc(p.year || "")}" data-key="${key}" title="从下载目录匹配并归档">导入已下载 PDF</button>` : ""}
+          ${p.doc2md_out_dir ? `<button class="btn card-open-doc2md-btn" data-path="${esc(p.doc2md_md_path || p.doc2md_out_dir)}">打开解析稿</button>` : ""}
+          ${p.local_pdf_path || zMatch?.matched || p.doc2md_out_dir || p.epmc_suppl_files?.length
+            ? `<button class="btn card-to-doc2md-btn" data-paper-key="${key}">转为 Markdown</button>` : ""}
+          ${hasDeepReadFiles(p) ? `<button class="btn deep-read-handoff-btn" data-paper-key="${key}">精读与复现评估</button>` : ""}`;
+        const libraryTools = `
+          ${zMatch?.matched ? `<button class="btn zotero-open-btn" data-zkey="${esc(zMatch.itemKey)}">在 Zotero 打开</button>
+            ${canUndoZoteroImport(p) ? `<button class="btn danger zotero-undo-btn exec-btn" data-zkey="${esc(zMatch.itemKey)}" data-paper-key="${key}">撤销导入</button>` : ""}`
+            : zOnline ? `<button class="btn zotero-save-btn exec-btn" data-paper-key="${key}">存入 Zotero${p.local_pdf_path ? "（含 PDF）" : ""}</button>` : ""}
+          <button class="btn exclude-toggle-btn" data-paper-key="${key}">${isExcluded ? "恢复论文" : "排除论文"}</button>`;
+
         return `
-          <div class="paper-card ${isExcluded && state.resultFilter !== "excluded" ? "excluded-card" : ""}" data-paper-key="${esc(p.paper_key)}">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-              <div style="display:flex; align-items:flex-start; gap:6px; flex:1;">
-                <input type="checkbox" class="paper-select-chk" data-paper-key="${esc(p.paper_key)}" ${isChecked ? "checked" : ""} onclick="event.stopPropagation();" style="margin-top:3px; cursor:pointer; flex-shrink:0;" title="勾选此文献进行批量操作" />
-                <h4 class="paper-title" style="margin:0;"><button type="button">${p.index ? `${esc(p.index)}. ` : ""}${esc(p.title || "Untitled")}</button></h4>
+          <article class="paper-card ${isExcluded && state.resultFilter !== "excluded" ? "excluded-card" : ""}" data-paper-key="${key}">
+            <div class="paper-meta">
+              ${paperFacts(p)}${paperNotices(p)}
+              ${diff ? `<span title="${esc((p.diff_fields || []).join(", "))}">${esc(diff)}</span>` : ""}
+              ${selectable ? `<label class="paper-choice" onclick="event.stopPropagation()">
+                <input type="checkbox" class="paper-select-chk" data-paper-key="${key}" aria-label="选择论文 ${title}" ${state.selectedPapers.has(p.paper_key) ? "checked" : ""}>
+              </label>` : ""}
+            </div>
+            <h3 class="paper-title"><button type="button">${title}</button></h3>
+            ${p.authors?.length ? `<div class="author-list-row" data-lookup-anchor>${paperByline(p, true)}</div>` : ""}
+            ${tldrStr ? `<p class="paper-keypoint">${esc(tldrStr)}</p>` : ""}
+            ${abstract ? `<div class="snippet-wrap">
+              <div class="snippet-box ${isAbsExpanded || !hasLongAbstract ? "expanded" : ""}">${esc(abstract)}</div>
+            </div>` : ""}
+            <div class="paper-tail" onclick="event.stopPropagation()">
+              ${!abstract ? `<button class="btn enrich-abs-btn exec-btn" data-paper-key="${key}">补全摘要</button>`
+                : hasLongAbstract ? `<button class="btn abs-toggle-link" data-abs-key="${key}" aria-expanded="${isAbsExpanded}">${isAbsExpanded ? "收起摘要" : "展开摘要"}</button>` : ""}
+              ${p.local_pdf_path ? `<button class="btn card-open-local-pdf-btn" data-path="${esc(p.local_pdf_path)}">${icon("book-open")}打开 PDF</button>`
+                : firstOaPdf ? `<button class="btn card-dl-pdf-btn exec-btn" data-url="${esc(firstOaPdf)}" data-fallbacks="${esc(JSON.stringify(fallbackCands))}" data-doi="${esc(doi)}" data-title="${title}" data-year="${esc(p.year || "")}" data-key="${key}">${icon("download")}下载 PDF</button>` : ""}
+              <button class="btn basket-toggle-btn" data-paper-key="${key}" aria-pressed="${Boolean(p.in_basket)}">${icon("bookmark")}${p.in_basket ? "已收藏" : "收藏"}</button>
+              <button class="btn" data-paper-tool="notes" aria-expanded="${editing}">${icon("notebook-pen")}${tags || note ? "查看批注" : "批注"}</button>
+              <button class="btn" data-paper-tool="actions" aria-expanded="false">更多${icon("chevron-down")}</button>
+            </div>
+            <div class="paper-notes ${editing ? "" : "hidden"}" onclick="event.stopPropagation()">
+              <div class="inline-note-tags-bar" data-paper-key="${key}">
+                <label>课题标签<input type="text" class="inline-tags-input" data-paper-key="${key}" data-committed-value="${esc(committedTags)}" value="${esc(tags)}" placeholder="多个标签用逗号分隔"></label>
+                <label>批注<input type="text" class="inline-note-input" data-paper-key="${key}" data-committed-value="${esc(committedNote)}" value="${esc(note)}" placeholder="按 Enter 或离开输入框保存"></label>
               </div>
-              ${autoStatusBadgeHtml}
             </div>
-            <div class="paper-meta" style="margin-top:4px;">
-              ${diffBadgeHtml}
-              <span class="pill static">${esc(p.year || "年份未知")}</span>
-              ${journalStr ? `<span><strong>${esc(journalStr)}</strong></span>` : ""}
-              ${(p.venue_rank?.badges || [])
-                .map((b) => {
-                  const cls = b.includes("预警") ? "err" : b.includes("🏆") || b.includes("CCF A") ? "purple" : b.includes("Q1") || b.includes("1区") ? "ok" : "info";
-                  return `<span class="pill static ${cls}" title="${esc(p.venue_rank?.summary || b)}">${esc(b)}</span>`;
-                })
-                .join("")}
-              ${providers ? `<span class="pill info static">${esc(providers)}</span>` : ""}
-              ${p.citation_count !== undefined && p.citation_count !== null ? `<span class="pill static">被引 ${esc(p.citation_count)}</span>` : ""}
-              ${p.fwci !== undefined && p.fwci !== null ? `<span class="pill info static" title="领域加权引用影响力 (FWCI)">FWCI ${esc(p.fwci)}</span>` : ""}
-              ${p.sciverse_doc_id ? `<span class="pill ok static" title="含 SciVerse 全文 Markdown 与可提取原图">含SciVerse全文</span>` : ""}
-              ${p.sciverse_schema_id ? `<span class="pill purple static" title="含 SciVerse Paper Schema 结构化剖析">Paper Schema</span>` : ""}
-              ${p.sciverse_schema?.has_code ? `<span class="pill ok static">含开源代码</span>` : ""}
-              ${Array.isArray(p.sciverse_chunks) && p.sciverse_chunks.length ? `<span class="pill info static">原文片段×${p.sciverse_chunks.length}</span>` : ""}
-              ${firstOaPdf ? `<span class="pill ok static">可下PDF</span>` : p.oa_locations?.length ? `<span class="pill static">含OA页</span>` : ""}
-              ${p.local_pdf_path ? `<span class="pill ok static">已存PDF</span>` : ""}
-              ${p.doc2md_out_dir ? `<span class="pill ok static" title="${esc(p.doc2md_out_dir)}">已转Markdown</span>` : ""}
-              ${zMatch?.matched ? `<span class="pill ok static" title="Zotero Key: ${esc(zMatch.itemKey)}">Zotero已收录${esc(zColTag)}</span>` : ""}
-              ${p.comment_corrections?.length ? `<span class="pill err static">含勘误/撤稿</span>` : ""}
-            </div>
-            <div class="author-list-row" style="display:flex; flex-wrap:wrap;">
-              ${authorsHtml}
-              ${(p.authors || []).length > 5 ? `<span style="font-size:11px; color:var(--text-tertiary);">等 ${p.authors.length} 位作者</span>` : ""}
-            </div>
-            ${tldrStr ? `<div class="snippet-box expanded" style="border-left:3px solid var(--accent); margin-bottom:4px;"><strong>智能要点 (TLDR):</strong> ${esc(tldrStr)}</div>` : ""}
-            ${
-              p.abstract
-                ? `<div class="snippet-wrap">
-                    <div class="snippet-box ${isAbsExpanded || !hasLongAbstract ? "expanded" : ""}" id="abs-box-${esc(p.paper_key)}"><strong>摘要:</strong> ${esc(p.abstract)}</div>
-                    ${hasLongAbstract ? `<button type="button" class="abs-toggle-link" data-abs-key="${esc(p.paper_key)}" aria-expanded="${isAbsExpanded}">${isAbsExpanded ? "▴ 收起摘要" : "▾ 展开完整摘要"}</button>` : ""}
-                  </div>`
-                : `<div class="snippet-wrap" style="font-size:11.5px; color:var(--text-tertiary); margin:4px 0;">
-                    <span>当前源未含摘要文本</span>
-                    <button class="btn sm enrich-abs-btn exec-btn" data-paper-key="${esc(p.paper_key)}" onclick="event.stopPropagation();" style="margin-left:6px; padding:1px 7px;">一键跨源补全摘要</button>
-                  </div>`
-            }
-            <div class="paper-tail" onclick="event.stopPropagation();">
-              <button class="btn sm basket-toggle-btn ${p.in_basket ? "success" : "primary"}" data-paper-key="${esc(p.paper_key)}"><svg aria-hidden="true" class="ui-icon"><use href="#ui-bookmark"/></svg>${p.in_basket ? "已收藏" : "收藏"}</button>
-            <details class="paper-notes" onclick="event.stopPropagation();" ${displayTagsVal || displayNoteVal || state.activeDraftFocus?.paperKey === p.paper_key ? "open" : ""}>
-              <summary>标签与批注</summary>
-              <div class="inline-note-tags-bar" data-paper-key="${esc(p.paper_key)}" onclick="event.stopPropagation();">
-              ${userTagsList.map((t) => `<span class="pill purple static user-tag-pill">${esc(t)}</span>`).join("")}
-              <input type="text" class="inline-tags-input" data-paper-key="${esc(p.paper_key)}" data-committed-value="${esc(committedTagsStr)}" value="${esc(displayTagsVal)}" aria-label="课题标签" placeholder="课题标签，用逗号分隔" />
-              <input type="text" class="inline-note-input" data-paper-key="${esc(p.paper_key)}" data-committed-value="${esc(committedNoteStr)}" value="${esc(displayNoteVal)}" aria-label="随手批注" placeholder="批注，按 Enter 保存" title="存入 Zotero 时自动创建子笔记" />
-              </div>
-            </details>
-            <details class="more-actions">
-              <summary>更多</summary>
-            <div class="action-bar" onclick="event.stopPropagation();">
-              ${p.doc2md_out_dir ? `<button class="btn sm success card-open-doc2md-btn" data-path="${esc(p.doc2md_md_path || p.doc2md_out_dir)}" title="打开已解析的 Markdown 知识库">打开Markdown</button>` : ""}
-              ${(p.local_pdf_path || zMatch?.matched || p.doc2md_out_dir || (Array.isArray(p.epmc_suppl_files) && p.epmc_suppl_files.length)) ? `<button class="btn sm primary card-to-doc2md-btn" data-paper-key="${esc(p.paper_key)}" title="将该文献带入「文档解析」工作台，转换为保留 LaTeX 公式与高清原图的 Obsidian Markdown 知识库">转Markdown入库</button>` : ""}
-              ${hasDeepReadFiles(p) ? `<button class="btn sm primary deep-read-handoff-btn" data-paper-key="${esc(p.paper_key)}" title="调用 /sanmu-paper-reader 对已落盘 PDF 与 SI 执行双模图文精读和实验复现充分性探针">启动三木精读 / 复现评估</button>` : ""}
-              ${
-                zMatch?.matched
-                  ? `<button class="btn sm success zotero-open-btn" data-zkey="${esc(zMatch.itemKey)}" title="在 Zotero 桌面端直接定位此文献">Zotero定位</button>
-                     ${zMatch?.createdByPlugin === true ? `<button class="btn sm danger zotero-undo-btn exec-btn" data-zkey="${esc(zMatch.itemKey)}" data-paper-key="${esc(p.paper_key)}" title="撤销由本插件创建的导入条目">撤销导入</button>` : ""}`
-                  : zOnline
-                    ? `<button class="btn sm zotero-save-btn exec-btn" data-paper-key="${esc(p.paper_key)}" title="一键存入本机 Zotero 当前所选分类${p.local_pdf_path ? "（并自动上传附加本地PDF）" : ""}">存入 Zotero${p.local_pdf_path ? "+PDF" : ""}</button>`
-                    : ""
-              }
-              ${p.local_pdf_path ? `<button class="btn sm success card-open-local-pdf-btn" data-path="${esc(p.local_pdf_path)}">打开PDF</button>` : firstOaPdf ? `<button class="btn sm success card-dl-pdf-btn exec-btn" data-url="${esc(firstOaPdf)}" data-fallbacks="${fallbackPdfJson}" data-doi="${esc(doi)}" data-title="${esc(p.title)}" data-year="${esc(p.year || "")}" data-key="${esc(p.paper_key)}">下载PDF</button>` : ""}
-              ${!p.local_pdf_path ? `<button class="btn sm claim-browser-pdf-btn exec-btn" data-doi="${esc(doi)}" data-title="${esc(p.title)}" data-year="${esc(p.year || "")}" data-key="${esc(p.paper_key)}" title="在浏览器打开原文下载 PDF 后，点击此按钮自动从本机 Downloads 目录认领、校验并重命名归档">导入下载的 PDF</button>` : ""}
-              ${seedId ? `
-                <button class="btn sm rel-quick-btn exec-btn" data-paper-key="${esc(p.paper_key)}" data-id="${esc(seedId)}" data-rel="references" title="在当前卡片下方直接展开参考文献（不丢失当前页面）">参考文献</button>
-                <button class="btn sm rel-quick-btn exec-btn" data-paper-key="${esc(p.paper_key)}" data-id="${esc(seedId)}" data-rel="citations" title="在当前卡片下方直接展开施引文献（不丢失当前页面）">施引</button>
-                <button class="btn sm rel-quick-btn exec-btn" data-paper-key="${esc(p.paper_key)}" data-id="${esc(seedId)}" data-rel="recommendations" title="在当前卡片下方直接展开相似文献（不丢失当前页面）">相似</button>
-              ` : ""}
-              ${doi ? `<button class="btn sm open-doi-btn" data-url="https://doi.org/${esc(doi)}">原文</button>` : p.url ? `<button class="btn sm open-doi-btn" data-url="${esc(p.url)}">原文</button>` : ""}
-              <button class="btn sm exclude-toggle-btn ${isExcluded ? "danger" : ""}" data-paper-key="${esc(p.paper_key)}" title="${isExcluded ? "取消排除，恢复为待初筛" : "标记为不相关/排除（在主列表中沉底折叠，且不计入关系图谱）"}">${isExcluded ? "恢复" : "排除"}</button>
-            </div>
-            </details>
+            <div class="more-actions hidden" onclick="event.stopPropagation()">
+              ${actionGroup("拓展阅读", relationTools)}
+              ${actionGroup("原文与文件", fileTools)}
+              ${actionGroup("整理", libraryTools)}
+              ${extraFacts.length ? `<div class="extra-facts">${esc(extraFacts.join("　"))}</div>` : ""}
             </div>
             ${inlineSubHtml}
-          </div>
-        `;
+          </article>`;
       }
 
       function renderRawResultCardHtml(item, i) {
@@ -4813,8 +4790,22 @@ SOFTWARE.
         container.querySelectorAll(".paper-card[data-paper-key]").forEach((card) => {
           card.addEventListener("click", (e) => {
             e.stopPropagation();
+            if (window.getSelection?.()?.toString()) return;
             const p = paperMap.get(card.dataset.paperKey);
             if (p) inspectPaper(p);
+          });
+        });
+        container.querySelectorAll("[data-paper-tool]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const row = btn.closest(".paper-card");
+            const expand = btn.getAttribute("aria-expanded") !== "true";
+            for (const tool of btn.parentElement.querySelectorAll("[data-paper-tool]")) {
+              const active = expand && tool === btn;
+              tool.setAttribute("aria-expanded", String(active));
+              const panel = row.querySelector(tool.dataset.paperTool === "notes" ? ".paper-notes" : ".more-actions");
+              panel.classList.toggle("hidden", !active);
+              if (active && tool.dataset.paperTool === "notes") panel.querySelector(".inline-note-input")?.focus();
+            }
           });
         });
         container.querySelectorAll(".abs-toggle-link").forEach((link) => {
@@ -4823,11 +4814,11 @@ SOFTWARE.
             const k = link.dataset.absKey;
             if (!k) return;
             const nowExp = toggleAbstractExpanded(k);
-            const box = link.parentElement?.querySelector(".snippet-box");
+            const box = link.closest(".paper-card")?.querySelector(".snippet-box");
             if (box) {
               box.classList.toggle("expanded", nowExp);
               link.setAttribute("aria-expanded", String(nowExp));
-              link.textContent = nowExp ? "▴ 收起摘要" : "▾ 展开完整摘要";
+              link.textContent = nowExp ? "收起摘要" : "展开摘要";
             }
           });
         });
@@ -5491,9 +5482,10 @@ SOFTWARE.
         const chkAll = document.getElementById("chkSelectAllPapers");
         const visibleCards = [...document.querySelectorAll("#mainPapersList > .paper-card[data-paper-key]")];
         if (chkAll) {
-          chkAll.checked =
-            visibleCards.length > 0 &&
-            visibleCards.every((el) => state.selectedPapers.has(el.dataset.paperKey));
+          const selected = visibleCards.filter(el => state.selectedPapers.has(el.dataset.paperKey)).length;
+          chkAll.checked = selected > 0 && selected === visibleCards.length;
+          chkAll.indeterminate = selected > 0 && !chkAll.checked;
+          chkAll.disabled = !visibleCards.length;
         }
       }
 
@@ -5597,28 +5589,26 @@ SOFTWARE.
             </div>`
           : "";
 
+        const sourceProblems = Object.values(srcMap).filter(st => st.status !== "ok" && !st.fallback_used);
         headerEl.innerHTML = `
-          <div class="card" style="margin-bottom:8px;">
-            <div class="card-header" style="margin-bottom:4px;">
-              <div>
-                <h3 class="card-title">${esc(human.title || bundle.runId)}</h3>
-                <div style="font-size:11.5px; color:var(--text-secondary); margin-top:2px;">
-                  ${esc(human.subtitle || "")}
+          <h2 class="card-title">${esc(human.title || bundle.runId)}</h2>
+          <div class="run-summary">
+            <span id="runTally" aria-live="polite">${totalCount} ${papers.length ? "篇论文" : "条结果"}</span>
+            <details class="run-options">
+              <summary>${sourceProblems.length ? "部分来源异常" : "检索信息"}${icon("chevron-down")}</summary>
+              <div class="run-description">
+                ${human.subtitle ? `<p>${esc(human.subtitle)}</p>` : ""}
+                ${srcBadges ? `<div class="status-strip">${srcBadges}</div>` : ""}
+                <div class="task-items">
+                  ${papers.length ? `<button class="btn" id="btnToggleAllAbstracts">${state.expandAllAbstracts ? "收起全部摘要" : "展开全部摘要"}</button>` : ""}
+                  <button class="btn" id="btnJumpToGraphFromRun">查看关系图谱</button>
+                  <button class="btn" id="btnSendRunToChat">发送到对话筛选</button>
                 </div>
               </div>
-              <details class="run-options">
-                <summary>批次操作</summary>
-                <div class="form-row">
-                ${papers.length > 0 ? `<button class="btn sm" id="btnToggleAllAbstracts">${state.expandAllAbstracts ? "▴ 折叠全部摘要" : "展开全部摘要"}</button>` : ""}
-                <button class="btn sm" id="btnJumpToGraphFromRun">查看关系图谱</button>
-                <button class="btn sm" id="btnSendRunToChat">发送到对话筛选</button>
-                </div>
-              </details>
-            </div>
-            ${srcBadges ? `<div class="status-strip" style="margin-top:6px;">${srcBadges}</div>` : ""}
-            ${exportedDirNotice}
-            ${delivFilesHtml}
+            </details>
           </div>
+          ${exportedDirNotice}
+          ${delivFilesHtml}
         `;
 
         headerEl.querySelector("#btnToggleAllAbstracts")?.addEventListener("click", () => {
@@ -5931,38 +5921,34 @@ SOFTWARE.
 
           bodySections += `
             <div class="filter-toolbar" id="resultsFilterToolbar">
-              <details ${state.resultFilter !== "all" || state.resultSort !== "default" ? "open" : ""}>
-                <summary>筛选与排序</summary>
-              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:space-between;">
-                <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
-                  ${filters.join("")}
-                </div>
-                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                  ${esConfigured ? `<button class="btn sm exec-btn" id="btnEnrichRunRanks" title="使用 easyScholar 为当前批次文献补全中科院分区与影响因子">补全分区</button>` : ""}
-                  <label class="source-label" for="selResultSort">排序</label>
-                  <select id="selResultSort" style="width:auto;max-width:100%;">
+              <div class="result-search">${icon("search")}
+                <input type="text" id="resultKeywordInput" aria-label="在结果中查找" value="${esc(state.resultKeyword)}" placeholder="在结果中查找">
+              </div>
+              <button class="btn" id="filterPapers" aria-expanded="false" aria-controls="resultOptions">${icon("sliders-horizontal")}筛选与排序</button>
+              <label class="checkbox-label choose-all">全选<input type="checkbox" id="chkSelectAllPapers"></label>
+              <div id="resultOptions" class="hidden">
+                <div class="paper-filters">${filters.join("")}</div>
+                <div class="sort-options">
+                  <label for="selResultSort">排序方式</label>
+                  <select id="selResultSort">
                     <option value="default" ${state.resultSort === "default" ? "selected" : ""}>默认顺序</option>
-                    <option value="recommended" ${state.resultSort === "recommended" ? "selected" : ""}>综合推荐（顶刊+高被引+相关性）</option>
-                    <option value="citations_desc" ${state.resultSort === "citations_desc" ? "selected" : ""}>被引次数 (高→低)</option>
-                    <option value="if_desc" ${state.resultSort === "if_desc" ? "selected" : ""}>影响因子 IF (高→低)</option>
-                    <option value="year_desc" ${state.resultSort === "year_desc" ? "selected" : ""}>发表年份 (新→旧)</option>
+                    <option value="recommended" ${state.resultSort === "recommended" ? "selected" : ""}>综合推荐</option>
+                    <option value="citations_desc" ${state.resultSort === "citations_desc" ? "selected" : ""}>被引次数从高到低</option>
+                    <option value="if_desc" ${state.resultSort === "if_desc" ? "selected" : ""}>影响因子从高到低</option>
+                    <option value="year_desc" ${state.resultSort === "year_desc" ? "selected" : ""}>发表时间从新到旧</option>
                   </select>
+                  ${esConfigured ? `<button class="btn exec-btn" id="btnEnrichRunRanks" title="用 easyScholar 补全这批文献的分区和影响因子">补全分区</button>` : ""}
                 </div>
               </div>
-              </details>
-              <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;">
-                <input type="text" id="resultKeywordInput" aria-label="筛选当前结果" value="${esc(state.resultKeyword)}" placeholder="按标题、摘要、期刊或作者筛选" style="flex:1; min-width:190px; padding:4px 8px; font-size:12px;" />
-                <div class="bulk-tools" style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
-                  <label class="checkbox-label">
-                    <input type="checkbox" id="chkSelectAllPapers" /> 全选 (<span id="selectedPapersCount">${state.selectedPapers.size}</span>)
-                  </label>
-                  <button class="btn sm exec-btn" id="btnBatchAddBasket" title="将勾选的文献批量加入收藏篮">批量收藏</button>
-                  ${zOnline ? `<button class="btn sm exec-btn" id="btnBatchSaveZotero" title="将勾选的文献批量存入本机 Zotero">批量存入 Zotero</button>` : ""}
-                  <button class="btn sm exec-btn" id="btnBatchDownloadPdf" title="批量下载勾选文献中所有可用的免费 OA PDF">批量下载 OA PDF</button>
-                </div>
+              <div class="bulk-tools task-items">
+                <span>已选 <span id="selectedPapersCount">${state.selectedPapers.size}</span> 篇</span>
+                <button class="btn exec-btn" id="btnBatchAddBasket">收藏</button>
+                ${zOnline ? `<button class="btn exec-btn" id="btnBatchSaveZotero">存入 Zotero</button>` : ""}
+                <button class="btn exec-btn" id="btnBatchDownloadPdf">下载 OA PDF</button>
+                <button class="btn" id="clearPaperSelection">取消选择</button>
               </div>
             </div>
-            <div class="paper-list" id="mainPapersList"></div>
+            <div class="paper-list" id="mainPapersList" data-origin-run="${esc(bundle.runId)}"></div>
           `;
         }
 
@@ -6071,10 +6057,29 @@ SOFTWARE.
           isRebuildingPaperList = true;
           try {
             const visiblePapers = filterAndSortPapers(papers);
-            if (visiblePapers.length === 0) {
-              mainPapersEl.innerHTML = `<div class="card"><p style="margin:0;color:var(--text-secondary);">当前筛选或关键词下暂无匹配文献，可点击「全部」或清空过滤词查看。</p></div>`;
+            const shown = visiblePapers.length;
+            const narrowed = state.resultFilter !== "all" || state.resultKeyword.trim();
+            document.getElementById("runTally").textContent = narrowed ? `${shown} / ${papers.length} 篇论文` : `${shown} 篇论文`;
+            const sort = contentEl.querySelector("#selResultSort");
+            const modified = state.resultFilter !== "all" || state.resultSort !== "default";
+            const summary = [
+              state.resultFilter !== "all" && PAPER_FILTERS[state.resultFilter].label,
+              state.resultSort !== "default" && sort.selectedOptions?.[0]?.textContent
+            ].filter(Boolean).join("，");
+            const toggle = contentEl.querySelector("#filterPapers");
+            toggle.classList.toggle("modified", modified);
+            toggle.title = summary || "筛选与排序";
+            toggle.setAttribute("aria-label", modified ? `筛选与排序，${summary}` : "筛选与排序");
+            if (!shown) {
+              mainPapersEl.innerHTML = `<div class="no-matches">没有匹配的论文<button class="btn">清除筛选</button></div>`;
+              mainPapersEl.querySelector("button").addEventListener("click", () => {
+                const keyword = contentEl.querySelector("#resultKeywordInput");
+                keyword.value = state.resultKeyword = "";
+                contentEl.querySelector('[data-flt="all"]').click();
+                keyword.focus();
+              });
             } else {
-              mainPapersEl.innerHTML = visiblePapers.map((p) => renderPaperCardHtml(p)).join("");
+              mainPapersEl.innerHTML = visiblePapers.map(p => renderPaperCardHtml(p, false, true)).join("");
               bindPaperListEvents(mainPapersEl, papers);
             }
           } finally {
@@ -6084,6 +6089,17 @@ SOFTWARE.
           updateBatchSelectionCountUi();
         };
         if (mainPapersEl) {
+          const filterButton = contentEl.querySelector("#filterPapers");
+          filterButton.addEventListener("click", () => {
+            const closing = filterButton.getAttribute("aria-expanded") === "true";
+            filterButton.setAttribute("aria-expanded", String(!closing));
+            contentEl.querySelector("#resultOptions").classList.toggle("hidden", closing);
+          });
+          contentEl.querySelector("#clearPaperSelection").addEventListener("click", () => {
+            state.selectedPapers.clear();
+            refreshFilteredMainPapers();
+            contentEl.querySelector("#chkSelectAllPapers").focus();
+          });
           refreshFilteredMainPapers();
           contentEl.querySelectorAll(".filter-chip[data-flt]").forEach((chip) => {
             chip.addEventListener("click", () => {
@@ -6125,7 +6141,7 @@ SOFTWARE.
           });
           onAction(contentEl.querySelector("#btnBatchAddBasket"), "click", async (e) => {
             const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));
-            if (!selectedList.length) return showBanner("请先在卡片左上角勾选要批量收藏的文献", "warn");
+            if (!selectedList.length) return showBanner("请先勾选要批量收藏的文献", "warn");
             await callTool(
               "manage_basket",
               { action: "add", papers: selectedList },
@@ -6136,7 +6152,7 @@ SOFTWARE.
           });
           onAction(contentEl.querySelector("#btnBatchSaveZotero"), "click", async (e) => {
             const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));
-            if (!selectedList.length) return showBanner("请先在卡片左上角勾选要批量存入 Zotero 的文献", "warn");
+            if (!selectedList.length) return showBanner("请先勾选要批量存入 Zotero 的文献", "warn");
             const colKey = getChosenZoteroCol();
             let savedCnt = 0;
             let existCnt = 0;
@@ -6155,7 +6171,7 @@ SOFTWARE.
           });
           onAction(contentEl.querySelector("#btnBatchDownloadPdf"), "click", async (e) => {
             const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));
-            if (!selectedList.length) return showBanner("请先在卡片左上角勾选要批量下载 PDF 的文献", "warn");
+            if (!selectedList.length) return showBanner("请先勾选要批量下载 PDF 的文献", "warn");
             const downloadable = selectedList.filter(p => !p.local_pdf_path)
               .map(paper => ({ paper, urls: paperPdfUrls(paper) }))
               .filter(entry => entry.urls.length);
