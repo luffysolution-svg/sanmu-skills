@@ -18,12 +18,18 @@ def codex_command():
     if configured:
         return [configured]
     node = shutil.which("node")
-    if node:
-        script = Path(node).parent / "node_modules/@openai/codex/bin/codex.js"
-        if script.is_file():
-            return [node, str(script)]
     binary = shutil.which("codex")
-    return [binary] if binary and not binary.lower().endswith(".cmd") else None
+    if binary and Path(binary).suffix.lower() not in {".cmd", ".bat"}:
+        return [binary]
+    # Windows npm puts its command shim beside the global node_modules directory,
+    # which may be unrelated to node.exe's installation directory.
+    if node:
+        for executable in (binary, node):
+            if executable:
+                script = Path(executable).parent / "node_modules/@openai/codex/bin/codex.js"
+                if script.is_file():
+                    return [node, str(script)]
+    return None
 
 
 @unittest.skipUnless(os.environ.get("SANMU_TEST_HOSTS") == "1", "Set SANMU_TEST_HOSTS=1 for isolated installed-host tests")
