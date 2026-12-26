@@ -291,7 +291,7 @@
         const focused = document.activeElement;
         const focusRow = focused?.closest?.(".parse-record");
         const focusIndex = [...(focusRow?.querySelectorAll("summary, button") || [])].indexOf(focused);
-        const modeMap = { research: "科研论文", slides: "课程课件", book: "教材或专著" };
+        const modeMap = { research: "科研论文", slides: "课程课件", book: "教材或专著", textbook: "教材或专著" };
         const engineMap = { mineru: "MinerU 云端 OCR", local_fast: "本地提取", existing_raw: "已有 OCR" };
         const labels = { running: "解析中", completed: "已完成", ocr_completed: "待装配", failed: "失败" };
         container.innerHTML = jobs.map(j => {
@@ -302,15 +302,17 @@
           const failed = j.status === "failed";
           const resume = failed && (j.ocrEngine === "mineru" || j.progress?.canResume);
           const total = Number(j.progress?.totalPages);
-          const extracted = Number(j.progress?.extractedPages);
+          const rawExtracted = j.progress?.extractedPages ?? j.progress?.currentPage;
+          const extracted = Number(rawExtracted);
           const measured = running && total > 0 && Number.isFinite(total) && Number.isFinite(extracted);
           const count = measured ? Math.max(0, Math.min(total, extracted)) : 0;
-          const phase = String(j.error || j.phaseLabel || "").replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "");
+          const phase = String(j.error || j.phaseLabel || j.progress?.label || "").replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "");
           const pages = `${count}/${total} 页`;
-          const stage = !measured ? phase : /\d+\/\d+ 页/.test(phase)
-            ? phase.replace(/\d+\/\d+ 页/, pages) : [phase, pages].filter(Boolean).join("　");
+          const stage = !measured ? phase : /\d+\s*\/\s*\d+\s*页/.test(phase)
+            ? phase.replace(/\d+\s*\/\s*\d+\s*页/, pages) : [phase, pages].filter(Boolean).join(" · ");
           const time = String(j.completedAt || j.updatedAt || j.createdAt || "").slice(0, 16).replace("T", " ");
           const info = [modeMap[j.mode] || j.mode, engineMap[j.ocrEngine] || j.ocrEngine, time].filter(Boolean);
+          const displayTitle = j.title || j.sourceName || (j.input?.pdfPath ? String(j.input.pdfPath).replace(/^.*[/\\]/, "") : "") || j.jobId;
           const warnings = Array.isArray(st.warnings) ? st.warnings : [];
           const review = [
             st.mathPassed === false && `公式校验异常 ${st.mathErrors || 1} 处`,
@@ -322,10 +324,10 @@
           return `
             <article class="parse-record" data-job-id="${id}">
               <header>
-                <h4>${esc(j.title || j.jobId)}</h4>
+                <h4>${esc(displayTitle)}</h4>
                 <span class="${running ? "running" : failed ? "failed" : ""}">${esc(labels[j.status] || "已中断")}</span>
               </header>
-              <div class="parse-meta">${esc(info.join("　"))}</div>
+              <div class="parse-meta">${esc(info.join(" · "))}</div>
               ${!done && stage ? `<div class="parse-meta">${esc(stage)}</div>` : ""}
               ${measured ? `<progress aria-label="已提取 ${count} / ${total} 页" max="${total}" value="${count}"></progress>` : ""}
               ${review.length ? `<div class="parse-meta review">${esc(review.join("，"))}</div>` : ""}

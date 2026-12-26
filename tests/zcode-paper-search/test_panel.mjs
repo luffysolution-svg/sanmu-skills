@@ -1749,3 +1749,34 @@ test('localized updatePanelData skips unchanged slices and selection toggles pre
   assert.equal(p.document.querySelector('#mainPapersList > .paper-card'), firstCardBefore);
   assert.equal(p.state.selectedPapers.size, 0);
 });
+
+test('palette switcher persists data-palette, preserves settings status label, and history/doc2md fallbacks render cleanly', () => {
+  const p = makePanel();
+  const label = p.document.getElementById('paletteStateLabel');
+  assert.equal(label.dataset.source, '暖纸');
+  const slateBtn = p.document.querySelector('[data-palette-choice="slate"]');
+  assert.ok(slateBtn);
+  slateBtn.click();
+  assert.equal(p.document.documentElement.dataset.palette, 'slate');
+  assert.equal(label.textContent, '月白');
+  assert.equal(label.dataset.source, '月白');
+  assert.equal(slateBtn.getAttribute('aria-pressed'), 'true');
+  // Refreshing settings via updatePanelData triggers syncConfigEdits and must preserve the palette label.
+  p.updatePanelData(emptyState());
+  assert.equal(label.textContent, '月白');
+
+  // Runs without createdAt receive .no-time class; doc2md jobs fall back cleanly on textbook mode and sourceName.
+  p.updatePanelData({
+    ...emptyState(),
+    recentRuns: [{ runId: 'r-notime', command: 'search', humanTitle: 'Untitled No-Time Run', count: 5, status: 'ok' }],
+    doc2mdJobs: [{ jobId: 'job-tb-1', mode: 'textbook', status: 'running', sourceName: 'Handbook_Ch04.pdf', progress: { currentPage: 4, totalPages: 12 } }]
+  });
+  const historyRow = p.document.getElementById('runsListContainer').querySelector('.history-row');
+  assert.ok(historyRow && historyRow.classList.contains('no-time'));
+  assert.match(historyRow.textContent, /5 条结果/);
+  const jobRecord = p.document.getElementById('doc2mdJobsListContainer').querySelector('.parse-record');
+  assert.ok(jobRecord);
+  assert.match(jobRecord.textContent, /Handbook_Ch04\.pdf/);
+  assert.match(jobRecord.textContent, /教材或专著/);
+  assert.match(jobRecord.textContent, /4\/12 页/);
+});

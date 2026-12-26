@@ -145,7 +145,7 @@
 
       const graphRoles = {
         seed: ["种子文献", "var(--purple)"],
-        reference: ["参考文献", "var(--accent)"],
+        reference: ["参考文献", "var(--info)"],
         citation: ["施引文献", "var(--success)"],
         recommendation: ["相似文献", "var(--warning)"],
         basket: ["收藏文献", "var(--text-secondary)"],

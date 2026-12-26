@@ -86,6 +86,31 @@
         </section>`).join("");
       const configPanel = document.getElementById("configPanel");
       const saveConfigButton = document.getElementById("btnSaveConfig");
+      const PALETTE_LABELS = { "warm-paper": "暖纸", graphite: "石墨", slate: "月白", pine: "松烟" };
+      function applyUiPalette(choice, persist = true) {
+        const key = Object.hasOwn(PALETTE_LABELS, choice) ? choice : "warm-paper";
+        if (key === "warm-paper") delete document.documentElement.dataset.palette;
+        else document.documentElement.dataset.palette = key;
+        const label = document.getElementById("paletteStateLabel");
+        if (label) {
+          label.dataset.source = PALETTE_LABELS[key];
+          label.textContent = PALETTE_LABELS[key];
+        }
+        document.querySelectorAll(".palette-chip").forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(btn.dataset.paletteChoice === key));
+        });
+        if (persist) {
+          try { window.localStorage?.setItem("sanmu_ui_palette", key); } catch {}
+        }
+        drawLandscape();
+      }
+      document.querySelectorAll(".palette-chip").forEach((btn) => {
+        btn.addEventListener("click", () => applyUiPalette(btn.dataset.paletteChoice, true));
+      });
+      try {
+        const savedPalette = window.localStorage?.getItem("sanmu_ui_palette");
+        if (savedPalette && Object.hasOwn(PALETTE_LABELS, savedPalette)) applyUiPalette(savedPalette, false);
+      } catch {}
       const configFields = [
         ...API_FIELDS.map(item => ({ id: "cfg" + item.id, field: item.field, secret: item.isEmail ? null : item })),
         { id: "cfgZoteroUrl", field: "zoteroUrl" },

@@ -47,10 +47,10 @@
               vec2 offset = 42. * ray.xy;
               vec2 pos = vec2(uv.x * size.x - light.x, p.y);
               vec3 color = vec3(field(pos + offset * .96), field(pos + offset), field(pos + offset * 1.04));
-              float gloss = pow(max(0., dot(normal, vec2(-.6, .8))), 3.);
-              vec3 glass = mix(vec3(.975, .986, 1.), vec3(.165, .206, .267), light.y);
-              glass += (color - .5) * (.045 + bevel * .2) + gloss * .5 - .07 * bevel;
-              float a = smoothstep(-.6, .75, distanceToRim) * .95;
+              float gloss = pow(max(0., dot(normal, vec2(-.55, .82))), 2.6);
+              vec3 glass = mix(vec3(.994, .990, .980), vec3(.235, .225, .208), light.y);
+              glass += (color - .5) * (.035 + bevel * .16) + gloss * .42 - .05 * bevel;
+              float a = smoothstep(-.6, .75, distanceToRim) * .94;
               pixel = vec4(glass * a, a);
             }`);
           gl.linkProgram(program);
@@ -111,7 +111,7 @@
           const active = nav.querySelector(".active");
           if (active) { target = active.offsetLeft + halfWidth; schedule(); }
         }).observe(nav, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
-        new MutationObserver(reset).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+        new MutationObserver(reset).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-palette"] });
         new ResizeObserver(reset).observe(nav);
         staticMode.addEventListener("change", reset);
         canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); reset(); });
@@ -123,16 +123,17 @@
         const canvas = document.getElementById("landscape");
         const ctx = canvas.getContext?.("2d");
         if (!ctx) return;
-        const ink = getComputedStyle(canvas).color;
-        const blue = getComputedStyle(canvas).getPropertyValue("--accent");
+        const styles = getComputedStyle(canvas);
+        const ink = styles.color;
+        const seal = styles.getPropertyValue("--seal").trim() || styles.getPropertyValue("--accent").trim();
         let seed = 231;
         const noise = () => (seed = 16807 * seed % 2147483647) / 2147483647;
         ctx.save();
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.scale(3, 3);
-        ctx.fillStyle = blue;
+        ctx.fillStyle = seal;
         ctx.beginPath();
-        ctx.arc(296, 44, 16, 0, Math.PI * 2);
+        ctx.arc(296, 44, 14, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = ctx.strokeStyle = ink;
         function line(x, y, dx, dy) {

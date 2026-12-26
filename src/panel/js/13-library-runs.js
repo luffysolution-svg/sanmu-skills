@@ -138,14 +138,15 @@
           const heading = date !== lastDate ? `<h3 class="run-date">${date}</h3>` : "";
           lastDate = date;
           const current = data.activeRun?.runId === run.runId ? '<span class="run-current">当前</span>' : "";
-          const count = run.paperCount || run.resultCount || (run.action === "fetch_pdf" ? 1 : 0);
+          const count = run.paperCount ?? run.resultCount ?? run.count ?? (run.action === "fetch_pdf" ? 1 : 0);
           const note = run.humanSubtitle || `${count} 条结果`;
-          const info = `<time>${time ? timeFormatter.format(time) : ""}</time>
-            <span><strong>${title}</strong><small>${current}${esc(note)}</small></span>`;
+          const timeHtml = time ? `<time>${timeFormatter.format(time)}</time>` : "";
+          const rowCls = time ? "history-row" : "history-row no-time";
+          const info = `${timeHtml}<span><strong>${title}</strong><small>${current}${esc(note)}</small></span>`;
           const action = run.action === "fetch_pdf" ? "查看 PDF" : "查看结果";
           const row = managing
-            ? `<label class="history-row">${info}<input type="checkbox" class="run-select-chk" value="${id}" ${state.selectedRuns.has(run.runId) ? "checked" : ""}></label>`
-            : `<button class="history-row load-run-btn" data-run-id="${id}" title="${esc(run.modeLabel || action)}" aria-label="${action} ${title}">${info}${icon("chevron-down")}</button>`;
+            ? `<label class="${rowCls}">${info}<input type="checkbox" class="run-select-chk" value="${id}" ${state.selectedRuns.has(run.runId) ? "checked" : ""}></label>`
+            : `<button class="${rowCls} load-run-btn" data-run-id="${id}" title="${esc(run.modeLabel || action)}" aria-label="${action} ${title}">${info}${icon("chevron-down")}</button>`;
           return `${heading}<div class="run-item-card" data-run-id="${id}">${row}</div>`;
         }).join("");
         container.querySelectorAll(".run-select-chk").forEach(chk => {

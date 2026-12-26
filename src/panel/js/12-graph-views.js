@@ -388,7 +388,7 @@
           .map((e) => {
             const dash = e.type === "similar" ? 'stroke-dasharray="5,4"' : e.type === "coauthor" ? 'stroke-dasharray="2,3"' : "";
             const marker = e.type === "cites" ? 'marker-end="url(#arrowCites)"' : "";
-            return `<line class="graph-edge-line" data-edge-id="${esc(e.id)}" x1="${e.source.x.toFixed(1)}" y1="${e.source.y.toFixed(1)}" x2="${e.target.x.toFixed(1)}" y2="${e.target.y.toFixed(1)}" stroke="rgba(110,119,129,0.58)" stroke-width="1.3" ${dash} ${marker}></line>`;
+            return `<line class="graph-edge-line" data-edge-id="${esc(e.id)}" x1="${e.source.x.toFixed(1)}" y1="${e.source.y.toFixed(1)}" x2="${e.target.x.toFixed(1)}" y2="${e.target.y.toFixed(1)}" stroke="var(--border-primary)" stroke-width="1.25" ${dash} ${marker}></line>`;
           })
           .join("");
 
@@ -397,14 +397,11 @@
             const fill = graphRole(n.role)[1];
             const badgeIcon = n.role === "seed" ? "◎" : n.inBasket ? "★" : n.inZotero ? "Z" : "";
             const intelHaloHtml =
-              n.isBridgeNode && n.isCoCitedHub
-                ? `<circle class="node-intel-halo bridge-halo" r="${(n.r + 3.6).toFixed(1)}" fill="none" stroke="var(--purple)" stroke-width="1.8" stroke-dasharray="4,2" />
-                   <circle class="node-intel-halo hub-halo" r="${(n.r + 6.4).toFixed(1)}" fill="none" stroke="var(--warning)" stroke-width="1.5" stroke-dasharray="3,2" />`
-                : n.isBridgeNode
-                  ? `<circle class="node-intel-halo bridge-halo" r="${(n.r + 3.8).toFixed(1)}" fill="none" stroke="var(--purple)" stroke-width="1.8" stroke-dasharray="4,2" />`
-                  : n.isCoCitedHub
-                    ? `<circle class="node-intel-halo hub-halo" r="${(n.r + 3.8).toFixed(1)}" fill="none" stroke="var(--warning)" stroke-width="1.8" stroke-dasharray="4,2" />`
-                    : "";
+              n.isBridgeNode
+                ? `<circle class="node-intel-halo bridge-halo" r="${(n.r + 3.5).toFixed(1)}" fill="none" stroke="var(--purple)" stroke-width="1.35" stroke-dasharray="3.5,2.5" />`
+                : n.isCoCitedHub
+                  ? `<circle class="node-intel-halo hub-halo" r="${(n.r + 3.5).toFixed(1)}" fill="none" stroke="var(--warning)" stroke-width="1.35" stroke-dasharray="3,2.5" />`
+                  : "";
             const intelBadgeText =
               n.isBridgeNode && n.isCoCitedHub
                 ? `桥梁 · 共被引×${n.inDegree}`
