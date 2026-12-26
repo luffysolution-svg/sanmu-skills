@@ -2620,10 +2620,13 @@ SOFTWARE.
 
       let detailReturn = null;
 
-      function openDetailView(kindLabel, title, bodyHtml, afterMount) {
-        // Refreshing the same detail after a tool call must keep its original return point.
-        const entering = document.getElementById("detailViewContainer").classList.contains("hidden");
-        if (entering) detailReturn = { origin: document.activeElement, scroll: window.scrollY };
+      function openDetailView(kindLabel, title, bodyHtml, afterMount, identity = title) {
+        // Keep one return point for the list, even when following a reference inside a detail.
+        const changed = !detailReturn || detailReturn.kind !== kindLabel || detailReturn.identity !== identity;
+        if (!detailReturn) detailReturn = { origin: document.activeElement, scroll: window.scrollY };
+        detailReturn.kind = kindLabel;
+        detailReturn.identity = identity;
+        const focusId = document.activeElement?.id;
         const backBtn = document.getElementById("btnBackToList");
         if (backBtn) {
           const backLabels = {
@@ -2642,9 +2645,11 @@ SOFTWARE.
         bodyEl.innerHTML = bodyHtml;
         document.getElementById("mainViewContainer").classList.add("hidden");
         document.getElementById("detailViewContainer").classList.remove("hidden");
-        if (entering) {
+        if (changed) {
           window.scrollTo({ top: 0 });
           backBtn?.focus({ preventScroll: true });
+        } else if (focusId) {
+          document.getElementById(focusId)?.focus({ preventScroll: true });
         }
         stopGraphPhysics();
         if (typeof afterMount === "function") afterMount(bodyEl);
@@ -2656,7 +2661,14 @@ SOFTWARE.
         if (detailReturn) {
           const { origin, scroll } = detailReturn;
           detailReturn = null;
-          const target = origin?.isConnected && origin !== document.body ? origin : document.querySelector(".tab-btn.active");
+          let target = origin;
+          if (!origin?.isConnected || origin === document.body) {
+            const row = origin?.closest?.(".batch-paper, .paper-card");
+            const selector = row?.classList.contains("batch-paper") ? ".batch-paper" : ".paper-card";
+            const replacement = row?.dataset.paperKey && [...document.querySelectorAll(`#tab-${state.activeTab} ${selector}`)]
+              .find(el => el.dataset.paperKey === row.dataset.paperKey);
+            target = replacement?.querySelector(".paper-title button") || replacement || document.querySelector(".tab-btn.active");
+          }
           target?.focus({ preventScroll: true });
           window.scrollTo({ top: scroll });
         }
@@ -3590,7 +3602,7 @@ SOFTWARE.
             const prompt = `请帮我深入分析这篇候选文献（根据需要可结合 sanmu-paper-reader 或核对全文/SI）：\n- 标题：${paper.title}\n- 年份：${paper.year}\n- 标识符：${JSON.stringify(paper.identifiers)}\n- 本地PDF路径：${paper.local_pdf_path || "未下载"}\n- 摘要：${paper.abstract || "无"}`;
             await sendToChat(prompt, paper);
           });
-        });
+        }, paper.paper_key || paper.title);
       }
 
       function inspectRawResultItem(item) {
@@ -5659,7 +5671,7 @@ SOFTWARE.
                 <button class="btn sm" id="btnJumpFullResults">查看结果 (${totalCount})</button>
               </div>
             </div>
-            ${preview.map(paper => `<button class="batch-paper" type="button">
+            ${preview.map(paper => `<button class="batch-paper" type="button" data-paper-key="${esc(paper.paper_key || "")}">
               <span>${esc(paper.year || "—")}</span>
               ${esc(paper.title || "无标题")}
               <span>${esc(safeJournalStr(paper))}</span>

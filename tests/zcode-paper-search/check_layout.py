@@ -15,7 +15,7 @@ const papers = [
   "Single-atom nickel sites for visible-light photocatalytic hydrogen evolution",
   "Charge transfer at semiconductor interfaces for solar water splitting",
   "Photocatalytic water splitting with earth-abundant cocatalysts"
-].map((title, i) => ({paper_key: 'sample-' + i, title, year: 2025 - i,
+].map((title, i) => ({paper_key: 'sample-' + i, resolvable_seed_id: '10.1234/sample.' + i, title, year: 2025 - i,
   authors: [{name: "A. Lin"}, {name: "Y. Wang"}], venue: "Journal of Materials Chemistry A",
   abstract: i === 2 ? "perovskite semiconductor study. ".repeat(5) : "The study compares the effects of coordination environment and light intensity on hydrogen evolution."}));
 const data = {
@@ -27,6 +27,9 @@ const data = {
 addEventListener("message", ({source, data: req}) => {
   if (source !== frame.contentWindow || req.id == null) return;
   const result = req.method === "ui/initialize" ? {hostContext: {theme: "light"}} : {structuredContent: data};
+  if (req.params?.name === "explore_related") {
+    result.structuredContent = {...data, subRun: {runId: 'related', papers: [papers[0]]}};
+  }
   source.postMessage({jsonrpc: "2.0", id: req.id, result}, "*");
 });
 </script>"""
@@ -76,6 +79,13 @@ def check_navigation(page, frame):
     page.keyboard.press("Enter")
     frame.locator("#btnBackToList").wait_for()
     assert frame.locator("#btnBackToList").evaluate("b => b === document.activeElement")
+    frame.locator("#drwToggleBasket").click()
+    # The response replaces both the list buttons and the detail content.
+    frame.locator("#bannerText").filter(has_text="已加入收藏篮").wait_for()
+    frame.locator(".drw-rel-btn").first.click()
+    frame.locator("#drwSubPapersList .paper-title button").first.click()
+    assert frame.locator("#detailTitle").text_content().startswith("Single-atom")
+    assert frame.locator("#btnBackToList").evaluate("b => b === document.activeElement && scrollY === 0")
     page.keyboard.press("Escape")
     assert trigger.evaluate("b => b === document.activeElement")
     assert abs(trigger.evaluate("() => scrollY") - top) < 1
