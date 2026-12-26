@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startMcpServer } from "./mcp-driver.mjs";
+import { makePanel } from "./panel-harness.mjs";
 import { resolveConfigEnvironment } from "../../scripts/runtime.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -170,7 +171,7 @@ test("MCP offline regressions", async (t) => {
     assert.equal(readdirSync(data).some((file) => file.endsWith(".tmp")), false);
   });
 
-  await t.test("standalone MCP and CLI agree on all credential aliases, masking, proxy and clear semantics", async () => {
+  await t.test("panel, standalone MCP and CLI agree on credential fields, portals, aliases, masking, proxy and clearing", async () => {
     reset();
     const channels = {
       openalexApiKey: "openalex_api_key", s2ApiKey: "semantic_scholar_api_key", exaApiKey: "exa_api_key",
@@ -181,10 +182,22 @@ test("MCP offline regressions", async (t) => {
     patch.politeEmail = "test@example.org";
     const saved = await call("save_config", { ...patch, easyscholarSecretKey: "  Bearer FAKE_ VALUE_easyscholarSecretKey " });
     const { configStatus, settings } = saved.structuredContent;
-    for (const [field, key] of Object.entries(channels)) {
+    const { API_FIELDS } = makePanel();
+    const list = await handleRequest({ jsonrpc: "2.0", id: id++, method: "tools/list" });
+    const properties = list.result.tools.find(tool => tool.name === "save_config").inputSchema.properties;
+    assert.equal(API_FIELDS.length, 9);
+    assert.deepEqual(Object.fromEntries(API_FIELDS.map(({ field, key }) => [field, key])),
+      { ...channels, politeEmail: "polite_email" });
+    assert.deepEqual(Array.from(API_FIELDS, item => item.key).sort(), Object.keys(settings.apiPortalUrls).sort());
+    for (const { field, key, url } of API_FIELDS) {
+      assert.equal(properties[field].type, "string", field);
       assert.equal(configStatus[key].source, "panel", field);
+      assert.equal(configStatus[key].portalUrl, url, key);
+      assert.equal(settings.apiPortalUrls[key], url, key);
+    }
+    assert.equal(properties.mineruApiKey.type, "string", "server-only legacy alias");
+    for (const [field, key] of Object.entries(channels)) {
       assert.equal(configStatus[key].masked, "FAK••••••" + patch[field].slice(-2));
-      assert.equal(settings.apiPortalUrls[key], configStatus[key].portalUrl);
       assert.ok(configStatus[key].portalUrl.startsWith("https://"));
       assert.equal(JSON.stringify(saved).includes(patch[field]), false, field);
     }
