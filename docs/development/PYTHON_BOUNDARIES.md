@@ -42,6 +42,12 @@ evidence_tools / topic_tools / benchmark_collector / si_probe / extract_si_figur
 | `zotero_export`，`zotero_sync` | 本地文献库导出、增量同步与状态文件 | 与检索工作台的 JS 端入库和撤销分开 |
 | 阅读技能 | `topic_tools` 生成、校验和查询候选索引，可读文档技能的 `chunks.jsonl`。`evidence_tools` 检查证据台账和来源。其余四个 CLI 分别处理 CSV、SI 文本、图像提取与裁剪 | 仅经文件交换。证据检查与主题切块对路径、正文和章节边界的要求不同。前两者保留纯标准库实现 |
 
+还有三处进程级依赖不在静态导入图内。
+
+- `build_research_document` 对比输入、代码、校验器和已有产物指纹。缓存命中时省去 `build_markdown`，仍执行 `validate_output`、`extract_formulas`，提取成功后通过 Node 调用 `validate_math.cjs`，退出码和状态记入 `research-report.json`。修改技能内 Python 脚本会使旧指纹失效，首次复测可能触发本地重建；现有用户文件保护和 OCR 结果复用保持有效。
+- `doctor` 调用 Node 探测 KaTeX 并报告依赖可用性。该检查不负责认证或自动安装。
+- `mineru_ocr` 的下载流程在常规传输失败后可调用外部 curl。保留独立的传输上限、临时文件和出错时隐藏签名 URL 的规则。
+
 ## 已实施的决策
 
 ### 1. 按数据的读取方向消除两处隐式循环
@@ -82,6 +88,10 @@ evidence_tools / topic_tools / benchmark_collector / si_probe / extract_si_figur
 `_sciverse._configured_token` 按原顺序处理 `SCIVERSE_API_KEY`、`SCIVERSE_API_TOKEN` 与本地文件，遵循 `SANMU_DISABLE_SCIVERSE_CRED_FILE`。健康检查只得到布尔值。请求准备阶段将实际选中的值交给当前客户端的 `Redactor`，避免仅从凭证文件取得的值或其 URL 编码形式出现在异常和审计中。无需更改环境或新增持久化缓存。结构化字段规范名由 `SECRET_NAMES` 派生一次。
 
 [配置测试](../../tests/sanmu-paper-search/test_sciverse.py) 使用临时目录替代用户目录、虚构标识和离线传输。测试覆盖配置顺序、显式关闭、损坏文件、布尔报告与凭证回显。旧实现在只给文件值并模拟网络错误时未遮盖回显，新实现覆盖该路径。
+
+### 6. Windows 子进程诊断
+
+`PYTHONIOENCODING=utf-8` 时，[研究文档回归用例](../../tests/sanmu-doc2md/test_research_core.py) 的两个子进程曾被父进程按 GBK 解码。后台线程报错，测试主线程仍返回成功。测试只核对退出码和磁盘上的 UTF-8 文稿，现保留诊断字节，消除无用的隐式文本解码。同一环境重跑该文件的五项测试，未再出现线程异常。
 
 ## 后续任务与验证边界
 

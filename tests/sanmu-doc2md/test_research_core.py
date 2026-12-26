@@ -70,7 +70,9 @@ class ResearchCoreTests(unittest.TestCase):
             meta.write_text(json.dumps({'article': {'title': 'A title', 'authors': ['Full Author'], 'abstract': 'A $ literal.'}}), encoding='utf-8')
             out = root / 'output'
             command = [sys.executable, str(SCRIPTS / 'build_markdown.py'), '--raw', str(raw.parent), '--out', str(out), '--mode', 'book', '--reading-order', 'source', '--metadata-json', str(meta)]
-            first = subprocess.run(command, capture_output=True, text=True)
+            # Only the on-disk UTF-8 output is part of this assertion. Keep subprocess
+            # diagnostics as bytes when the Windows locale and child encoding differ.
+            first = subprocess.run(command, capture_output=True)
             self.assertEqual(first.returncode, 0, first.stderr)
             text = (out / 'article.md').read_text(encoding='utf-8')
             report = json.loads((root / '.output.build' / 'build-report.json').read_text(encoding='utf-8'))
@@ -78,7 +80,7 @@ class ResearchCoreTests(unittest.TestCase):
             self.assertEqual(text.splitlines()[entry['start_line']-1], 'A source paragraph.')
             self.assertTrue(text.startswith('---\n'))
             (out / 'article.md').write_text(text + '\nHuman notes.\n', encoding='utf-8')
-            second = subprocess.run(command, capture_output=True, text=True)
+            second = subprocess.run(command, capture_output=True)
             self.assertNotEqual(second.returncode, 0)
             self.assertIn('Human notes.', (out / 'article.md').read_text(encoding='utf-8'))
 
