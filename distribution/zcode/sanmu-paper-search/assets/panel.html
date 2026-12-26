@@ -476,20 +476,32 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .card-title { font-size: var(--type-heading); font-weight: 600; margin: 0; }
     #tab-search { max-width: var(--reading-max); margin-inline: auto; }
     .wordmark {
-      display: grid;
-      justify-items: center;
-      gap: var(--space-4);
-      margin: clamp(40px, 10vh, 100px) 0 var(--space-8);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-3);
+      margin: var(--space-5) 0 var(--space-4);
     }
-    #landscape { width: min(80%, 264px); height: auto; color: var(--text-primary); mask-image: linear-gradient(90deg, transparent, #000 26%, #000 95%, transparent); }
-    .wordmark h1 { margin: 0; font-size: var(--type-title); letter-spacing: .04em; font-weight: 600; }
-    #tab-search:has(#searchTabQuickResults:empty) .wordmark { margin-top: clamp(64px, 17vh, 160px); }
+    #landscape {
+      width: min(48%, var(--landscape));
+      height: auto;
+      color: var(--text-primary);
+      mask-image: linear-gradient(90deg, transparent, #000 26%, #000 95%, transparent);
+    }
+    .wordmark h1 { margin: 0; font-size: var(--type-display); font-weight: 600; letter-spacing: -.02em; }
+    @media (max-width: 479px) {
+      .wordmark { margin-block: var(--space-4) var(--space-6); }
+      .wordmark h1 { font-size: var(--type-title); }
+    }
+    @media (min-width: 1024px) {
+      .wordmark { margin: 0 0 var(--space-6); }
+    }
     .mode-bar { display: grid; gap: var(--space-1); margin-bottom: var(--space-2); }
     .mode-chip { border-radius: var(--radius-md); min-height: var(--control); }
     .composer {
       background: var(--bg-secondary);
       padding: var(--space-3);
-      border-radius: var(--space-6);
+      border-radius: var(--radius-xl);
     }
     #qSearch {
       width: 100%;
@@ -579,7 +591,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .search-filters input, .search-filters select { min-height: var(--control); }
     .search-filters:not(.hidden) { animation: reveal var(--motion) var(--ease); }
     #quickStatusBarCard {
-      margin-top: 48px;
+      margin-top: var(--space-12);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -595,7 +607,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       gap: var(--space-3);
       flex-wrap: wrap;
     }
-    .batch-title strong { font-size: var(--type-body); font-weight: 600; }
+    .batch-title strong { font-size: var(--type-heading); font-weight: 600; }
     .batch-title span, .batch-paper span { font-size: var(--type-caption); color: var(--text-secondary); }
     .batch-paper {
       width: 100%;
@@ -606,7 +618,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       gap: var(--space-5);
       padding: var(--space-5) 0;
       border: 0;
-      border-bottom: 0;
+      border-bottom: 1px solid var(--border-secondary);
       background: transparent;
       cursor: pointer;
       color: var(--text-primary);
@@ -1477,9 +1489,118 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       flex-wrap: wrap;
       gap: 6px;
     }
-    @media (min-height: 560px) {
+    /* Compact hosts keep the rail above content. Full windows give it its own column. */
+    :root {
+      --sticky-offset: var(--space-2);
+      --rail: 188px;
+      --column-gap: var(--space-8);
+      --index-size: 288px;
+      --space-10: 40px;
+      --space-12: 48px;
+      --space-16: 64px;
+      --radius-xl: 24px;
+      --landscape: 320px;
+      --icon: 18px;
+      --icon-sm: 16px;
+      --icon-lg: 22px;
+    }
+    #mainViewContainer { min-width: 0; }
+    .tab-pane { min-width: 0; }
+    .rail-name, .reader-queue { display: none; }
+    .reader-content { min-width: 0; }
+    .reader-page, .config-group { scroll-margin-block-start: var(--space-6); }
+    @media (min-height: 560px) and (max-width: 1023px) {
+      :root { --sticky-offset: 84px; }
       .tabs { position: sticky; top: var(--space-2); z-index: 5; }
-      html { scroll-padding-top: 84px; }
+    }
+    html { scroll-padding-top: var(--sticky-offset); }
+    @media (min-width: 1024px) {
+      .app-shell {
+        max-width: calc(var(--rail) + var(--column-gap) + var(--content-max) + 2 * var(--gutter));
+        padding-block: var(--space-8);
+      }
+      #mainViewContainer {
+        width: 100%;
+        max-width: calc(var(--rail) + var(--column-gap) + var(--reading-max));
+        margin-inline: auto;
+        display: grid;
+        grid-template-columns: var(--rail) minmax(0, 1fr);
+        gap: var(--column-gap);
+        align-items: start;
+      }
+      #mainViewContainer:has(#tab-graph:not(.hidden)) { max-width: none; }
+      .rail-name {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        padding: var(--space-4);
+        margin-bottom: var(--space-3);
+        font-weight: 600;
+        font-size: var(--type-heading);
+        letter-spacing: .04em;
+      }
+      .rail-name .ui-icon { color: var(--accent); width: var(--icon-lg); height: var(--icon-lg); }
+      .tabs {
+        position: sticky;
+        top: var(--space-6);
+        margin: 0;
+        padding: var(--space-2);
+        grid-template-columns: 1fr;
+        gap: var(--space-1);
+        border-radius: var(--radius-xl);
+        max-height: calc(100dvh - var(--space-12));
+        overflow-y: auto;
+        background: var(--bg-secondary);
+      }
+      .tabs .tab-btn, .tabs #btnToggleConfig {
+        justify-content: start;
+        padding-inline: var(--space-4);
+        gap: var(--space-3);
+        border-radius: var(--radius-lg);
+        min-height: var(--control-lg);
+      }
+      .tabs .tab-btn.active { background: var(--bg-primary); box-shadow: 0 1px 4px var(--glass-shadow); }
+      .tabs .tab-btn.active .ui-icon { color: var(--accent); }
+      .tabs .tab-btn span { display: inline; margin-inline-start: auto; }
+      .tabs #btnToggleConfig { margin-top: var(--space-6); }
+      #tab-search { width: 100%; }
+      #tab-results, #tab-basket, #tab-runs { padding-top: var(--space-2); }
+      .detail-view:has(.reader-queue:not(:empty)) {
+        max-width: calc(var(--index-size) + var(--reading-max) + var(--space-12));
+        display: grid;
+        grid-template-columns: var(--index-size) minmax(0,1fr);
+        gap: var(--space-12);
+        align-items: start;
+      }
+      .reader-queue:not(:empty) {
+        display: grid;
+        position: sticky;
+        top: var(--space-8);
+        max-height: calc(100dvh - var(--space-16));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        gap: var(--space-1);
+        padding: var(--space-2);
+        border-radius: var(--radius-lg);
+        background: var(--bg-secondary);
+      }
+      .reader-queue h3 { margin: var(--space-3); font: 600 var(--type-body)/1.5 var(--font-sans); }
+      .reader-queue button {
+        display: grid;
+        gap: var(--space-1);
+        border: 0;
+        border-radius: var(--radius-md);
+        background: none;
+        text-align: start;
+        color: var(--text-primary);
+        padding: var(--space-3);
+        cursor: pointer;
+      }
+      .reader-queue button:hover { background: var(--bg-tertiary); }
+      .reader-queue button[aria-current=page] { background: var(--bg-primary); font-weight: 600; color: var(--accent); }
+      .reader-queue small { font-size: var(--type-caption); color: var(--text-secondary); font-weight: 400; }
+      .reader-queue button span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+      .reader-queue button:focus-visible { outline-offset: -2px; }
     }
     @media (max-width: 719px) {
       :root { --gutter: var(--space-5); --panel-pad: var(--space-3); }
@@ -1495,7 +1616,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .btn { white-space: normal; max-width: 100%; }
       #tab-doc2md .form-row:has(#doc2mdSaveDirInput) { gap: var(--space-4); }
     }
-    @media (max-width: 499px) {
+    @media (max-width: 479px) {
       .tabs .tab-btn, .tabs #btnToggleConfig { flex-direction: column; gap: 0; min-height: 48px; font-size: var(--type-caption); }
     }
     @media (max-width: 359px) {
@@ -1586,6 +1707,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
   -->
   <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="ui-trees" viewBox="0 0 24 24"><path d="M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0" /> <path d="M7 16v6" /> <path d="M13 19v3" /> <path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5" /></symbol>
     <symbol id="ui-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol>
     <symbol id="ui-files" viewBox="0 0 24 24"><path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" /> <path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z" /> <path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1" /></symbol>
     <symbol id="ui-network" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1" /> <rect x="2" y="16" width="6" height="6" rx="1" /> <rect x="9" y="2" width="6" height="6" rx="1" /> <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" /> <path d="M12 12V8" /></symbol>
@@ -1694,6 +1816,7 @@ SOFTWARE.
     <div id="mainViewContainer">
       <!-- Main Navigation Tabs -->
       <nav class="tabs" aria-label="文献工作台">
+        <div class="rail-name"><svg class="ui-icon" aria-hidden="true"><use href="#ui-trees"/></svg>三木文献</div>
         <canvas id="navLens" aria-hidden="true"></canvas>
         <button class="tab-btn active" data-tab="search" aria-pressed="true" aria-controls="tab-search" aria-label="检索发现" title="检索发现"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-search"/></svg>检索</button>
         <button class="tab-btn" data-tab="results" aria-pressed="false" aria-controls="tab-results" aria-label="检索结果" title="检索结果"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-files"/></svg>结果<span id="tabCountResults">0</span></button>
@@ -1708,8 +1831,8 @@ SOFTWARE.
       <div id="tab-search" class="tab-pane">
         <div class="search-layout">
           <header class="wordmark">
+            <h1>文献检索</h1>
             <canvas id="landscape" aria-hidden="true" width="1440" height="375"></canvas>
-            <h1>三木文献检索</h1>
           </header>
           <div class="composer">
             <textarea rows="1" id="qSearch" aria-label="文献检索" placeholder="输入关键词、DOI 或论文编号"></textarea>
@@ -2407,12 +2530,15 @@ SOFTWARE.
 
     <!-- IN-PANEL FULL-WIDTH DETAIL VIEW -->
     <div id="detailViewContainer" class="detail-view hidden">
+      <nav class="reader-queue" id="readerQueue" aria-label="切换论文"></nav>
+      <article class="reader-content">
       <div class="detail-sticky-bar">
         <button class="btn" id="btnBackToList">返回列表</button>
         <span id="detailKindBadge"></span>
       </div>
       <h2 id="detailTitle"></h2>
       <div id="detailBody"></div>
+      </article>
     </div>
   </div>
 
@@ -2655,7 +2781,7 @@ SOFTWARE.
         const canvas = document.getElementById("navLens");
         if (!window.matchMedia || !canvas.getContext || !window.ResizeObserver) return;
         const nav = canvas.parentElement;
-        const staticMode = matchMedia("(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)");
+        const staticMode = matchMedia("(min-width: 1024px), (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)");
         let gl, program, sizeLoc, lensLoc, colorLoc, frame, last;
         let width, height, radius, halfWidth, dark;
         let x, target, pressure = 0, pressed = 0, light = 0, pointer = 0;
@@ -3456,6 +3582,7 @@ SOFTWARE.
         if (changed) detailReturn.section = "read";
         detailReturn.kind = kindLabel;
         detailReturn.identity = identity;
+        document.getElementById("readerQueue").innerHTML = "";
         const focusId = document.activeElement?.id;
         const backBtn = document.getElementById("btnBackToList");
         if (backBtn) {
@@ -3685,6 +3812,32 @@ SOFTWARE.
           paper.sciverse_saved_dir || paper.epmc_suppl_files?.length || paper.sciverse_figure_files?.length);
       }
 
+      function renderReadingList(paper) {
+        const queue = document.getElementById("readerQueue");
+        const active = state.panelData?.activeRun;
+        const owner = [...state.inlineSubRuns.values()].find(entry => entry.bundle?.papers?.includes(paper));
+        const same = item => item === paper || Boolean(paper.paper_key && item.paper_key === paper.paper_key);
+        let papers = [];
+        if (owner) papers = owner.bundle.papers;
+        else if (state.activeTab === "basket") papers = state.panelData?.basket || [];
+        else if (active?.papers?.some(same)) {
+          papers = state.activeTab === "search" ? active.papers.slice(0, 3) : filterAndSortPapers(active.papers);
+        }
+        if (papers.length < 2 || !papers.some(same)) return;
+        queue.innerHTML = `<h3>${owner ? esc(owner.label) : state.activeTab === "basket" ? "收藏" : "本次检索"}</h3>` +
+          papers.map((p, i) => `<button type="button" data-read-index="${i}" ${same(p) ? 'aria-current="page"' : ""}>
+            <small>${esc([p.year, safeJournalStr(p)].filter(Boolean).join("　"))}</small>
+            <span>${esc(p.title || "未命名论文")}</span>
+          </button>`).join("");
+        queue.querySelectorAll("button").forEach(btn => {
+          btn.addEventListener("click", () => {
+            if (!same(papers[btn.dataset.readIndex])) inspectPaper(papers[btn.dataset.readIndex]);
+          });
+        });
+        const current = queue.querySelector("[aria-current=page]");
+        if (current && queue.clientHeight) queue.scrollTop = current.offsetTop - (queue.clientHeight - current.offsetHeight) / 2;
+      }
+
       function inspectPaper(paper) {
         if (paper) markDetailOrigin(paper);
         if (!paper) return;
@@ -3838,6 +3991,7 @@ SOFTWARE.
           const mount = container.querySelector("#drwInlineRelatedMount");
           const stillReading = () => detailReturn && mount === container.querySelector("#drwInlineRelatedMount");
           const refreshDetail = (updated) => { if (stillReading()) inspectPaper(updated); };
+          renderReadingList(paper);
           const changeSection = (next, focus = false) => {
             if (detailReturn.section !== next) stopLookup();
             detailReturn.section = next;
@@ -6525,11 +6679,11 @@ SOFTWARE.
           quickEl.innerHTML = `
             <div id="quickStatusBarCard" title="切换到检索结果">
               <div class="batch-title">
-                        <strong>${esc(human.title || bundle.runId)}</strong>
+                <strong>${esc(human.title || bundle.runId)}</strong>
               </div>
               <div class="batch-links">
                 <button class="btn sm" id="btnJumpGraphQuick" aria-label="关系图谱" title="关系图谱"><svg class="ui-icon" aria-hidden="true"><use href="#ui-network"/></svg></button>
-                <button class="btn sm" id="btnJumpFullResults">全部 ${totalCount} 篇</button>
+                <button class="btn sm" id="btnJumpFullResults">全部 ${totalCount} ${papers.length ? "篇" : "条"}</button>
               </div>
             </div>
             ${preview.map(paper => `<button class="batch-paper" type="button" data-paper-key="${esc(paper.paper_key || "")}">

@@ -38,11 +38,14 @@ addEventListener("message", ({source, data: req}) => {
 MEASURE = """() => {
   const rect = selector => document.querySelector(selector).getBoundingClientRect();
   const edge = rect('#tab-search .search-layout, #tab-search .card');
+  const nav = rect('.tabs');
+  const rail = matchMedia('(min-width: 1024px)').matches;
   const controls = ['#qTopicSort', '#qSearchYearFrom', '#qSearchYearTo', '#qSearchLimit'];
   const buttons = [...document.querySelectorAll('.tab-btn, #searchModeBar button, #btnExecSearch')];
   return {
     overflow: document.documentElement.scrollWidth - innerWidth,
-    margins: [edge.left, innerWidth - edge.right],
+    margins: rail ? [nav.left, innerWidth - rect('#mainViewContainer').right] : [edge.left, innerWidth - edge.right],
+    railGap: rail ? edge.left - nav.right : null,
     rowBottoms: controls.map(s => rect(s).bottom),
     heights: controls.map(s => rect(s).height),
     clipped: buttons.filter(b => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1)
@@ -230,7 +233,7 @@ def main():
         if frame.locator("#filterToggle").count():
             frame.locator("#filterToggle").click()
             frame.locator("#queryFilters").evaluate("e => Promise.all(e.getAnimations({subtree:true}).map(a=>a.finished))")
-        for width in (1440, 960, 959, 768, 720, 719, 390, 320):
+        for width in (1440, 1024, 1023, 960, 959, 768, 720, 719, 685, 480, 479, 390, 320):
             page.set_viewport_size({"width": width, "height": 900})
             metrics[width] = frame.locator("body").evaluate(MEASURE)
             if width in (1440, 768, 390):
@@ -283,6 +286,8 @@ def main():
             assert min(row["queryHeights"]) >= 44, (width, row)
             assert min(row["heights"]) >= 36, (width, row)
             assert "Times New Roman" not in row["font"], (width, row)
+            if width >= 1024:
+                assert row["railGap"] >= 32, (width, row)
             if width >= 720:
                 assert max(row["rowBottoms"]) - min(row["rowBottoms"]) < 1, (width, row)
 
