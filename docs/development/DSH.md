@@ -30,6 +30,12 @@ $env:SANMU_NO_AUTO_SETUP = '1'
 node --test tests/harnesses/test_dsh*.mjs
 ```
 
-Node.js 24.24.0、Windows 下使用 npm 官方发布包，实测 0.2.1-rc.3、0.2.2-rc.5、0.3.0-rc.1 和 [0.3.0-rc.5](https://github.com/deepseek-ai/DeepSeek-Harness/releases/tag/dsh-v0.3.0-rc.5)。四套环境各 32 项通过，无跳过。覆盖包名加载、三个技能、24 项工具、真实 stdio MCP、RPC、策略拒绝、工作区切换、私有命令输入、聊天事件、Cookie、卸载与安装解析器。前三套使用对应版本的官方模块，最后一套安装完整 CLI。最早一套 npm 包缺少解析器源码，使用[官方同版本源码](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.2.1-rc.3/packages/boot/plugin-manager/src/install-spec.ts)作为 `SANMU_DSH_INSTALL_SPEC_SOURCE`。
+Node.js 24.24.0、Windows 下使用 npm 官方发布包，实测 0.2.1-rc.3、0.2.2-rc.5、0.3.0-rc.1、0.3.0-rc.4 和 [0.3.0-rc.5](https://github.com/deepseek-ai/DeepSeek-Harness/releases/tag/dsh-v0.3.0-rc.5)。五套环境各 32 项通过，无跳过。覆盖包名加载、三个技能、24 项工具、真实 stdio MCP、RPC、策略拒绝、工作区切换、私有命令输入、聊天事件、Cookie、卸载与安装解析器。前四套使用对应版本的官方模块，最后一套安装完整 CLI。最早一套 npm 包缺少解析器源码，使用[官方同版本源码](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.2.1-rc.3/packages/boot/plugin-manager/src/install-spec.ts)作为 `SANMU_DSH_INSTALL_SPEC_SOURCE`。
+
+### Windows 桌面包验证
+
+本机旧运行时元数据标注 0.2.2-rc.5，最近的 npx 缓存为 0.3.0-rc.4，当天下载的 Windows x64 桌面安装包为 0.3.0-rc.5。未发现更新的本地安装证据。用于测试的安装包 SHA-256 为 `1120cc9f3b0f3e115605cce5405c8786edacf31c406aa578e9baac1e51c0b83e`。安装包和解出的主程序均通过 Authenticode 校验，签名主体为 Hangzhou DeepSeek Artificial Intelligence Co., Ltd.。
+
+仅用 7-Zip 将安装包中的 `app-64.7z` 解至 Git 忽略的 `dist/`，不运行安装器。解出的 `resources/runtime/primary-runtime/runtime.json` 和 `app.asar/dsh` 的应用、工具、连接、网关、侧栏及 MCP 包均确认 0.3.0-rc.5。将 `SANMU_DSH_TEST_EXECUTABLE` 指向解出的 `DeepSeek Harness.exe`，`SANMU_DSH_TEST_RUNTIME` 指向同目录的 `resources/app.asar/dsh`，并把用户目录和 DSH 配置指向临时空目录。测试进程以 `ELECTRON_RUN_AS_NODE=1` 启动内嵌 Electron 44.11.5、Node.js 24.22.3 进行 Host 与鉴权集成验证。全套 32 项通过，包含外层 Node 执行的桥接单元测试及同版本 npm 源码的安装解析器检查。
 
 这次未启动用户的 Electron 桌面应用，也未修改旧插件、用户配置或市场索引。仅暴露 `run_code` 的 PTC 预设不提供直接工具调用，本次没有代替该预设执行工具。0.3 正式版、0.4 预览版需另行核验后再扩大范围。正式发布时按项目记忆从实际源码提交重新生成索引。
