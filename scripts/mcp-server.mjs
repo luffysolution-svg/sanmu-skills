@@ -3,493 +3,12 @@
 // Rebuild: python distribution/build.py sync-bundles
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { constants as fsConstants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, hostname } from "node:os";
 import { basename, delimiter as pathDelimiter, dirname, extname, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
-
-// === module: src/mcp/runtime-context.mjs ===
-const __mod_src_mcp_runtime_context = await (async () => {
-  // @top-level-await
-
-
-
-
-
-
-  const __filename = fileURLToPath(import.meta.url);
-  const __dirname = dirname(__filename);
-  // Support both bundled scripts/mcp-server.mjs (parent = root) and direct src/mcp/*.mjs imports (grandparent = root).
-  const DEFAULT_PLUGIN_ROOT = basename(__dirname) === "mcp" ? resolve(__dirname, "..", "..") : resolve(__dirname, "..");
-
-  function resolveEnvPath(val) {
-    if (!val || typeof val !== "string") return "";
-    const trimmed = val.trim();
-    if (!trimmed || /\$\{[^}]+\}/.test(trimmed)) return "";
-    return trimmed;
-  }
-
-  function readUserConfigFromEnv(envName, envObj = process.env) {
-    return resolveEnvPath(envObj?.[envName]);
-  }
-
-  function resolveHostPaths(envObj = process.env) {
-    const pluginRoot =
-      resolveEnvPath(envObj?.SANMU_PLUGIN_ROOT) ||
-      resolveEnvPath(envObj?.CLAUDE_PLUGIN_ROOT) ||
-      resolveEnvPath(envObj?.PLUGIN_ROOT) ||
-      DEFAULT_PLUGIN_ROOT;
-    const workspaceRoot =
-      resolveEnvPath(envObj?.SANMU_WORKSPACE_ROOT) ||
-      resolveEnvPath(envObj?.ZCODE_WORKSPACE_ROOT) ||
-      resolveEnvPath(envObj?.ZCODE_PROJECT_DIR) ||
-      resolveEnvPath(envObj?.DSH_WORKSPACE_ROOT) ||
-      resolveEnvPath(envObj?.CLAUDE_PROJECT_DIR) ||
-      process.cwd();
-    const dshHome = resolveEnvPath(envObj?.DSH_HOME);
-    const pluginData =
-      resolveEnvPath(envObj?.SANMU_DATA_DIR) ||
-      resolveEnvPath(envObj?.SANMU_PLUGIN_DATA) ||
-      resolveEnvPath(envObj?.ZCODE_PLUGIN_DATA) ||
-      resolveEnvPath(envObj?.DSH_PLUGIN_DATA) ||
-      resolveEnvPath(envObj?.CLAUDE_PLUGIN_DATA) ||
-      resolveEnvPath(envObj?.PLUGIN_DATA) ||
-      (dshHome
-        ? join(dshHome, "plugin-data", "sanmu-paper-search")
-        : join(homedir(), envObj?.SANMU_HOST ? ".sanmu" : ".zcode", "plugin-data", "sanmu-paper-search"));
-    return { pluginRoot, workspaceRoot, pluginData };
-  }
-
-  const { pluginRoot: PLUGIN_ROOT, workspaceRoot: INITIAL_WORKSPACE_ROOT, pluginData: PLUGIN_DATA } = resolveHostPaths(process.env);
-  // A background doc2md job retains its originating workspace after the tool returns.
-  const requestScope = new AsyncLocalStorage();
-  function workspaceRoot() {
-    return requestScope.getStore()?.root ?? INITIAL_WORKSPACE_ROOT;
-  }
-
-  const runtimePath = join(PLUGIN_ROOT, "scripts", "runtime.mjs");
-  const sharedRuntime = existsSync(runtimePath) ? await import(pathToFileURL(runtimePath).href) : null;
-  const zoteroToolsPath = join(PLUGIN_ROOT, "scripts", "zotero-tools.mjs");
-  const zoteroTools = existsSync(zoteroToolsPath) ? await import(pathToFileURL(zoteroToolsPath).href) : null;
-
-  const RUNS_DIR = join(PLUGIN_DATA, "runs");
-  const DOC2MD_JOBS_DIR = join(PLUGIN_DATA, "doc2md-jobs");
-  const CONFIG_PATH = join(PLUGIN_DATA, "config.json");
-  const STATE_PATH = join(PLUGIN_DATA, "state.json");
-  const EASYSCHOLAR_CACHE_PATH = join(PLUGIN_DATA, "easyscholar-cache.json");
-  const ZOTERO_KEYS_PATH = join(PLUGIN_DATA, "zotero-local-keys.json");
-  const OFFICIAL_ZOTERO_KEYS_PATH = join(dirname(PLUGIN_DATA), "zotero@zcode-plugins-official", "local-api-keys.json");
-
-  const PANEL_HTML_PATH = [join(PLUGIN_ROOT, "assets", "panel.html"), join(PLUGIN_ROOT, "distribution", "zcode", "sanmu-paper-search", "assets", "panel.html")].find(existsSync) || join(PLUGIN_ROOT, "assets", "panel.html");
-  const SKILLS_ROOT = resolveEnvPath(process.env.SANMU_SKILLS_ROOT) || join(PLUGIN_ROOT, "skills");
-  const SEARCH_SCRIPTS = existsSync(join(SKILLS_ROOT, "sanmu-paper-search", "scripts", "paper_search.py"))
-    ? join(SKILLS_ROOT, "sanmu-paper-search", "scripts") : join(PLUGIN_ROOT, "scripts");
-  const PAPER_SEARCH_PY = join(SEARCH_SCRIPTS, "paper_search.py");
-  const FETCH_PDF_PY = join(SEARCH_SCRIPTS, "fetch_pdf.py");
-  let browserPanel = null;
-
-  async function ensureBrowserPanel() {
-    if (browserPanel && browserPanel.workspaceRoot === workspaceRoot()) return browserPanel;
-    if (browserPanel) { await browserPanel.close(); browserPanel = null; }
-    const panelServerPath = join(PLUGIN_ROOT, "scripts", "panel-server.mjs");
-    if (!existsSync(panelServerPath)) throw new Error("浏览器工作台启动器缺失，请重新安装完整的 sanmu-skills 插件。");
-    const { startPanelServer } = await import(pathToFileURL(panelServerPath).href);
-    browserPanel = await startPanelServer({
-      hostRoot: PLUGIN_ROOT,
-      port: Number(process.env.SANMU_PANEL_PORT) || 55497,
-      openBrowser: false,
-      env: { ...process.env, SANMU_PLUGIN_ROOT: PLUGIN_ROOT, SANMU_DATA_DIR: PLUGIN_DATA, SANMU_WORKSPACE_ROOT: workspaceRoot() }
-    });
-    return browserPanel;
-  }
-
-  function runtimeOptions() {
-    return { root: PLUGIN_ROOT, dataDir: PLUGIN_DATA, env: { ...process.env, SANMU_WORKSPACE_ROOT: workspaceRoot() } };
-  }
-
-  async function prepareDocumentRuntime() {
-    if (!sharedRuntime) return;
-    // Setup starts from the original host environment, never from a previous worker.
-    const scope = requestScope.getStore();
-    scope.runtime = await sharedRuntime.ensureRuntime(runtimeOptions());
-    delete scope.katexInfo;
-  }
-
-  mkdirSync(RUNS_DIR, { recursive: true });
-  mkdirSync(DOC2MD_JOBS_DIR, { recursive: true });
-
-  // Source shell, workspace skill install, then user skill install. Application
-  // packages always prefer their own scripts and matching KaTeX installation.
-  function doc2mdFallbackDirs() {
-    return [
-      resolve(DEFAULT_PLUGIN_ROOT, "..", "..", "..", "skills", "sanmu-doc2md", "scripts"),
-      join(workspaceRoot(), ".agents", "skills", "sanmu-doc2md", "scripts"),
-      join(homedir(), ".agents", "skills", "sanmu-doc2md", "scripts")
-    ];
-  }
-
-  function resolveDoc2mdScriptsDir() {
-    const scope = requestScope.getStore();
-    const cachedDoc2mdScriptsDir = scope?.scriptsDir;
-    if (cachedDoc2mdScriptsDir && existsSync(join(cachedDoc2mdScriptsDir, "build_markdown.py"))) {
-      return cachedDoc2mdScriptsDir;
-    }
-    const candidates = [
-      join(SKILLS_ROOT, "sanmu-doc2md", "scripts"),
-      resolve(PLUGIN_ROOT, "..", "..", "skills", "sanmu-doc2md", "scripts"),
-      ...doc2mdFallbackDirs()
-    ];
-    for (const dir of candidates) {
-      try {
-        if (existsSync(join(dir, "build_markdown.py"))) {
-          if (scope) scope.scriptsDir = dir;
-          return dir;
-        }
-      } catch {}
-    }
-    return candidates[0];
-  }
-
-  function resolveKatexNodeModules(doc2mdScriptsDir = resolveDoc2mdScriptsDir()) {
-    const scope = requestScope.getStore();
-    const cachedKatexInfo = scope?.katexInfo;
-    if (
-      cachedKatexInfo?.nodeModulesDir &&
-      existsSync(join(cachedKatexInfo.nodeModulesDir, "katex", "package.json"))
-    ) {
-      return cachedKatexInfo;
-    }
-    const candidates = [
-      join(doc2mdScriptsDir, "node_modules"),
-      ...doc2mdFallbackDirs().map(dir => join(dir, "node_modules")),
-      join(PLUGIN_DATA, "doc2md-node", "node_modules")
-    ];
-    for (const nmDir of candidates) {
-      try {
-        if (existsSync(join(nmDir, "katex", "package.json"))) {
-          const distDir = join(nmDir, "katex", "dist");
-          const info = {
-            nodeModulesDir: nmDir,
-            katexDistDir: existsSync(distDir) ? distDir : null
-          };
-          if (scope) scope.katexInfo = info;
-          return info;
-        }
-      } catch {}
-    }
-    return { nodeModulesDir: null, katexDistDir: null };
-  }
-
-
-  async function closeBrowserPanel() {
-    if (browserPanel) {
-      await browserPanel.close();
-      browserPanel = null;
-    }
-  }
-
-  let cachedPythonRuntime = null;
-
-  function resolvePythonRuntime() {
-    if (sharedRuntime) return requestScope.getStore()?.runtime ?? sharedRuntime.resolvePythonRuntime(runtimeOptions());
-    if (cachedPythonRuntime) return cachedPythonRuntime;
-    const candidates =
-      process.platform === "win32"
-        ? [
-            { cmd: "python", prefixArgs: [] },
-            { cmd: "py", prefixArgs: ["-3"] },
-            { cmd: "python3", prefixArgs: [] }
-          ]
-        : [
-            { cmd: "python3", prefixArgs: [] },
-            { cmd: "python", prefixArgs: [] }
-          ];
-
-    for (const cand of candidates) {
-      try {
-        const res = spawnSync(
-          cand.cmd,
-          [...cand.prefixArgs, "-c", "import sys; assert sys.version_info >= (3, 10); print(sys.version.split()[0])"],
-          { encoding: "utf8", timeout: 5000, windowsHide: true }
-        );
-        if (res.status === 0 && res.stdout && res.stdout.trim()) {
-          cachedPythonRuntime = {
-            cmd: cand.cmd,
-            prefixArgs: cand.prefixArgs,
-            version: res.stdout.trim(),
-            supported: true
-          };
-          return cachedPythonRuntime;
-        }
-      } catch {
-        // Try next candidate
-      }
-    }
-    return {
-      cmd: "python",
-      prefixArgs: [],
-      version: null,
-      supported: false
-    };
-  }
-  return { CONFIG_PATH, DOC2MD_JOBS_DIR, EASYSCHOLAR_CACHE_PATH, FETCH_PDF_PY, INITIAL_WORKSPACE_ROOT, OFFICIAL_ZOTERO_KEYS_PATH, PANEL_HTML_PATH, PAPER_SEARCH_PY, PLUGIN_ROOT, RUNS_DIR, STATE_PATH, ZOTERO_KEYS_PATH, closeBrowserPanel, ensureBrowserPanel, prepareDocumentRuntime, readUserConfigFromEnv, requestScope, resolveDoc2mdScriptsDir, resolveEnvPath, resolveHostPaths, resolveKatexNodeModules, resolvePythonRuntime, workspaceRoot, zoteroTools };
-})();
-
-// === module: src/shared/errors.mjs ===
-const __mod_src_shared_errors = (() => {
-  /**
-   * Unified structured error taxonomy for Sanmu MCP tools and runtime layers.
-   * Preserves the legacy external `code: "execution_failed"` contract while adding
-   * machine-readable `kind` and `retryable` metadata.
-   */
-
-  const ERROR_CODES = Object.freeze({
-    VALIDATION_ERROR: "validation_error",
-    NOT_FOUND: "not_found",
-    CONFLICT: "conflict",
-    LOCK_BUSY: "lock_busy",
-    JOB_ACTIVE: "job_active",
-    CORRUPT_DATA: "corrupt_data",
-    DEPENDENCY_MISSING: "dependency_missing",
-    TIMEOUT: "timeout",
-    PERMISSION_DENIED: "permission_denied",
-    EXECUTION_FAILED: "execution_failed"
-  });
-
-  class SanmuError extends Error {
-    constructor(message, { kind = ERROR_CODES.EXECUTION_FAILED, retryable = false, runId, exitCode, details, cause } = {}) {
-      super(message, cause !== undefined ? { cause } : undefined);
-      this.name = "SanmuError";
-      this.kind = kind;
-      this.retryable = Boolean(retryable);
-      if (runId !== undefined) this.runId = runId;
-      if (exitCode !== undefined) this.exitCode = exitCode;
-      if (details !== undefined) this.details = details;
-    }
-  }
-
-  function formatMcpErrorEnvelope(err, redact = (value) => value) {
-    const rawMessage = err instanceof Error ? err.message : String(err);
-    const message = redact(rawMessage);
-    const error = {
-      code: ERROR_CODES.EXECUTION_FAILED,
-      message
-    };
-    if (err?.kind && err.kind !== ERROR_CODES.EXECUTION_FAILED) {
-      error.kind = err.kind;
-    }
-    if (err?.retryable) {
-      error.retryable = true;
-    }
-    if (err?.runId) {
-      error.runId = err.runId;
-      error.exitCode = err.exitCode;
-    }
-    if (err?.details && typeof err.details === "object") {
-      error.details = redact(err.details);
-    }
-    return error;
-  }
-  return { ERROR_CODES, SanmuError, formatMcpErrorEnvelope };
-})();
-
-// === module: src/shared/contracts.mjs ===
-const __mod_src_shared_contracts = (() => {
-  /**
-   * Single source of truth for Sanmu version, service channels, credential fields,
-   * paper workflow stages, and default settings shared between MCP and panel UI.
-   */
-
-  const PANEL_URI = "ui://sanmu-paper-search/panel.html";
-  const SURFACE_ID = "sanmu-paper-search";
-  const HTML_MIME = "text/html;profile=mcp-app";
-
-  // @browser-shared-start
-  const SANMU_VERSION = "1.11.1";
-
-  const STAGE_LABELS = {
-    discovered: "待初筛",
-    metadata_checked: "已读摘要",
-    file_obtained: "已获PDF",
-    identity_checked: "已核全文",
-    read: "已精读",
-    excluded: "已排除"
-  };
-
-  const DEFAULT_SETTINGS = {
-    zoteroUrl: "http://127.0.0.1:23119",
-    exportSubdir: "00-收件箱-待整理/文献检索",
-    doc2mdSubdir: "00-收件箱-待整理/文献解析",
-    defaultSources: ["openalex", "semantic-scholar", "crossref"],
-    defaultLimit: 10
-  };
-
-  // Each service owns its status key, save_config argument, aliases, env names,
-  // UI editor metadata, and official portal URL.
-  const CONFIG_GROUPS = [
-    {
-      title: "文献检索",
-      items: [
-        {
-          id: "SciverseKey",
-          key: "sciverse_api_key",
-          field: "sciverseApiKey",
-          fields: ["sciverseApiKey"],
-          env: ["SCIVERSE_API_KEY", "SCIVERSE_API_TOKEN"],
-          label: "SciVerse",
-          channel: "sciverse",
-          description: "全文检索与论文结构提取",
-          url: "https://sciverse.space"
-        },
-        {
-          id: "Ai4scholarKey",
-          key: "ai4scholar_api_key",
-          field: "ai4scholarApiKey",
-          fields: ["ai4scholarApiKey"],
-          env: ["AI4SCHOLAR_API_KEY"],
-          label: "AI4Scholar",
-          channel: "ai4s",
-          description: "学术检索、专利与科研绘图",
-          url: "https://ai4scholar.net"
-        },
-        {
-          id: "ExaKey",
-          key: "exa_api_key",
-          field: "exaApiKey",
-          fields: ["exaApiKey"],
-          env: ["EXA_API_KEY"],
-          label: "Exa",
-          channel: "exa",
-          description: "自然语言检索",
-          url: "https://dashboard.exa.ai/api-keys"
-        },
-        {
-          id: "SerperKey",
-          key: "serper_api_key",
-          field: "serperApiKey",
-          fields: ["serperApiKey"],
-          env: ["SERPER_API_KEY"],
-          label: "Serper",
-          channel: "serper",
-          description: "谷歌学术与专利",
-          url: "https://serper.dev/api-key"
-        }
-      ]
-    },
-    {
-      title: "期刊评价与文档解析",
-      items: [
-        {
-          id: "EasyscholarKey",
-          key: "easyscholar_secret_key",
-          field: "easyscholarSecretKey",
-          fields: ["easyscholarSecretKey"],
-          env: ["EASYSCHOLAR_SECRET_KEY"],
-          label: "easyScholar",
-          description: "分区、影响因子与期刊预警",
-          url: "https://www.easyscholar.cc",
-          stripSpaces: true
-        },
-        {
-          id: "MineruToken",
-          key: "mineru_api_token",
-          field: "mineruApiToken",
-          fields: ["mineruApiToken", "mineruApiKey"],
-          env: ["MINERU_API_TOKEN"],
-          label: "MinerU",
-          channel: "mineru",
-          description: "云端解析 PDF、PPTX 与教材",
-          url: "https://mineru.net/apiManage/token",
-          credential: "Token"
-        }
-      ]
-    },
-    {
-      title: "访问配额与联系信息",
-      items: [
-        {
-          id: "S2Key",
-          key: "semantic_scholar_api_key",
-          field: "s2ApiKey",
-          fields: ["s2ApiKey"],
-          env: ["S2_API_KEY", "SEMANTIC_SCHOLAR_API_KEY"],
-          label: "Semantic Scholar",
-          description: "提高检索配额",
-          url: "https://www.semanticscholar.org/product/api#api-key-form"
-        },
-        {
-          id: "OpenalexKey",
-          key: "openalex_api_key",
-          field: "openalexApiKey",
-          fields: ["openalexApiKey"],
-          env: ["OPENALEX_API_KEY"],
-          label: "OpenAlex",
-          description: "提高检索配额",
-          url: "https://openalex.org/settings/api"
-        },
-        {
-          id: "PoliteEmail",
-          key: "polite_email",
-          field: "politeEmail",
-          fields: ["politeEmail"],
-          env: ["POLITE_EMAIL", "OPENALEX_EMAIL", "CROSSREF_EMAIL", "UNPAYWALL_EMAIL"],
-          label: "联系邮箱",
-          isEmail: true,
-          description: "Polite Pool 与 Unpaywall",
-          url: "https://unpaywall.org/products/api"
-        }
-      ]
-    }
-  ];
-
-  const API_FIELDS = CONFIG_GROUPS.flatMap((group) => group.items);
-  const SECRET_FIELDS = API_FIELDS.filter((item) => !item.isEmail);
-  const CONFIG_SOURCES = { panel: "面板设置", userConfig: "插件配置", systemEnv: "环境变量" };
-
-  function cleanSecretInput(raw, stripAllWhitespace = false) {
-    if (typeof raw !== "string") return "";
-    let s = raw.trim().replace(/^["']+|["']+$/g, "").trim();
-    s = s.replace(/^Bearer\s+/i, "").trim();
-    if (stripAllWhitespace) {
-      s = s.replace(/\s+/g, "");
-    }
-    return s;
-  }
-
-  function maskCredentialValue(val, isEmail = false) {
-    const s = String(val || "").trim();
-    if (!s) return "";
-    if (isEmail) {
-      const atIdx = s.indexOf("@");
-      if (atIdx > 2) return `${s.slice(0, 2)}•••${s.slice(atIdx)}`;
-      return s;
-    }
-    if (s.length >= 10) {
-      return `${s.slice(0, 3)}••••••${s.slice(-2)}`;
-    }
-    return "••••••••";
-  }
-  // @browser-shared-end
-
-  const CHANNELS = API_FIELDS.map((item) => ({
-    key: item.key,
-    fields: item.fields,
-    email: Boolean(item.isEmail),
-    stripSpaces: Boolean(item.stripSpaces),
-    env: item.env,
-    portal: item.url
-  }));
-
-  const API_PORTAL_URLS = Object.fromEntries(CHANNELS.map(({ key, portal }) => [key, portal]));
-  const CHANNEL_BY_FIELD = new Map(CHANNELS.flatMap((channel) => channel.fields.map((field) => [field, channel])));
-  const SECRET_ENV_NAMES = new Set(
-    CHANNELS.flatMap(({ env, email }) => (email ? [] : [`USER_CONFIG_${env[0]}`, ...env]))
-  );
-  const CREDENTIAL_ENV_NAMES = [...new Set(CHANNELS.flatMap(({ env }) => [`USER_CONFIG_${env[0]}`, ...env]))];
-  return { PANEL_URI, SURFACE_ID, HTML_MIME, SANMU_VERSION, STAGE_LABELS, DEFAULT_SETTINGS, CONFIG_GROUPS, API_FIELDS, SECRET_FIELDS, CONFIG_SOURCES, cleanSecretInput, maskCredentialValue, CHANNELS, API_PORTAL_URLS, CHANNEL_BY_FIELD, SECRET_ENV_NAMES, CREDENTIAL_ENV_NAMES };
-})();
 
 // === module: src/mcp/paper-identity.mjs ===
 const __mod_src_mcp_paper_identity = (() => {
@@ -948,9 +467,491 @@ const __mod_src_mcp_paper_identity = (() => {
   return { buildClickableLinks, compactVenueRank, computePaperKey, computeResolvableSeedId, countNormalizedResults, extractDoisFromText, extractDownloadablePdfUrls, generateCitations, normalizeAffiliationsList, normalizeDoi, normalizeGraphNodeId, normalizeUserTags, normalizeVenueCacheKey, pickCompatibleSources, samePaperIdentity, unpackJournalAndTldr };
 })();
 
+// === module: src/mcp/runtime-context.mjs ===
+const __mod_src_mcp_runtime_context = await (async () => {
+  // @top-level-await
+
+
+
+
+
+
+  const __filename = fileURLToPath(import.meta.url);
+  const __dirname = dirname(__filename);
+  // Support both bundled scripts/mcp-server.mjs (parent = root) and direct src/mcp/*.mjs imports (grandparent = root).
+  const DEFAULT_PLUGIN_ROOT = basename(__dirname) === "mcp" ? resolve(__dirname, "..", "..") : resolve(__dirname, "..");
+
+  function resolveEnvPath(val) {
+    if (!val || typeof val !== "string") return "";
+    const trimmed = val.trim();
+    if (!trimmed || /\$\{[^}]+\}/.test(trimmed)) return "";
+    return trimmed;
+  }
+
+  function readUserConfigFromEnv(envName, envObj = process.env) {
+    return resolveEnvPath(envObj?.[envName]);
+  }
+
+  function resolveHostPaths(envObj = process.env) {
+    const pluginRoot =
+      resolveEnvPath(envObj?.SANMU_PLUGIN_ROOT) ||
+      resolveEnvPath(envObj?.CLAUDE_PLUGIN_ROOT) ||
+      resolveEnvPath(envObj?.PLUGIN_ROOT) ||
+      DEFAULT_PLUGIN_ROOT;
+    const workspaceRoot =
+      resolveEnvPath(envObj?.SANMU_WORKSPACE_ROOT) ||
+      resolveEnvPath(envObj?.ZCODE_WORKSPACE_ROOT) ||
+      resolveEnvPath(envObj?.ZCODE_PROJECT_DIR) ||
+      resolveEnvPath(envObj?.DSH_WORKSPACE_ROOT) ||
+      resolveEnvPath(envObj?.CLAUDE_PROJECT_DIR) ||
+      process.cwd();
+    const dshHome = resolveEnvPath(envObj?.DSH_HOME);
+    const pluginData =
+      resolveEnvPath(envObj?.SANMU_DATA_DIR) ||
+      resolveEnvPath(envObj?.SANMU_PLUGIN_DATA) ||
+      resolveEnvPath(envObj?.ZCODE_PLUGIN_DATA) ||
+      resolveEnvPath(envObj?.DSH_PLUGIN_DATA) ||
+      resolveEnvPath(envObj?.CLAUDE_PLUGIN_DATA) ||
+      resolveEnvPath(envObj?.PLUGIN_DATA) ||
+      (dshHome
+        ? join(dshHome, "plugin-data", "sanmu-paper-search")
+        : join(homedir(), envObj?.SANMU_HOST ? ".sanmu" : ".zcode", "plugin-data", "sanmu-paper-search"));
+    return { pluginRoot, workspaceRoot, pluginData };
+  }
+
+  const { pluginRoot: PLUGIN_ROOT, workspaceRoot: INITIAL_WORKSPACE_ROOT, pluginData: PLUGIN_DATA } = resolveHostPaths(process.env);
+  // A background doc2md job retains its originating workspace after the tool returns.
+  const requestScope = new AsyncLocalStorage();
+  function workspaceRoot() {
+    return requestScope.getStore()?.root ?? INITIAL_WORKSPACE_ROOT;
+  }
+
+  const runtimePath = join(PLUGIN_ROOT, "scripts", "runtime.mjs");
+  const sharedRuntime = existsSync(runtimePath) ? await import(pathToFileURL(runtimePath).href) : null;
+  const zoteroToolsPath = join(PLUGIN_ROOT, "scripts", "zotero-tools.mjs");
+  const zoteroTools = existsSync(zoteroToolsPath) ? await import(pathToFileURL(zoteroToolsPath).href) : null;
+
+  const RUNS_DIR = join(PLUGIN_DATA, "runs");
+  const DOC2MD_JOBS_DIR = join(PLUGIN_DATA, "doc2md-jobs");
+  const CONFIG_PATH = join(PLUGIN_DATA, "config.json");
+  const STATE_PATH = join(PLUGIN_DATA, "state.json");
+  const EASYSCHOLAR_CACHE_PATH = join(PLUGIN_DATA, "easyscholar-cache.json");
+  const ZOTERO_KEYS_PATH = join(PLUGIN_DATA, "zotero-local-keys.json");
+  const OFFICIAL_ZOTERO_KEYS_PATH = join(dirname(PLUGIN_DATA), "zotero@zcode-plugins-official", "local-api-keys.json");
+
+  const PANEL_HTML_PATH = [join(PLUGIN_ROOT, "assets", "panel.html"), join(PLUGIN_ROOT, "distribution", "zcode", "sanmu-paper-search", "assets", "panel.html")].find(existsSync) || join(PLUGIN_ROOT, "assets", "panel.html");
+  const SKILLS_ROOT = resolveEnvPath(process.env.SANMU_SKILLS_ROOT) || join(PLUGIN_ROOT, "skills");
+  const SEARCH_SCRIPTS = existsSync(join(SKILLS_ROOT, "sanmu-paper-search", "scripts", "paper_search.py"))
+    ? join(SKILLS_ROOT, "sanmu-paper-search", "scripts") : join(PLUGIN_ROOT, "scripts");
+  const PAPER_SEARCH_PY = join(SEARCH_SCRIPTS, "paper_search.py");
+  const FETCH_PDF_PY = join(SEARCH_SCRIPTS, "fetch_pdf.py");
+  let browserPanel = null;
+
+  async function ensureBrowserPanel() {
+    if (browserPanel && browserPanel.workspaceRoot === workspaceRoot()) return browserPanel;
+    if (browserPanel) { await browserPanel.close(); browserPanel = null; }
+    const panelServerPath = join(PLUGIN_ROOT, "scripts", "panel-server.mjs");
+    if (!existsSync(panelServerPath)) throw new Error("浏览器工作台启动器缺失，请重新安装完整的 sanmu-skills 插件。");
+    const { startPanelServer } = await import(pathToFileURL(panelServerPath).href);
+    browserPanel = await startPanelServer({
+      hostRoot: PLUGIN_ROOT,
+      port: Number(process.env.SANMU_PANEL_PORT) || 55497,
+      openBrowser: false,
+      env: { ...process.env, SANMU_PLUGIN_ROOT: PLUGIN_ROOT, SANMU_DATA_DIR: PLUGIN_DATA, SANMU_WORKSPACE_ROOT: workspaceRoot() }
+    });
+    return browserPanel;
+  }
+
+  function runtimeOptions() {
+    return { root: PLUGIN_ROOT, dataDir: PLUGIN_DATA, env: { ...process.env, SANMU_WORKSPACE_ROOT: workspaceRoot() } };
+  }
+
+  async function prepareDocumentRuntime() {
+    if (!sharedRuntime) return;
+    // Setup starts from the original host environment, never from a previous worker.
+    const scope = requestScope.getStore();
+    scope.runtime = await sharedRuntime.ensureRuntime(runtimeOptions());
+    delete scope.katexInfo;
+  }
+
+  mkdirSync(RUNS_DIR, { recursive: true });
+  mkdirSync(DOC2MD_JOBS_DIR, { recursive: true });
+
+  // Source shell, workspace skill install, then user skill install. Application
+  // packages always prefer their own scripts and matching KaTeX installation.
+  function doc2mdFallbackDirs() {
+    return [
+      resolve(DEFAULT_PLUGIN_ROOT, "..", "..", "..", "skills", "sanmu-doc2md", "scripts"),
+      join(workspaceRoot(), ".agents", "skills", "sanmu-doc2md", "scripts"),
+      join(homedir(), ".agents", "skills", "sanmu-doc2md", "scripts")
+    ];
+  }
+
+  function resolveDoc2mdScriptsDir() {
+    const scope = requestScope.getStore();
+    const cachedDoc2mdScriptsDir = scope?.scriptsDir;
+    if (cachedDoc2mdScriptsDir && existsSync(join(cachedDoc2mdScriptsDir, "build_markdown.py"))) {
+      return cachedDoc2mdScriptsDir;
+    }
+    const candidates = [
+      join(SKILLS_ROOT, "sanmu-doc2md", "scripts"),
+      resolve(PLUGIN_ROOT, "..", "..", "skills", "sanmu-doc2md", "scripts"),
+      ...doc2mdFallbackDirs()
+    ];
+    for (const dir of candidates) {
+      try {
+        if (existsSync(join(dir, "build_markdown.py"))) {
+          if (scope) scope.scriptsDir = dir;
+          return dir;
+        }
+      } catch {}
+    }
+    return candidates[0];
+  }
+
+  function resolveKatexNodeModules(doc2mdScriptsDir = resolveDoc2mdScriptsDir()) {
+    const scope = requestScope.getStore();
+    const cachedKatexInfo = scope?.katexInfo;
+    if (
+      cachedKatexInfo?.nodeModulesDir &&
+      existsSync(join(cachedKatexInfo.nodeModulesDir, "katex", "package.json"))
+    ) {
+      return cachedKatexInfo;
+    }
+    const candidates = [
+      join(doc2mdScriptsDir, "node_modules"),
+      ...doc2mdFallbackDirs().map(dir => join(dir, "node_modules")),
+      join(PLUGIN_DATA, "doc2md-node", "node_modules")
+    ];
+    for (const nmDir of candidates) {
+      try {
+        if (existsSync(join(nmDir, "katex", "package.json"))) {
+          const distDir = join(nmDir, "katex", "dist");
+          const info = {
+            nodeModulesDir: nmDir,
+            katexDistDir: existsSync(distDir) ? distDir : null
+          };
+          if (scope) scope.katexInfo = info;
+          return info;
+        }
+      } catch {}
+    }
+    return { nodeModulesDir: null, katexDistDir: null };
+  }
+
+
+  async function closeBrowserPanel() {
+    if (browserPanel) {
+      await browserPanel.close();
+      browserPanel = null;
+    }
+  }
+
+  let cachedPythonRuntime = null;
+
+  function resolvePythonRuntime() {
+    if (sharedRuntime) return requestScope.getStore()?.runtime ?? sharedRuntime.resolvePythonRuntime(runtimeOptions());
+    if (cachedPythonRuntime) return cachedPythonRuntime;
+    const candidates =
+      process.platform === "win32"
+        ? [
+            { cmd: "python", prefixArgs: [] },
+            { cmd: "py", prefixArgs: ["-3"] },
+            { cmd: "python3", prefixArgs: [] }
+          ]
+        : [
+            { cmd: "python3", prefixArgs: [] },
+            { cmd: "python", prefixArgs: [] }
+          ];
+
+    for (const cand of candidates) {
+      try {
+        const res = spawnSync(
+          cand.cmd,
+          [...cand.prefixArgs, "-c", "import sys; assert sys.version_info >= (3, 10); print(sys.version.split()[0])"],
+          { encoding: "utf8", timeout: 5000, windowsHide: true }
+        );
+        if (res.status === 0 && res.stdout && res.stdout.trim()) {
+          cachedPythonRuntime = {
+            cmd: cand.cmd,
+            prefixArgs: cand.prefixArgs,
+            version: res.stdout.trim(),
+            supported: true
+          };
+          return cachedPythonRuntime;
+        }
+      } catch {
+        // Try next candidate
+      }
+    }
+    return {
+      cmd: "python",
+      prefixArgs: [],
+      version: null,
+      supported: false
+    };
+  }
+  return { CONFIG_PATH, DOC2MD_JOBS_DIR, EASYSCHOLAR_CACHE_PATH, FETCH_PDF_PY, INITIAL_WORKSPACE_ROOT, OFFICIAL_ZOTERO_KEYS_PATH, PANEL_HTML_PATH, PAPER_SEARCH_PY, PLUGIN_ROOT, RUNS_DIR, STATE_PATH, ZOTERO_KEYS_PATH, closeBrowserPanel, ensureBrowserPanel, prepareDocumentRuntime, readUserConfigFromEnv, requestScope, resolveDoc2mdScriptsDir, resolveEnvPath, resolveHostPaths, resolveKatexNodeModules, resolvePythonRuntime, workspaceRoot, zoteroTools };
+})();
+
+// === module: src/shared/contracts.mjs ===
+const __mod_src_shared_contracts = (() => {
+  /**
+   * Single source of truth for Sanmu version, service channels, credential fields,
+   * paper workflow stages, and default settings shared between MCP and panel UI.
+   */
+
+  const PANEL_URI = "ui://sanmu-paper-search/panel.html";
+  const SURFACE_ID = "sanmu-paper-search";
+  const HTML_MIME = "text/html;profile=mcp-app";
+
+  // @browser-shared-start
+  const SANMU_VERSION = "1.11.1";
+
+  const STAGE_LABELS = {
+    discovered: "待初筛",
+    metadata_checked: "已读摘要",
+    file_obtained: "已获PDF",
+    identity_checked: "已核全文",
+    read: "已精读",
+    excluded: "已排除"
+  };
+
+  const DEFAULT_SETTINGS = {
+    zoteroUrl: "http://127.0.0.1:23119",
+    exportSubdir: "00-收件箱-待整理/文献检索",
+    doc2mdSubdir: "00-收件箱-待整理/文献解析",
+    defaultSources: ["openalex", "semantic-scholar", "crossref"],
+    defaultLimit: 10
+  };
+
+  // Each service owns its status key, save_config argument, aliases, env names,
+  // UI editor metadata, and official portal URL.
+  const CONFIG_GROUPS = [
+    {
+      title: "文献检索",
+      items: [
+        {
+          id: "SciverseKey",
+          key: "sciverse_api_key",
+          field: "sciverseApiKey",
+          fields: ["sciverseApiKey"],
+          env: ["SCIVERSE_API_KEY", "SCIVERSE_API_TOKEN"],
+          label: "SciVerse",
+          channel: "sciverse",
+          description: "全文检索与论文结构提取",
+          url: "https://sciverse.space"
+        },
+        {
+          id: "Ai4scholarKey",
+          key: "ai4scholar_api_key",
+          field: "ai4scholarApiKey",
+          fields: ["ai4scholarApiKey"],
+          env: ["AI4SCHOLAR_API_KEY"],
+          label: "AI4Scholar",
+          channel: "ai4s",
+          description: "学术检索、专利与科研绘图",
+          url: "https://ai4scholar.net"
+        },
+        {
+          id: "ExaKey",
+          key: "exa_api_key",
+          field: "exaApiKey",
+          fields: ["exaApiKey"],
+          env: ["EXA_API_KEY"],
+          label: "Exa",
+          channel: "exa",
+          description: "自然语言检索",
+          url: "https://dashboard.exa.ai/api-keys"
+        },
+        {
+          id: "SerperKey",
+          key: "serper_api_key",
+          field: "serperApiKey",
+          fields: ["serperApiKey"],
+          env: ["SERPER_API_KEY"],
+          label: "Serper",
+          channel: "serper",
+          description: "谷歌学术与专利",
+          url: "https://serper.dev/api-key"
+        }
+      ]
+    },
+    {
+      title: "期刊评价与文档解析",
+      items: [
+        {
+          id: "EasyscholarKey",
+          key: "easyscholar_secret_key",
+          field: "easyscholarSecretKey",
+          fields: ["easyscholarSecretKey"],
+          env: ["EASYSCHOLAR_SECRET_KEY"],
+          label: "easyScholar",
+          description: "分区、影响因子与期刊预警",
+          url: "https://www.easyscholar.cc",
+          stripSpaces: true
+        },
+        {
+          id: "MineruToken",
+          key: "mineru_api_token",
+          field: "mineruApiToken",
+          fields: ["mineruApiToken", "mineruApiKey"],
+          env: ["MINERU_API_TOKEN"],
+          label: "MinerU",
+          channel: "mineru",
+          description: "云端解析 PDF、PPTX 与教材",
+          url: "https://mineru.net/apiManage/token",
+          credential: "Token"
+        }
+      ]
+    },
+    {
+      title: "访问配额与联系信息",
+      items: [
+        {
+          id: "S2Key",
+          key: "semantic_scholar_api_key",
+          field: "s2ApiKey",
+          fields: ["s2ApiKey"],
+          env: ["S2_API_KEY", "SEMANTIC_SCHOLAR_API_KEY"],
+          label: "Semantic Scholar",
+          description: "提高检索配额",
+          url: "https://www.semanticscholar.org/product/api#api-key-form"
+        },
+        {
+          id: "OpenalexKey",
+          key: "openalex_api_key",
+          field: "openalexApiKey",
+          fields: ["openalexApiKey"],
+          env: ["OPENALEX_API_KEY"],
+          label: "OpenAlex",
+          description: "提高检索配额",
+          url: "https://openalex.org/settings/api"
+        },
+        {
+          id: "PoliteEmail",
+          key: "polite_email",
+          field: "politeEmail",
+          fields: ["politeEmail"],
+          env: ["POLITE_EMAIL", "OPENALEX_EMAIL", "CROSSREF_EMAIL", "UNPAYWALL_EMAIL"],
+          label: "联系邮箱",
+          isEmail: true,
+          description: "Polite Pool 与 Unpaywall",
+          url: "https://unpaywall.org/products/api"
+        }
+      ]
+    }
+  ];
+
+  const API_FIELDS = CONFIG_GROUPS.flatMap((group) => group.items);
+  const SECRET_FIELDS = API_FIELDS.filter((item) => !item.isEmail);
+  const CONFIG_SOURCES = { panel: "面板设置", userConfig: "插件配置", systemEnv: "环境变量" };
+
+  function cleanSecretInput(raw, stripAllWhitespace = false) {
+    if (typeof raw !== "string") return "";
+    let s = raw.trim().replace(/^["']+|["']+$/g, "").trim();
+    s = s.replace(/^Bearer\s+/i, "").trim();
+    if (stripAllWhitespace) {
+      s = s.replace(/\s+/g, "");
+    }
+    return s;
+  }
+
+  function maskCredentialValue(val, isEmail = false) {
+    const s = String(val || "").trim();
+    if (!s) return "";
+    if (isEmail) {
+      const atIdx = s.indexOf("@");
+      if (atIdx > 2) return `${s.slice(0, 2)}•••${s.slice(atIdx)}`;
+      return s;
+    }
+    if (s.length >= 10) {
+      return `${s.slice(0, 3)}••••••${s.slice(-2)}`;
+    }
+    return "••••••••";
+  }
+  // @browser-shared-end
+
+  const CHANNELS = API_FIELDS.map((item) => ({
+    key: item.key,
+    fields: item.fields,
+    email: Boolean(item.isEmail),
+    stripSpaces: Boolean(item.stripSpaces),
+    env: item.env,
+    portal: item.url
+  }));
+
+  const API_PORTAL_URLS = Object.fromEntries(CHANNELS.map(({ key, portal }) => [key, portal]));
+  const CHANNEL_BY_FIELD = new Map(CHANNELS.flatMap((channel) => channel.fields.map((field) => [field, channel])));
+  const SECRET_ENV_NAMES = new Set(
+    CHANNELS.flatMap(({ env, email }) => (email ? [] : [`USER_CONFIG_${env[0]}`, ...env]))
+  );
+  const CREDENTIAL_ENV_NAMES = [...new Set(CHANNELS.flatMap(({ env }) => [`USER_CONFIG_${env[0]}`, ...env]))];
+  return { PANEL_URI, SURFACE_ID, HTML_MIME, SANMU_VERSION, STAGE_LABELS, DEFAULT_SETTINGS, CONFIG_GROUPS, API_FIELDS, SECRET_FIELDS, CONFIG_SOURCES, cleanSecretInput, maskCredentialValue, CHANNELS, API_PORTAL_URLS, CHANNEL_BY_FIELD, SECRET_ENV_NAMES, CREDENTIAL_ENV_NAMES };
+})();
+
+// === module: src/shared/errors.mjs ===
+const __mod_src_shared_errors = (() => {
+  /**
+   * Unified structured error taxonomy for Sanmu MCP tools and runtime layers.
+   * Preserves the legacy external `code: "execution_failed"` contract while adding
+   * machine-readable `kind` and `retryable` metadata.
+   */
+
+  const ERROR_CODES = Object.freeze({
+    VALIDATION_ERROR: "validation_error",
+    NOT_FOUND: "not_found",
+    CONFLICT: "conflict",
+    LOCK_BUSY: "lock_busy",
+    JOB_ACTIVE: "job_active",
+    CORRUPT_DATA: "corrupt_data",
+    DEPENDENCY_MISSING: "dependency_missing",
+    TIMEOUT: "timeout",
+    PERMISSION_DENIED: "permission_denied",
+    EXECUTION_FAILED: "execution_failed"
+  });
+
+  class SanmuError extends Error {
+    constructor(message, { kind = ERROR_CODES.EXECUTION_FAILED, retryable = false, runId, exitCode, details, cause } = {}) {
+      super(message, cause !== undefined ? { cause } : undefined);
+      this.name = "SanmuError";
+      this.kind = kind;
+      this.retryable = Boolean(retryable);
+      if (runId !== undefined) this.runId = runId;
+      if (exitCode !== undefined) this.exitCode = exitCode;
+      if (details !== undefined) this.details = details;
+    }
+  }
+
+  function formatMcpErrorEnvelope(err, redact = (value) => value) {
+    const rawMessage = err instanceof Error ? err.message : String(err);
+    const message = redact(rawMessage);
+    const error = {
+      code: ERROR_CODES.EXECUTION_FAILED,
+      message
+    };
+    if (err?.kind && err.kind !== ERROR_CODES.EXECUTION_FAILED) {
+      error.kind = err.kind;
+    }
+    if (err?.retryable) {
+      error.retryable = true;
+    }
+    if (err?.runId) {
+      error.runId = err.runId;
+      error.exitCode = err.exitCode;
+    }
+    if (err?.details && typeof err.details === "object") {
+      error.details = redact(err.details);
+    }
+    return error;
+  }
+  return { ERROR_CODES, SanmuError, formatMcpErrorEnvelope };
+})();
+
 // === module: src/mcp/storage.mjs ===
 const __mod_src_mcp_storage = (() => {
   const { CONFIG_PATH, OFFICIAL_ZOTERO_KEYS_PATH, RUNS_DIR, STATE_PATH, ZOTERO_KEYS_PATH, workspaceRoot } = __mod_src_mcp_runtime_context;
+  const { ERROR_CODES, SanmuError } = __mod_src_shared_errors;
   function readJsonSafe(filePath, fallback) {
     try {
       if (!existsSync(filePath)) return fallback;
@@ -976,7 +977,11 @@ const __mod_src_mcp_storage = (() => {
   function readLockOwner(lockPath) {
     try {
       const owner = JSON.parse(readFileSync(lockPath, "utf8"));
-      return { pid: Number(owner?.pid) || 0, time: Number(owner?.time) || 0 };
+      return {
+        pid: Number(owner?.pid) || 0,
+        host: typeof owner?.host === "string" ? owner.host : "",
+        time: Number(owner?.time) || 0
+      };
     } catch {
       return null;
     }
@@ -993,6 +998,16 @@ const __mod_src_mcp_storage = (() => {
   }
 
   const fileLockDepth = new Map();
+  const FOREIGN_LOCK_TTL_MS = 60000;
+
+  function isLockOwnerDead(owner) {
+    if (!owner) return true;
+    const localHost = hostname();
+    if (owner.host && owner.host !== localHost) {
+      return owner.time > 0 && Date.now() - owner.time > FOREIGN_LOCK_TTL_MS;
+    }
+    return !isProcessAlive(owner.pid) || owner.pid === process.pid;
+  }
 
   function withFileLockSync(targetFilePath, fn, timeoutMs = 5000) {
     const depth = fileLockDepth.get(targetFilePath) || 0;
@@ -1010,7 +1025,7 @@ const __mod_src_mcp_storage = (() => {
     let acquired = false;
     while (!acquired) {
       try {
-        writeFileSync(lockPath, JSON.stringify({ pid: process.pid, time: Date.now() }), {
+        writeFileSync(lockPath, JSON.stringify({ pid: process.pid, host: hostname(), time: Date.now() }), {
           encoding: "utf8",
           mode: 0o600,
           flag: "wx"
@@ -1022,13 +1037,14 @@ const __mod_src_mcp_storage = (() => {
           // Never steal a lock from a live process: doing so silently allows two
           // writers to apply stale snapshots. Only reclaim provably dead owners
           // (or an unreadable/leftover lock owned by this same pid).
-          if (!owner || !isProcessAlive(owner.pid) || owner.pid === process.pid) {
+          if (isLockOwnerDead(owner)) {
             rmSync(lockPath, { force: true });
             continue;
           }
           if (Date.now() >= deadline) {
-            throw new Error(
-              `插件状态正被进程 ${owner.pid} 写入，请稍后重试（未强行抢占锁）。`
+            throw new SanmuError(
+              `插件状态正被进程 ${owner.pid} 写入，请稍后重试（未强行抢占锁）。`,
+              { kind: ERROR_CODES.LOCK_BUSY, retryable: true }
             );
           }
           sleepSyncMs(10);
@@ -1048,8 +1064,13 @@ const __mod_src_mcp_storage = (() => {
     }
   }
 
-  function writeJsonSafe(filePath, data) {
+  function writeJsonSafe(filePath, data, { backup = false } = {}) {
     mkdirSync(dirname(filePath), { recursive: true });
+    if (backup && existsSync(filePath)) {
+      try {
+        copyFileSync(filePath, `${filePath}.bak`);
+      } catch {}
+    }
     const tempPath = `${filePath}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
     try {
       writeFileSync(tempPath, JSON.stringify(data, null, 2) + "\n", { encoding: "utf8", mode: 0o600, flag: "wx" });
@@ -1065,10 +1086,17 @@ const __mod_src_mcp_storage = (() => {
     try {
       value = JSON.parse(readFileSync(filePath, "utf8"));
     } catch {
-      throw new Error(`无法读取插件数据 ${basename(filePath)}；已保留原文件，请修复 JSON 后重试。`);
+      const hasBackup = existsSync(`${filePath}.bak`);
+      throw new SanmuError(
+        `无法读取插件数据 ${basename(filePath)}；已保留原文件${hasBackup ? `（同目录存在备份 ${basename(filePath)}.bak）` : ""}，请修复 JSON 后重试。`,
+        { kind: ERROR_CODES.CORRUPT_DATA }
+      );
     }
     if (!value || typeof value !== "object" || Array.isArray(value)) {
-      throw new Error(`插件数据 ${basename(filePath)} 必须为 JSON 对象；已保留原文件。`);
+      throw new SanmuError(
+        `插件数据 ${basename(filePath)} 必须为 JSON 对象；已保留原文件。`,
+        { kind: ERROR_CODES.CORRUPT_DATA }
+      );
     }
     return value;
   }
@@ -1084,14 +1112,14 @@ const __mod_src_mcp_storage = (() => {
 
   function resolveRunDir(runId, mustExist = true) {
     if (typeof runId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(runId)) {
-      throw new Error("无效的批次 ID（只接受历史记录中的单个 ID）。");
+      throw new SanmuError("无效的批次 ID（只接受历史记录中的单个 ID）。", { kind: ERROR_CODES.VALIDATION_ERROR });
     }
     const target = join(RUNS_DIR, runId);
     if (mustExist && (!existsSync(target) || !statSync(target).isDirectory())) {
-      throw new Error(`未找到指定批次: ${runId}`);
+      throw new SanmuError(`未找到指定批次: ${runId}`, { kind: ERROR_CODES.NOT_FOUND });
     }
     if (existsSync(target) && !isWithin(realpathSync(RUNS_DIR), realpathSync(target))) {
-      throw new Error("批次路径越出插件历史目录。");
+      throw new SanmuError("批次路径越出插件历史目录。", { kind: ERROR_CODES.PERMISSION_DENIED });
     }
     return target;
   }
@@ -1100,7 +1128,11 @@ const __mod_src_mcp_storage = (() => {
     const actual = existsSync(target) ? realpathSync(target) : resolve(target);
     for (const privateFile of [CONFIG_PATH, STATE_PATH, ZOTERO_KEYS_PATH, OFFICIAL_ZOTERO_KEYS_PATH]) {
       const protectedPath = existsSync(privateFile) ? realpathSync(privateFile) : resolve(privateFile);
-      if (relative(protectedPath, actual) === "") throw new Error("插件私有配置、阅读状态与授权密钥文件不能通过文件工具读取或打开。");
+      if (relative(protectedPath, actual) === "") {
+        throw new SanmuError("插件私有配置、阅读状态与授权密钥文件不能通过文件工具读取或打开。", {
+          kind: ERROR_CODES.PERMISSION_DENIED
+        });
+      }
     }
   }
 
@@ -1236,7 +1268,7 @@ const __mod_src_mcp_storage = (() => {
     }
     return false;
   }
-  return { assertReadablePath, copyTextToSystemClipboard, fileStatSignature, isAbsolutePath, isWithin, makeSafeFileStem, openFileInSystem, openZoteroUriInSystem, readJsonSafe, readStoredObject, resolveOutputDir, resolveRunDir, resolveWorkspacePath, uniqueDestination, withFileLockSync, writeJsonSafe };
+  return { assertReadablePath, copyTextToSystemClipboard, fileStatSignature, isAbsolutePath, isProcessAlive, isWithin, makeSafeFileStem, openFileInSystem, openZoteroUriInSystem, readJsonSafe, readStoredObject, resolveOutputDir, resolveRunDir, resolveWorkspacePath, uniqueDestination, withFileLockSync, writeJsonSafe };
 })();
 
 // === module: src/mcp/config.mjs ===
@@ -1280,7 +1312,7 @@ const __mod_src_mcp_config = (() => {
           }
         }
       }
-      writeJsonSafe(CONFIG_PATH, next);
+      writeJsonSafe(CONFIG_PATH, next, { backup: true });
       return next;
     });
   }
@@ -1457,17 +1489,45 @@ const __mod_src_mcp_config = (() => {
 const __mod_src_mcp_state = (() => {
   const { STATE_PATH } = __mod_src_mcp_runtime_context;
   const { readStoredObject, withFileLockSync, writeJsonSafe } = __mod_src_mcp_storage;
+  const { ERROR_CODES, SanmuError } = __mod_src_shared_errors;
+  const RUN_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/;
+  const MAX_LINEAGE_ENTRIES = 100;
+  const SENSITIVE_TITLE_RE = /(?:file:\/\/|\b[a-z]:[\\/]|\\\\|\/(?:Users|home)\/|(?:api[_-]?key|token|password)\s*[=:]|(?:sk-|sci-)[\w-]{12})/i;
+
+  function sanitizeLineageOrigin(origin) {
+    if (!origin || typeof origin !== "object" || Array.isArray(origin)) return null;
+    const parentId = typeof origin.parentId === "string" ? origin.parentId.trim() : "";
+    if (!RUN_ID_RE.test(parentId)) return null;
+    const entry = { parentId };
+    if (typeof origin.label === "string" && origin.label.trim()) {
+      entry.label = origin.label.trim().slice(0, 32);
+    }
+    if (typeof origin.title === "string" && origin.title.trim()) {
+      const cleanTitle = origin.title.trim().slice(0, 240);
+      if (!SENSITIVE_TITLE_RE.test(cleanTitle)) entry.title = cleanTitle;
+    }
+    if (typeof origin.provider === "string" && origin.provider.trim()) {
+      entry.provider = origin.provider.trim().slice(0, 40);
+    }
+    return entry;
+  }
+
   function loadState() {
     const saved = readStoredObject(STATE_PATH);
     if ((saved.basket !== undefined && !Array.isArray(saved.basket)) ||
         (saved.evidenceMap !== undefined && (!saved.evidenceMap || typeof saved.evidenceMap !== "object" || Array.isArray(saved.evidenceMap))) ||
         (saved.evidence !== undefined && (!saved.evidence || typeof saved.evidence !== "object" || Array.isArray(saved.evidence)))) {
-      throw new Error("state.json 中的收藏篮或阅读记录格式无效；已保留原文件。");
+      throw new SanmuError("state.json 中的收藏篮或阅读记录格式无效；已保留原文件。", {
+        kind: ERROR_CODES.CORRUPT_DATA
+      });
     }
     const mergedEvidenceMap = {
       ...(saved.evidence || {}),
       ...(saved.evidenceMap || {})
     };
+    const savedLineage = saved.runLineage && typeof saved.runLineage === "object" && !Array.isArray(saved.runLineage)
+      ? saved.runLineage
+      : {};
     return {
       runNavHistory: [],
       lastZoteroImport: null,
@@ -1476,7 +1536,8 @@ const __mod_src_mcp_state = (() => {
       evidenceMap: mergedEvidenceMap,
       evidence: mergedEvidenceMap,
       zoteroImports: saved.zoteroImports || {},
-      runExports: saved.runExports || {}
+      runExports: saved.runExports || {},
+      runLineage: savedLineage
     };
   }
 
@@ -1489,11 +1550,55 @@ const __mod_src_mcp_state = (() => {
     state.runNavHistory = hist.slice(-15);
   }
 
+  function recordRunLineage(state, runId, origin) {
+    if (!runId) return;
+    const cleanId = basename(String(runId));
+    if (!RUN_ID_RE.test(cleanId)) return;
+    const cleanOrigin = sanitizeLineageOrigin(origin);
+    if (!cleanOrigin || cleanOrigin.parentId === cleanId) return;
+    const current = state.runLineage && typeof state.runLineage === "object" && !Array.isArray(state.runLineage)
+      ? { ...state.runLineage }
+      : {};
+    delete current[cleanId];
+    current[cleanId] = { ...cleanOrigin, recordedAt: new Date().toISOString() };
+    const keys = Object.keys(current);
+    if (keys.length > MAX_LINEAGE_ENTRIES) {
+      for (const stale of keys.slice(0, keys.length - MAX_LINEAGE_ENTRIES)) {
+        delete current[stale];
+      }
+    }
+    state.runLineage = current;
+  }
+
+  // Prune deleted runs and break edges to deleted parents without relinking grandchildren.
+  function pruneRunLineage(state, removedIds) {
+    const removed = new Set((removedIds || []).map((id) => basename(String(id || ""))));
+    if (!removed.size || !state.runLineage || typeof state.runLineage !== "object") return;
+    const next = {};
+    for (const [childId, origin] of Object.entries(state.runLineage)) {
+      if (removed.has(childId) || removed.has(origin?.parentId)) continue;
+      next[childId] = origin;
+    }
+    state.runLineage = next;
+  }
+
+  function projectRunLineage(state, existingRunIds) {
+    const live = existingRunIds instanceof Set ? existingRunIds : new Set(existingRunIds || []);
+    const result = {};
+    for (const [childId, raw] of Object.entries(state?.runLineage || {})) {
+      if (!live.has(childId)) continue;
+      const clean = sanitizeLineageOrigin(raw);
+      if (!clean || !live.has(clean.parentId) || clean.parentId === childId) continue;
+      result[childId] = clean;
+    }
+    return result;
+  }
+
   function saveState(state) {
     if (state && typeof state === "object") {
       state.evidence = state.evidenceMap || state.evidence || {};
     }
-    writeJsonSafe(STATE_PATH, state);
+    writeJsonSafe(STATE_PATH, state, { backup: true });
     return state;
   }
 
@@ -1513,299 +1618,7 @@ const __mod_src_mcp_state = (() => {
   function legacyMainRun(recentRuns, skipId) {
     return recentRuns.find(run => run.runId !== skipId && !["failed", "error", "unknown"].includes(run.status))?.runId ?? null;
   }
-  return { legacyMainRun, loadState, recordMainRunNavigation, updateStateTransaction };
-})();
-
-// === module: src/mcp/validation.mjs ===
-const __mod_src_mcp_validation = (() => {
-  const { validateZoteroUrl } = __mod_src_mcp_config;
-  const { CHANNEL_BY_FIELD } = __mod_src_shared_contracts;
-  function validateInput(schema, value, path = "arguments") {
-    const types = Array.isArray(schema.type) ? schema.type : schema.type ? [schema.type] : [];
-    const matches = (type) => type === "object" ? value !== null && typeof value === "object" && !Array.isArray(value)
-      : type === "array" ? Array.isArray(value) : type === "integer" ? Number.isInteger(value)
-      : typeof value === type;
-    if (types.length && !types.some(matches)) throw new Error(`${path} 类型错误（需要 ${types.join("/")}）。`);
-    if (schema.enum && !schema.enum.includes(value)) throw new Error(`${path} 不在允许的选项中。`);
-    if (typeof value === "number" && ((schema.minimum !== undefined && value < schema.minimum) || (schema.maximum !== undefined && value > schema.maximum))) {
-      throw new Error(`${path} 超出允许范围。`);
-    }
-    if (typeof value === "string" && (value.includes("\0") || value.length > 2_000_000)) throw new Error(`${path} 包含无效字符或过长。`);
-    if (Array.isArray(value)) {
-      if (value.length > 500) throw new Error(`${path} 数组过长。`);
-      value.forEach((item, idx) => { if (schema.items) validateInput(schema.items, item, `${path}[${idx}]`); });
-    } else if (value && typeof value === "object") {
-      for (const key of schema.required || []) if (value[key] === undefined) throw new Error(`${path}.${key} 为必填参数。`);
-      for (const [key, val] of Object.entries(value)) {
-        if (["__proto__", "prototype", "constructor"].includes(key)) throw new Error(`${path} 包含无效键名。`);
-        if (schema.properties?.[key]) validateInput(schema.properties[key], val, `${path}.${key}`);
-        else if (schema.additionalProperties === false) throw new Error(`${path}.${key} 是未知参数。`);
-      }
-    }
-  }
-
-  function validateToolInput(name, input) {
-    const requiredText = (key) => { if (typeof input[key] !== "string" || !input[key].trim()) throw new Error(`${key} 不能为空。`); };
-    for (const key of ["yearFrom", "yearTo"]) if (input[key] !== undefined && (input[key] < 1000 || input[key] > 9999)) throw new Error(`${key} 必须在1000至9999之间。`);
-    if (input.yearFrom !== undefined && input.yearTo !== undefined && input.yearFrom > input.yearTo) throw new Error("起始年份不能晚于结束年份。");
-    for (const key of ["sources", "defaultSources"]) if (input[key] && !input[key].length) throw new Error(`${key} 至少选择一个来源。`);
-    if (["search_papers", "search_exa"].includes(name)) requiredText("query");
-    if (["lookup_paper", "explore_related"].includes(name)) requiredText("id");
-    if (name === "search_author" && ![input.query, input.authorId, input.fromPaper].some((v) => v?.trim())) throw new Error("请提供学者姓名、authorId 或 fromPaper。");
-    if (name === "search_epmc" && ![input.query, input.id].some((v) => v?.trim())) throw new Error("请提供 Europe PMC 检索词或标识符。");
-    if (name === "search_serper") {
-      const mode = input.type || "scholar";
-      if (mode === "webpage") {
-        if (!input.url && !input.params?.url) throw new Error("webpage 需要 url。");
-      } else if (!(input.query?.trim() || input.params?.q || (mode === "scholar" && (input.params?.cites || input.params?.cluster)))) {
-        requiredText("query");
-      }
-    }
-    if (name === "save_config") {
-      if (input.zoteroUrl?.trim()) validateZoteroUrl(input.zoteroUrl.trim());
-      if (input.clearKeys?.some((key) => !CHANNEL_BY_FIELD.has(key))) throw new Error("clearKeys 只允许清空 API Key 或联系邮箱。");
-      if (input.defaultSources?.some((source) => !["openalex", "semantic-scholar", "crossref"].includes(source))) throw new Error("defaultSources 含无效来源。");
-    }
-    if (name === "manage_basket") {
-      const isBatchAdd = input.action === "add" && Array.isArray(input.papers) && input.papers.length > 0;
-      if (!isBatchAdd && ["add", "save_to_zotero", "enrich_abstract"].includes(input.action) && (!input.paper || typeof input.paper.title !== "string" || !input.paper.title.trim())) throw new Error("请提供有标题的论文数据。");
-      if (["remove", "update_evidence", "set_note_tags"].includes(input.action)) {
-        const key = String(input.paperKey || input.paper?.paper_key || "").trim();
-        if (!key) throw new Error("paperKey 不能为空。");
-        if (["__proto__", "prototype", "constructor"].includes(key)) throw new Error("paperKey 无效。");
-      }
-      for (const key of ["paperKey", "zoteroItemKey", "collectionKey"]) if (["__proto__", "prototype", "constructor"].includes(input[key])) throw new Error(`${key} 无效。`);
-      if (["zoteroItemKey", "collectionKey"].some((key) => input[key] && !/^[23456789A-Z]{8}$/.test(input[key]))) throw new Error("Zotero 条目或分类 Key 格式无效。");
-      for (const paper of [...(input.paper ? [input.paper] : []), ...(input.papers || [])]) {
-        if (input.action === "add" && (typeof paper.title !== "string" || !paper.title.trim())) throw new Error("请提供有标题的论文数据。");
-        if (["__proto__", "prototype", "constructor"].includes(paper.paper_key)) throw new Error("paper_key 无效。");
-        for (const key of ["authors", "oa_locations", "provenance", "relations"]) if (paper[key] !== undefined && !Array.isArray(paper[key])) throw new Error(`paper.${key} 必须为数组。`);
-        if (paper.identifiers) for (const ids of Object.values(paper.identifiers)) if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string")) throw new Error("paper.identifiers 必须使用字符串数组。");
-      }
-    }
-    if (name === "read_run_file") requiredText("relativePath");
-    if (name === "copy_clipboard") requiredText("text");
-    if (name === "search_ai4scholar") {
-      const m = input.mode || "s2-search";
-      if (["s2-search", "s2-bulk", "s2-match", "s2-snippets", "s2-authors", "gs-search", "gs-profiles", "patents", "pubmed-search"].includes(m)) {
-        if (!input.query?.trim() && !(m === "gs-search" && input.cites?.trim())) {
-          requiredText("query");
-        }
-      } else if (["s2-detail", "s2-citations", "s2-references", "s2-author-papers", "gs-cite", "gs-author", "pubmed-detail", "pubmed-citations", "pubmed-related"].includes(m)) {
-        if (!input.id?.trim() && !input.query?.trim()) {
-          throw new Error(`模式 ${m} 需要提供 id 或 query 参数。`);
-        }
-      }
-    }
-    if (name === "ai4scholar_draw_and_cite") {
-      const m = input.mode || "draw";
-      if (m === "auto-cite") {
-        requiredText("prompt");
-        if (input.prompt.trim().length < 100 || input.prompt.trim().length > 10000) {
-          throw new Error("Auto-Cite 待标注学术文本长度需在 100 至 10000 字符之间。");
-        }
-      } else {
-        const act = input.drawAction || "smart";
-        if (!["critic", "vectorize"].includes(act)) {
-          requiredText("prompt");
-        }
-        if (["edit", "style", "compose", "iterate", "critic", "vectorize"].includes(act) && (!Array.isArray(input.images) || !input.images.some((x) => String(x || "").trim()))) {
-          throw new Error(`绘图操作 ${act} 需要至少提供一张参考图片（images）。`);
-        }
-      }
-    }
-    if (name === "search_sciverse") {
-      const m = input.mode || "meta-search";
-      if (m === "semantic-search") {
-        requiredText("query");
-      } else if (m === "content") {
-        if (![input.docId, input.id, input.query].some((v) => v?.trim())) {
-          throw new Error("SciVerse content 模式需要提供 docId、id 或 query 参数。");
-        }
-      } else if (m === "resource") {
-        if (![input.fileName, input.query].some((v) => v?.trim())) {
-          throw new Error("SciVerse resource 模式需要提供 fileName 参数。");
-        }
-      } else if (m === "relations") {
-        if (![input.id, input.query].some((v) => v?.trim())) {
-          throw new Error("SciVerse relations 模式需要提供 id (unique_id / DOI) 或 query 参数。");
-        }
-      } else if (["schema-materials", "schema-citations", "schema-in-paper"].includes(m)) {
-        if (![input.schemaId, input.id, input.query].some((v) => v?.trim()) && !(Array.isArray(input.schemaIds) && input.schemaIds.length > 0)) {
-          throw new Error(`SciVerse ${m} 模式需要提供 schemaId、id 或 query 参数。`);
-        }
-      }
-    }
-    if (name === "list_zotero_pdf_items" && input.collectionKey && !/^[23456789A-Z]{8}$/.test(String(input.collectionKey).trim())) {
-      throw new Error("Zotero 分类 Key 格式无效。");
-    }
-    if (name === "run_doc2md") {
-      const mode = input.mode || "research";
-      const engine = input.ocrEngine || "mineru";
-      if (engine === "existing_raw") {
-        requiredText("existingRawDir");
-      } else if (mode === "slides") {
-        if (!input.pdfPath?.trim() && !input.pptxPath?.trim()) {
-          throw new Error("课件解析模式需要提供 pdfPath 或 pptxPath。");
-        }
-      } else {
-        requiredText("pdfPath");
-      }
-    }
-    if (name === "manage_doc2md") {
-      const act = input.action || "status";
-      if (["resume", "rebuild", "delete"].includes(act)) {
-        requiredText("jobId");
-      }
-      if (["validate", "preview"].includes(act) && !input.jobId?.trim() && !input.outDir?.trim()) {
-        throw new Error(`操作 ${act} 需要提供 jobId 或 outDir。`);
-      }
-    }
-  }
-  return { validateInput, validateToolInput };
-})();
-
-// === module: src/mcp/python-runner.mjs ===
-const __mod_src_mcp_python_runner = (() => {
-  const { getEffectiveConfig, redactSecrets } = __mod_src_mcp_config;
-  const { PAPER_SEARCH_PY, PLUGIN_ROOT, resolvePythonRuntime } = __mod_src_mcp_runtime_context;
-  const { readJsonSafe, withFileLockSync, writeJsonSafe } = __mod_src_mcp_storage;
-  function runPython(scriptPath, args, timeoutMs = 180000) {
-    const { childEnv } = getEffectiveConfig();
-    const pyRt = resolvePythonRuntime();
-    if (!pyRt.supported) {
-      return Promise.resolve({
-        exitCode: 3,
-        stdout: "",
-        stderr: "未检测到 Python 3.10+ 运行环境，请先在本机安装 Python 3.10 或更高版本。",
-        parsed: {
-          status: "failed",
-          error: {
-            kind: "python_missing",
-            message: "未检测到 Python 3.10+ 运行环境，请先在本机安装 Python 3.10 或更高版本。"
-          }
-        }
-      });
-    }
-    return new Promise((resolvePromise) => {
-      const child = spawn(pyRt.cmd, [...pyRt.prefixArgs, scriptPath, ...args], {
-        cwd: PLUGIN_ROOT,
-        env: childEnv,
-        stdio: ["ignore", "pipe", "pipe"],
-        windowsHide: true
-      });
-      let stdout = "";
-      let stderr = "";
-      let timedOut = false;
-      const timer = setTimeout(() => {
-        timedOut = true;
-        child.kill();
-      }, timeoutMs);
-      child.stdout.on("data", (chunk) => {
-        stdout += chunk.toString("utf8");
-      });
-      child.stderr.on("data", (chunk) => {
-        stderr += chunk.toString("utf8");
-      });
-      child.on("error", (err) => {
-        clearTimeout(timer);
-        resolvePromise({
-          exitCode: 3,
-          stdout: "",
-          stderr: err.message,
-          parsed: { status: "failed", error: { kind: "spawn", message: err.message } }
-        });
-      });
-      child.on("close", (code) => {
-        clearTimeout(timer);
-        let parsed = null;
-        const trimmed = stdout.trim();
-        if (trimmed) {
-          try {
-            parsed = JSON.parse(trimmed);
-          } catch {
-            parsed = { rawText: trimmed };
-          }
-        }
-        resolvePromise(redactSecrets({
-          exitCode: timedOut ? 124 : code ?? 3,
-          stdout: trimmed,
-          stderr: timedOut ? "Python 操作已超时，结果可能不完整，请重试。" : stderr.trim(),
-          parsed: timedOut ? { status: "failed", error: { kind: "timeout", message: "Python 操作已超时，结果可能不完整，请重试。" } } : parsed,
-          timedOut
-        }));
-      });
-    });
-  }
-
-  function pythonFailure(pyRes, fallback) {
-    const detail = pyRes.parsed?.error;
-    return typeof detail === "string" ? detail : detail?.message || pyRes.stderr || fallback;
-  }
-
-  async function runSearchBundle(args, outDir, fallback, { ranks = false, timeoutMs } = {}) {
-    const withRanks = ranks && getEffectiveConfig().status.easyscholar_secret_key.configured;
-    const pyRes = await runPython(PAPER_SEARCH_PY, withRanks ? [...args, "--with-ranks"] : args, timeoutMs);
-    const run = readJsonSafe(join(outDir, "run.json"), null);
-    if (!run || ![0, 1].includes(pyRes.exitCode) || pyRes.parsed?.status === "failed" || run.status === "failed") {
-      const sourceErrors = Object.entries(run?.source_status || {}).filter(([, item]) => item?.status === "error")
-        .map(([name, item]) => `${name}: ${typeof item.error === "string" ? item.error : item.error?.message || "failed"}`).join("; ");
-      const error = new Error(pythonFailure(pyRes, sourceErrors || fallback));
-      error.runId = basename(outDir);
-      error.exitCode = pyRes.exitCode;
-      throw error;
-    }
-    return run;
-  }
-
-  function runFileEntry(manifest, name) {
-    if (manifest?.algorithm !== "sha256" || !Array.isArray(manifest.files)) return null;
-    const entries = manifest.files.filter(file => file?.path === name);
-    return entries.length === 1 ? entries[0] : null;
-  }
-
-  function verifiedRunHash(path, entry) {
-    const bytes = existsSync(path) && readFileSync(path);
-    if (!entry || !bytes || entry.size !== bytes.length ||
-        entry.sha256 !== createHash("sha256").update(bytes).digest("hex")) {
-      throw new Error(`原批次 ${basename(path)} 与哈希清单不符或清单缺失，已保留原批次。`);
-    }
-    return entry.sha256;
-  }
-
-  // Fresh export bundles may predate manifests. Existing rank targets must
-  // match both the source read before the network call and the current manifest.
-  function replaceRunFile(outDir, name, data, expectedHash) {
-    const path = join(outDir, name);
-    const manifestPath = join(outDir, "manifest.json");
-    withFileLockSync(manifestPath, () => {
-      const manifest = readJsonSafe(manifestPath, null);
-      const entry = runFileEntry(manifest, name);
-      if (expectedHash !== undefined && verifiedRunHash(path, entry) !== expectedHash) {
-        throw new Error("查询期间原批次已更新，未覆盖新数据，请重新查询。");
-      }
-      writeJsonSafe(path, data);
-      if (entry) {
-        const bytes = readFileSync(path);
-        entry.sha256 = createHash("sha256").update(bytes).digest("hex");
-        entry.size = bytes.length;
-        writeJsonSafe(manifestPath, manifest);
-      }
-    });
-  }
-
-  function makeRunId(prefix) {
-    const now = new Date();
-    const stamp = now.toISOString().replace(/[:.]/g, "-").slice(0, 19);
-    const rand = Math.random().toString(36).slice(2, 6);
-    const cleanPrefix = String(prefix || "run")
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 24);
-    return `${cleanPrefix || "run"}-${stamp}-${rand}`;
-  }
-  return { makeRunId, pythonFailure, replaceRunFile, runFileEntry, runPython, runSearchBundle, verifiedRunHash };
+  return { legacyMainRun, loadState, projectRunLineage, pruneRunLineage, recordMainRunNavigation, recordRunLineage, sanitizeLineageOrigin, updateStateTransaction };
 })();
 
 // === module: src/mcp/pdf-store.mjs ===
@@ -2022,14 +1835,558 @@ const __mod_src_mcp_pdf_store = (() => {
   return { buildEvidencePdfOwnersMap, inspectPdfBufferNode, linkSavedPdf, resolveVerifiedLocalPdfForPaper, scanSaveDirPdfIndex };
 })();
 
+// === module: src/mcp/python-runner.mjs ===
+const __mod_src_mcp_python_runner = (() => {
+  const { getEffectiveConfig, redactSecrets } = __mod_src_mcp_config;
+  const { PAPER_SEARCH_PY, PLUGIN_ROOT, resolvePythonRuntime } = __mod_src_mcp_runtime_context;
+  const { isProcessAlive, readJsonSafe, withFileLockSync, writeJsonSafe } = __mod_src_mcp_storage;
+  const { ERROR_CODES, SanmuError } = __mod_src_shared_errors;
+  function runPython(scriptPath, args, timeoutMs = 180000) {
+    const { childEnv } = getEffectiveConfig();
+    const pyRt = resolvePythonRuntime();
+    if (!pyRt.supported) {
+      return Promise.resolve({
+        exitCode: 3,
+        stdout: "",
+        stderr: "未检测到 Python 3.10+ 运行环境，请先在本机安装 Python 3.10 或更高版本。",
+        parsed: {
+          status: "failed",
+          error: {
+            kind: "python_missing",
+            message: "未检测到 Python 3.10+ 运行环境，请先在本机安装 Python 3.10 或更高版本。"
+          }
+        }
+      });
+    }
+    return new Promise((resolvePromise) => {
+      const child = spawn(pyRt.cmd, [...pyRt.prefixArgs, scriptPath, ...args], {
+        cwd: PLUGIN_ROOT,
+        env: childEnv,
+        stdio: ["ignore", "pipe", "pipe"],
+        windowsHide: true
+      });
+      let stdout = "";
+      let stderr = "";
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        child.kill();
+      }, timeoutMs);
+      child.stdout.on("data", (chunk) => {
+        stdout += chunk.toString("utf8");
+      });
+      child.stderr.on("data", (chunk) => {
+        stderr += chunk.toString("utf8");
+      });
+      child.on("error", (err) => {
+        clearTimeout(timer);
+        resolvePromise({
+          exitCode: 3,
+          stdout: "",
+          stderr: err.message,
+          parsed: { status: "failed", error: { kind: "spawn", message: err.message } }
+        });
+      });
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        let parsed = null;
+        const trimmed = stdout.trim();
+        if (trimmed) {
+          try {
+            parsed = JSON.parse(trimmed);
+          } catch {
+            parsed = { rawText: trimmed };
+          }
+        }
+        resolvePromise(redactSecrets({
+          exitCode: timedOut ? 124 : code ?? 3,
+          stdout: trimmed,
+          stderr: timedOut ? "Python 操作已超时，结果可能不完整，请重试。" : stderr.trim(),
+          parsed: timedOut ? { status: "failed", error: { kind: "timeout", message: "Python 操作已超时，结果可能不完整，请重试。" } } : parsed,
+          timedOut
+        }));
+      });
+    });
+  }
+
+  function pythonFailure(pyRes, fallback) {
+    const detail = pyRes.parsed?.error;
+    return typeof detail === "string" ? detail : detail?.message || pyRes.stderr || fallback;
+  }
+
+  async function runSearchBundle(args, outDir, fallback, { ranks = false, timeoutMs } = {}) {
+    const withRanks = ranks && getEffectiveConfig().status.easyscholar_secret_key.configured;
+    const pyRes = await runPython(PAPER_SEARCH_PY, withRanks ? [...args, "--with-ranks"] : args, timeoutMs);
+    const run = readJsonSafe(join(outDir, "run.json"), null);
+    if (!run || ![0, 1].includes(pyRes.exitCode) || pyRes.parsed?.status === "failed" || run.status === "failed") {
+      const sourceErrors = Object.entries(run?.source_status || {}).filter(([, item]) => item?.status === "error")
+        .map(([name, item]) => `${name}: ${typeof item.error === "string" ? item.error : item.error?.message || "failed"}`).join("; ");
+      const error = new Error(pythonFailure(pyRes, sourceErrors || fallback));
+      error.runId = basename(outDir);
+      error.exitCode = pyRes.exitCode;
+      throw error;
+    }
+    return run;
+  }
+
+  function runFileEntry(manifest, name) {
+    if (manifest?.algorithm !== "sha256" || !Array.isArray(manifest.files)) return null;
+    const entries = manifest.files.filter(file => file?.path === name);
+    return entries.length === 1 ? entries[0] : null;
+  }
+
+  function verifiedRunHash(path, entry) {
+    const bytes = existsSync(path) && readFileSync(path);
+    if (!entry || !bytes || entry.size !== bytes.length ||
+        entry.sha256 !== createHash("sha256").update(bytes).digest("hex")) {
+      throw new SanmuError(`原批次 ${basename(path)} 与哈希清单不符或清单缺失，已保留原批次。`, {
+        kind: ERROR_CODES.CONFLICT
+      });
+    }
+    return entry.sha256;
+  }
+
+  const TX_JOURNAL_NAME = ".tx-journal.json";
+
+  function sha256Hex(buf) {
+    return createHash("sha256").update(buf).digest("hex");
+  }
+
+  function recoverRunTransactionUnlocked(outDir) {
+    const journalPath = join(outDir, TX_JOURNAL_NAME);
+    if (!existsSync(journalPath)) return { recovered: false };
+    const journal = readJsonSafe(journalPath, null);
+    if (!journal || typeof journal !== "object") {
+      rmSync(journalPath, { force: true });
+      return { recovered: true, action: "discarded_corrupt_journal" };
+    }
+    const localHost = hostname();
+    const sameHost = !journal.host || journal.host === localHost;
+    if (sameHost && Number.isInteger(journal.pid) && journal.pid !== process.pid && isProcessAlive(journal.pid)) {
+      return { recovered: false, activeOwner: journal.pid };
+    }
+    const targetName = typeof journal.target === "string" ? basename(journal.target) : "";
+    const targetPath = targetName ? join(outDir, targetName) : null;
+    const manifestPath = join(outDir, "manifest.json");
+    const stagedTarget = journal.stagedTarget ? join(outDir, basename(journal.stagedTarget)) : null;
+    const stagedManifest = journal.stagedManifest ? join(outDir, basename(journal.stagedManifest)) : null;
+
+    let action = "rollback";
+    try {
+      const currentBytes = targetPath && existsSync(targetPath) ? readFileSync(targetPath) : null;
+      const currentHash = currentBytes ? sha256Hex(currentBytes) : null;
+      if (currentHash && journal.nextSha256 && currentHash === journal.nextSha256 && stagedManifest && existsSync(stagedManifest)) {
+        // Target file already swapped before crash: roll forward manifest atomically.
+        renameSync(stagedManifest, manifestPath);
+        action = "roll_forward";
+      } else if (!currentBytes && stagedTarget && existsSync(stagedTarget) && stagedManifest && existsSync(stagedManifest)) {
+        // Both staged files intact while target absent: complete roll forward.
+        renameSync(stagedTarget, targetPath);
+        renameSync(stagedManifest, manifestPath);
+        action = "roll_forward";
+      }
+    } finally {
+      if (stagedTarget && existsSync(stagedTarget)) rmSync(stagedTarget, { force: true });
+      if (stagedManifest && existsSync(stagedManifest)) rmSync(stagedManifest, { force: true });
+      rmSync(journalPath, { force: true });
+    }
+    return { recovered: true, action };
+  }
+
+  /** Recover any interrupted dual-file run transaction left behind by a crashed writer. */
+  function recoverRunTransaction(outDir) {
+    const journalPath = join(outDir, TX_JOURNAL_NAME);
+    if (!existsSync(journalPath)) return { recovered: false };
+    return withFileLockSync(join(outDir, "manifest.json"), () => recoverRunTransactionUnlocked(outDir));
+  }
+
+  // Fresh export bundles may predate manifests. Existing rank targets must
+  // match both the source read before the network call and the current manifest.
+  // Dual-file writes use a WAL journal so crashes between target and manifest
+  // swaps roll forward or roll back cleanly on next access.
+  function replaceRunFile(outDir, name, data, expectedHash) {
+    const path = join(outDir, name);
+    const manifestPath = join(outDir, "manifest.json");
+    withFileLockSync(manifestPath, () => {
+      recoverRunTransactionUnlocked(outDir);
+      const manifest = readJsonSafe(manifestPath, null);
+      const entry = runFileEntry(manifest, name);
+      if (expectedHash !== undefined && verifiedRunHash(path, entry) !== expectedHash) {
+        throw new SanmuError("查询期间原批次已更新，未覆盖新数据，请重新查询。", {
+          kind: ERROR_CODES.CONFLICT,
+          retryable: true
+        });
+      }
+      if (!entry) {
+        writeJsonSafe(path, data);
+        return;
+      }
+      const prevSha256 = entry.sha256;
+      const nextBuf = Buffer.from(JSON.stringify(data, null, 2) + "\n", "utf8");
+      const nextSha256 = sha256Hex(nextBuf);
+      const nextSize = nextBuf.length;
+      entry.sha256 = nextSha256;
+      entry.size = nextSize;
+      const nextManifestBuf = Buffer.from(JSON.stringify(manifest, null, 2) + "\n", "utf8");
+
+      const nonce = `${process.pid}.${Math.random().toString(36).slice(2, 8)}`;
+      const stagedTargetName = `${name}.${nonce}.tx-next`;
+      const stagedManifestName = `manifest.json.${nonce}.tx-next`;
+      const stagedTarget = join(outDir, stagedTargetName);
+      const stagedManifest = join(outDir, stagedManifestName);
+      const journalPath = join(outDir, TX_JOURNAL_NAME);
+      let swappedTarget = false;
+      try {
+        writeFileSync(stagedTarget, nextBuf, { mode: 0o600, flag: "wx" });
+        writeFileSync(stagedManifest, nextManifestBuf, { mode: 0o600, flag: "wx" });
+        writeJsonSafe(journalPath, {
+          version: 1,
+          pid: process.pid,
+          host: hostname(),
+          target: name,
+          prevSha256,
+          nextSha256,
+          nextSize,
+          stagedTarget: stagedTargetName,
+          stagedManifest: stagedManifestName,
+          createdAt: new Date().toISOString()
+        });
+        renameSync(stagedTarget, path);
+        swappedTarget = true;
+        renameSync(stagedManifest, manifestPath);
+        rmSync(journalPath, { force: true });
+      } catch (err) {
+        if (!swappedTarget) {
+          if (existsSync(stagedTarget)) rmSync(stagedTarget, { force: true });
+          if (existsSync(stagedManifest)) rmSync(stagedManifest, { force: true });
+          if (existsSync(journalPath)) rmSync(journalPath, { force: true });
+        }
+        throw err;
+      }
+    });
+  }
+
+  function makeRunId(prefix) {
+    const now = new Date();
+    const stamp = now.toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const rand = Math.random().toString(36).slice(2, 6);
+    const cleanPrefix = String(prefix || "run")
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 24);
+    return `${cleanPrefix || "run"}-${stamp}-${rand}`;
+  }
+  return { makeRunId, pythonFailure, recoverRunTransaction, replaceRunFile, runFileEntry, runPython, runSearchBundle, verifiedRunHash };
+})();
+
+// === module: src/mcp/validation.mjs ===
+const __mod_src_mcp_validation = (() => {
+  const { validateZoteroUrl } = __mod_src_mcp_config;
+  const { CHANNEL_BY_FIELD } = __mod_src_shared_contracts;
+  function validateInput(schema, value, path = "arguments") {
+    const types = Array.isArray(schema.type) ? schema.type : schema.type ? [schema.type] : [];
+    const matches = (type) => type === "object" ? value !== null && typeof value === "object" && !Array.isArray(value)
+      : type === "array" ? Array.isArray(value) : type === "integer" ? Number.isInteger(value)
+      : typeof value === type;
+    if (types.length && !types.some(matches)) throw new Error(`${path} 类型错误（需要 ${types.join("/")}）。`);
+    if (schema.enum && !schema.enum.includes(value)) throw new Error(`${path} 不在允许的选项中。`);
+    if (typeof value === "number" && ((schema.minimum !== undefined && value < schema.minimum) || (schema.maximum !== undefined && value > schema.maximum))) {
+      throw new Error(`${path} 超出允许范围。`);
+    }
+    if (typeof value === "string" && (value.includes("\0") || value.length > 2_000_000)) throw new Error(`${path} 包含无效字符或过长。`);
+    if (Array.isArray(value)) {
+      if (value.length > 500) throw new Error(`${path} 数组过长。`);
+      value.forEach((item, idx) => { if (schema.items) validateInput(schema.items, item, `${path}[${idx}]`); });
+    } else if (value && typeof value === "object") {
+      for (const key of schema.required || []) if (value[key] === undefined) throw new Error(`${path}.${key} 为必填参数。`);
+      for (const [key, val] of Object.entries(value)) {
+        if (["__proto__", "prototype", "constructor"].includes(key)) throw new Error(`${path} 包含无效键名。`);
+        if (schema.properties?.[key]) validateInput(schema.properties[key], val, `${path}.${key}`);
+        else if (schema.additionalProperties === false) throw new Error(`${path}.${key} 是未知参数。`);
+      }
+    }
+  }
+
+  function validateToolInput(name, input) {
+    const requiredText = (key) => { if (typeof input[key] !== "string" || !input[key].trim()) throw new Error(`${key} 不能为空。`); };
+    for (const key of ["yearFrom", "yearTo"]) if (input[key] !== undefined && (input[key] < 1000 || input[key] > 9999)) throw new Error(`${key} 必须在1000至9999之间。`);
+    if (input.yearFrom !== undefined && input.yearTo !== undefined && input.yearFrom > input.yearTo) throw new Error("起始年份不能晚于结束年份。");
+    for (const key of ["sources", "defaultSources"]) if (input[key] && !input[key].length) throw new Error(`${key} 至少选择一个来源。`);
+    if (["search_papers", "search_exa"].includes(name)) requiredText("query");
+    if (["lookup_paper", "explore_related"].includes(name)) requiredText("id");
+    if (name === "search_author" && ![input.query, input.authorId, input.fromPaper].some((v) => v?.trim())) throw new Error("请提供学者姓名、authorId 或 fromPaper。");
+    if (name === "search_epmc" && ![input.query, input.id].some((v) => v?.trim())) throw new Error("请提供 Europe PMC 检索词或标识符。");
+    if (name === "search_serper") {
+      const mode = input.type || "scholar";
+      if (mode === "webpage") {
+        if (!input.url && !input.params?.url) throw new Error("webpage 需要 url。");
+      } else if (!(input.query?.trim() || input.params?.q || (mode === "scholar" && (input.params?.cites || input.params?.cluster)))) {
+        requiredText("query");
+      }
+    }
+    if (name === "save_config") {
+      if (input.zoteroUrl?.trim()) validateZoteroUrl(input.zoteroUrl.trim());
+      if (input.clearKeys?.some((key) => !CHANNEL_BY_FIELD.has(key))) throw new Error("clearKeys 只允许清空 API Key 或联系邮箱。");
+      if (input.defaultSources?.some((source) => !["openalex", "semantic-scholar", "crossref"].includes(source))) throw new Error("defaultSources 含无效来源。");
+    }
+    if (name === "manage_basket") {
+      const isBatchAdd = input.action === "add" && Array.isArray(input.papers) && input.papers.length > 0;
+      if (!isBatchAdd && ["add", "save_to_zotero", "enrich_abstract"].includes(input.action) && (!input.paper || typeof input.paper.title !== "string" || !input.paper.title.trim())) throw new Error("请提供有标题的论文数据。");
+      if (["remove", "update_evidence", "set_note_tags"].includes(input.action)) {
+        const key = String(input.paperKey || input.paper?.paper_key || "").trim();
+        if (!key) throw new Error("paperKey 不能为空。");
+        if (["__proto__", "prototype", "constructor"].includes(key)) throw new Error("paperKey 无效。");
+      }
+      for (const key of ["paperKey", "zoteroItemKey", "collectionKey"]) if (["__proto__", "prototype", "constructor"].includes(input[key])) throw new Error(`${key} 无效。`);
+      if (["zoteroItemKey", "collectionKey"].some((key) => input[key] && !/^[23456789A-Z]{8}$/.test(input[key]))) throw new Error("Zotero 条目或分类 Key 格式无效。");
+      for (const paper of [...(input.paper ? [input.paper] : []), ...(input.papers || [])]) {
+        if (input.action === "add" && (typeof paper.title !== "string" || !paper.title.trim())) throw new Error("请提供有标题的论文数据。");
+        if (["__proto__", "prototype", "constructor"].includes(paper.paper_key)) throw new Error("paper_key 无效。");
+        for (const key of ["authors", "oa_locations", "provenance", "relations"]) if (paper[key] !== undefined && !Array.isArray(paper[key])) throw new Error(`paper.${key} 必须为数组。`);
+        if (paper.identifiers) for (const ids of Object.values(paper.identifiers)) if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string")) throw new Error("paper.identifiers 必须使用字符串数组。");
+      }
+    }
+    if (name === "read_run_file") requiredText("relativePath");
+    if (name === "copy_clipboard") requiredText("text");
+    if (name === "search_ai4scholar") {
+      const m = input.mode || "s2-search";
+      if (["s2-search", "s2-bulk", "s2-match", "s2-snippets", "s2-authors", "gs-search", "gs-profiles", "patents", "pubmed-search"].includes(m)) {
+        if (!input.query?.trim() && !(m === "gs-search" && input.cites?.trim())) {
+          requiredText("query");
+        }
+      } else if (["s2-detail", "s2-citations", "s2-references", "s2-author-papers", "gs-cite", "gs-author", "pubmed-detail", "pubmed-citations", "pubmed-related"].includes(m)) {
+        if (!input.id?.trim() && !input.query?.trim()) {
+          throw new Error(`模式 ${m} 需要提供 id 或 query 参数。`);
+        }
+      }
+    }
+    if (name === "ai4scholar_draw_and_cite") {
+      const m = input.mode || "draw";
+      if (m === "auto-cite") {
+        requiredText("prompt");
+        if (input.prompt.trim().length < 100 || input.prompt.trim().length > 10000) {
+          throw new Error("Auto-Cite 待标注学术文本长度需在 100 至 10000 字符之间。");
+        }
+      } else {
+        const act = input.drawAction || "smart";
+        if (!["critic", "vectorize"].includes(act)) {
+          requiredText("prompt");
+        }
+        if (["edit", "style", "compose", "iterate", "critic", "vectorize"].includes(act) && (!Array.isArray(input.images) || !input.images.some((x) => String(x || "").trim()))) {
+          throw new Error(`绘图操作 ${act} 需要至少提供一张参考图片（images）。`);
+        }
+      }
+    }
+    if (name === "search_sciverse") {
+      const m = input.mode || "meta-search";
+      if (m === "semantic-search") {
+        requiredText("query");
+      } else if (m === "content") {
+        if (![input.docId, input.id, input.query].some((v) => v?.trim())) {
+          throw new Error("SciVerse content 模式需要提供 docId、id 或 query 参数。");
+        }
+      } else if (m === "resource") {
+        if (![input.fileName, input.query].some((v) => v?.trim())) {
+          throw new Error("SciVerse resource 模式需要提供 fileName 参数。");
+        }
+      } else if (m === "relations") {
+        if (![input.id, input.query].some((v) => v?.trim())) {
+          throw new Error("SciVerse relations 模式需要提供 id (unique_id / DOI) 或 query 参数。");
+        }
+      } else if (["schema-materials", "schema-citations", "schema-in-paper"].includes(m)) {
+        if (![input.schemaId, input.id, input.query].some((v) => v?.trim()) && !(Array.isArray(input.schemaIds) && input.schemaIds.length > 0)) {
+          throw new Error(`SciVerse ${m} 模式需要提供 schemaId、id 或 query 参数。`);
+        }
+      }
+    }
+    if (name === "list_zotero_pdf_items" && input.collectionKey && !/^[23456789A-Z]{8}$/.test(String(input.collectionKey).trim())) {
+      throw new Error("Zotero 分类 Key 格式无效。");
+    }
+    if (name === "run_doc2md") {
+      const mode = input.mode || "research";
+      const engine = input.ocrEngine || "mineru";
+      if (engine === "existing_raw") {
+        requiredText("existingRawDir");
+      } else if (mode === "slides") {
+        if (!input.pdfPath?.trim() && !input.pptxPath?.trim()) {
+          throw new Error("课件解析模式需要提供 pdfPath 或 pptxPath。");
+        }
+      } else {
+        requiredText("pdfPath");
+      }
+    }
+    if (name === "manage_doc2md") {
+      const act = input.action || "status";
+      if (["resume", "rebuild", "delete"].includes(act)) {
+        requiredText("jobId");
+      }
+      if (["validate", "preview"].includes(act) && !input.jobId?.trim() && !input.outDir?.trim()) {
+        throw new Error(`操作 ${act} 需要提供 jobId 或 outDir。`);
+      }
+    }
+  }
+  return { validateInput, validateToolInput };
+})();
+
 // === module: src/mcp/doc2md-jobs.mjs ===
 const __mod_src_mcp_doc2md_jobs = (() => {
   const { getEffectiveConfig } = __mod_src_mcp_config;
   const { pythonFailure, runPython } = __mod_src_mcp_python_runner;
   const { DOC2MD_JOBS_DIR, prepareDocumentRuntime, resolveDoc2mdScriptsDir, resolveKatexNodeModules, resolvePythonRuntime } = __mod_src_mcp_runtime_context;
-  const { assertReadablePath, isWithin, openFileInSystem, readJsonSafe, resolveWorkspacePath, writeJsonSafe } = __mod_src_mcp_storage;
+  const { assertReadablePath, isProcessAlive, isWithin, openFileInSystem, readJsonSafe, resolveWorkspacePath, withFileLockSync, writeJsonSafe } = __mod_src_mcp_storage;
+  const { ERROR_CODES, SanmuError } = __mod_src_shared_errors;
   const activeDoc2mdJobs = new Set();
   const activePreviewServers = new Map();
+  const JOB_LEASE_FILE = ".job-lease.json";
+  const JOB_LEASE_TTL_MS = 30000;
+  const JOB_HEARTBEAT_MS = 5000;
+  const PREVIEW_REGISTRY_PATH = join(DOC2MD_JOBS_DIR, ".preview-servers.json");
+
+  function doc2mdJobLockTarget(jobId) {
+    return join(DOC2MD_JOBS_DIR, `.${basename(String(jobId))}.job`);
+  }
+
+  function withDoc2mdJobLock(jobId, fn) {
+    return withFileLockSync(doc2mdJobLockTarget(jobId), fn, 5000);
+  }
+
+  function readJobLease(jobDir) {
+    return readJsonSafe(join(jobDir, JOB_LEASE_FILE), null);
+  }
+
+  function isJobLeaseLive(lease, now = Date.now()) {
+    if (!lease || typeof lease !== "object") return false;
+    const localHost = hostname();
+    const sameHost = !lease.host || lease.host === localHost;
+    if (sameHost) {
+      if (!isProcessAlive(Number(lease.pid))) return false;
+      // A leftover lease from this same process without an active worker is dead.
+      if (Number(lease.pid) === process.pid) {
+        return activeDoc2mdJobs.has(lease.jobId);
+      }
+      return true;
+    }
+    const ttl = Number(lease.leaseMs) || JOB_LEASE_TTL_MS;
+    return Number.isFinite(Number(lease.heartbeatAt)) && now - Number(lease.heartbeatAt) < ttl;
+  }
+
+  function isDoc2mdJobActive(jobId) {
+    if (!jobId) return false;
+    if (activeDoc2mdJobs.has(jobId)) return true;
+    let jobDir;
+    try {
+      jobDir = resolveDoc2mdJobDir(jobId, true);
+    } catch {
+      return false;
+    }
+    return isJobLeaseLive(readJobLease(jobDir));
+  }
+
+  function acquireJobLease(jobId) {
+    const jobDir = resolveDoc2mdJobDir(jobId, false);
+    mkdirSync(jobDir, { recursive: true });
+    const leasePath = join(jobDir, JOB_LEASE_FILE);
+    const ownerToken = randomUUID();
+    const lease = {
+      jobId,
+      pid: process.pid,
+      host: hostname(),
+      ownerToken,
+      startedAt: Date.now(),
+      heartbeatAt: Date.now(),
+      leaseMs: JOB_LEASE_TTL_MS
+    };
+    withDoc2mdJobLock(jobId, () => {
+      const existing = readJobLease(jobDir);
+      if (isJobLeaseLive(existing)) {
+        throw new SanmuError(
+          `解析任务 \`${jobId}\` 正在进程 ${existing.pid} 中运行，请等待完成。`,
+          { kind: ERROR_CODES.JOB_ACTIVE, retryable: true }
+        );
+      }
+      writeJsonSafe(leasePath, lease);
+    });
+    let released = false;
+    const heartbeat = setInterval(() => {
+      if (released) return;
+      try {
+        withDoc2mdJobLock(jobId, () => {
+          const cur = readJobLease(jobDir);
+          if (cur?.ownerToken === ownerToken) {
+            writeJsonSafe(leasePath, { ...cur, heartbeatAt: Date.now() });
+          }
+        });
+      } catch {}
+    }, JOB_HEARTBEAT_MS);
+    if (typeof heartbeat.unref === "function") heartbeat.unref();
+    const release = () => {
+      if (released) return;
+      released = true;
+      clearInterval(heartbeat);
+      try {
+        withDoc2mdJobLock(jobId, () => {
+          const cur = readJobLease(jobDir);
+          if (cur?.ownerToken === ownerToken) {
+            rmSync(leasePath, { force: true });
+          }
+        });
+      } catch {}
+    };
+    return { ownerToken, release };
+  }
+
+  function reconcileStaleDoc2mdJob(jobId, jobDir, meta) {
+    if (!meta || meta.status !== "running" || isDoc2mdJobActive(jobId)) return meta;
+    return withDoc2mdJobLock(jobId, () => {
+      const fresh = readJsonSafe(join(jobDir, "job-meta.json"), meta) || meta;
+      if (fresh.status !== "running" || isDoc2mdJobActive(jobId)) return fresh;
+      const leasePath = join(jobDir, JOB_LEASE_FILE);
+      if (existsSync(leasePath)) rmSync(leasePath, { force: true });
+      const liveProg = readDoc2mdLiveProgress(jobDir, fresh.progress || {});
+      return saveDoc2mdJob(jobId, {
+        ...fresh,
+        status: "failed",
+        phase: "interrupted",
+        phaseLabel: "⚠ 解析进程意外中断，已保留断点，可点击「断点续传」恢复",
+        progress: { ...liveProg, canResume: true },
+        error: "解析任务进程异常退出或连接中断，已保留断点数据，可点击「断点续传」或「重新装配」恢复。"
+      });
+    });
+  }
+
+  function readPreviewRegistry() {
+    const raw = readJsonSafe(PREVIEW_REGISTRY_PATH, {});
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  }
+
+  function updatePreviewRegistry(mutator) {
+    return withFileLockSync(PREVIEW_REGISTRY_PATH, () => {
+      const reg = readPreviewRegistry();
+      const localHost = hostname();
+      // Prune dead local entries automatically.
+      for (const [key, entry] of Object.entries(reg)) {
+        if (!entry || (entry.host === localHost && !isProcessAlive(Number(entry.pid)))) {
+          delete reg[key];
+        }
+      }
+      mutator(reg);
+      writeJsonSafe(PREVIEW_REGISTRY_PATH, reg);
+      return reg;
+    });
+  }
+
+  function findLivePreview(resolvedOut) {
+    const local = activePreviewServers.get(resolvedOut);
+    if (local && local.child && local.child.exitCode === null) {
+      return { url: local.url, port: local.port, pid: local.child.pid, inProcess: true };
+    }
+    const entry = readPreviewRegistry()[resolvedOut];
+    if (entry && (!entry.host || entry.host === hostname()) && isProcessAlive(Number(entry.pid))) {
+      return { url: entry.url, port: entry.port, pid: Number(entry.pid), inProcess: false };
+    }
+    return null;
+  }
 
   function resolveDoc2mdJobDir(jobId, mustExist = true) {
     if (typeof jobId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(jobId)) {
@@ -2081,15 +2438,15 @@ const __mod_src_mcp_doc2md_jobs = (() => {
 
   function loadDoc2mdJob(jobId) {
     const jobDir = resolveDoc2mdJobDir(jobId, true);
-    const meta = readJsonSafe(join(jobDir, "job-meta.json"), null);
-    if (!meta) throw new Error(`解析任务元数据损坏或不存在: ${jobId}`);
+    const rawMeta = readJsonSafe(join(jobDir, "job-meta.json"), null);
+    if (!rawMeta) throw new SanmuError(`解析任务元数据损坏或不存在: ${jobId}`, { kind: ERROR_CODES.CORRUPT_DATA });
+    const meta = reconcileStaleDoc2mdJob(jobId, jobDir, rawMeta);
     const progress = readDoc2mdLiveProgress(jobDir, meta.progress || {});
-    const previewEntry = meta.outDir ? activePreviewServers.get(resolveWorkspacePath(meta.outDir)) : null;
-    const previewAlive = Boolean(previewEntry && previewEntry.child && previewEntry.child.exitCode === null);
+    const preview = meta.outDir ? findLivePreview(resolveWorkspacePath(meta.outDir)) : null;
     return {
       ...meta,
       progress,
-      previewUrl: previewAlive ? previewEntry.url : null
+      previewUrl: preview ? preview.url : null
     };
   }
 
@@ -2580,8 +2937,8 @@ const __mod_src_mcp_doc2md_jobs = (() => {
     if (!existsSync(resolvedOut) || !statSync(resolvedOut).isDirectory()) {
       throw new Error(`预览目录不存在: ${resolvedOut}`);
     }
-    const existing = activePreviewServers.get(resolvedOut);
-    if (existing && existing.child && existing.child.exitCode === null) {
+    const existing = findLivePreview(resolvedOut);
+    if (existing) {
       if (openInBrowser && !process.env.SANMU_TEST_NO_BROWSER) {
         openFileInSystem(existing.url);
       }
@@ -2594,10 +2951,16 @@ const __mod_src_mcp_doc2md_jobs = (() => {
     const { childEnv } = getEffectiveConfig();
     const pyRt = resolvePythonRuntime();
     if (!pyRt.supported) {
-      throw new Error("未检测到 Python 3.10+ 运行环境，无法启动本地 KaTeX 预览服务。");
+      throw new SanmuError("未检测到 Python 3.10+ 运行环境，无法启动本地 KaTeX 预览服务。", {
+        kind: ERROR_CODES.DEPENDENCY_MISSING
+      });
     }
 
-    const usedPorts = new Set([...activePreviewServers.values()].map((v) => v.port));
+    const registry = readPreviewRegistry();
+    const usedPorts = new Set([
+      ...[...activePreviewServers.values()].map((v) => v.port),
+      ...Object.values(registry).filter((v) => v && isProcessAlive(Number(v.pid))).map((v) => Number(v.port))
+    ]);
     let port = Number(requestedPort) || 8766;
     while (usedPorts.has(port)) port++;
 
@@ -2623,17 +2986,28 @@ const __mod_src_mcp_doc2md_jobs = (() => {
     }
 
     const url = `http://127.0.0.1:${port}/`;
+    const startedAt = new Date().toISOString();
     activePreviewServers.set(resolvedOut, {
       child,
       port,
       url,
       outDir: resolvedOut,
-      startedAt: new Date().toISOString()
+      startedAt
     });
+    try {
+      updatePreviewRegistry((reg) => {
+        reg[resolvedOut] = { outDir: resolvedOut, port, url, pid: child.pid, host: hostname(), startedAt };
+      });
+    } catch {}
     child.on("close", () => {
       if (activePreviewServers.get(resolvedOut)?.child === child) {
         activePreviewServers.delete(resolvedOut);
       }
+      try {
+        updatePreviewRegistry((reg) => {
+          if (reg[resolvedOut]?.pid === child.pid) delete reg[resolvedOut];
+        });
+      } catch {}
     });
 
     if (openInBrowser && !process.env.SANMU_TEST_NO_BROWSER) {
@@ -2645,18 +3019,487 @@ const __mod_src_mcp_doc2md_jobs = (() => {
   function stopKatexPreviewServer(outDir = null) {
     const target = outDir ? resolveWorkspacePath(outDir) : null;
     let stopped = 0;
+    const stoppedKeys = new Set();
     for (const [key, entry] of [...activePreviewServers.entries()]) {
       if (!target || key === target) {
         try {
           entry.child.kill();
         } catch {}
         activePreviewServers.delete(key);
+        stoppedKeys.add(key);
         stopped++;
       }
     }
+    try {
+      const localHost = hostname();
+      updatePreviewRegistry((reg) => {
+        for (const [key, entry] of Object.entries(reg)) {
+          if (target && key !== target) continue;
+          if (!stoppedKeys.has(key) && (!entry.host || entry.host === localHost) && isProcessAlive(Number(entry.pid))) {
+            try {
+              process.kill(Number(entry.pid));
+              stopped++;
+            } catch {}
+          }
+          delete reg[key];
+        }
+      });
+    } catch {}
     return stopped;
   }
-  return { activeDoc2mdJobs, assertResearchBuildSucceeded, autoGenerateBookChapters, buildLocalNativeRaw, collectDoc2mdOutputStats, listRecentDoc2mdJobs, loadDoc2mdJob, readDoc2mdLiveProgress, resolveDoc2mdJobDir, runDoc2mdPythonWithProgress, runStandaloneDoc2mdValidators, saveDoc2mdJob, startKatexPreviewServer, stopKatexPreviewServer };
+  return { acquireJobLease, activeDoc2mdJobs, assertResearchBuildSucceeded, autoGenerateBookChapters, buildLocalNativeRaw, collectDoc2mdOutputStats, isDoc2mdJobActive, listRecentDoc2mdJobs, loadDoc2mdJob, readDoc2mdLiveProgress, resolveDoc2mdJobDir, runDoc2mdPythonWithProgress, runStandaloneDoc2mdValidators, saveDoc2mdJob, startKatexPreviewServer, stopKatexPreviewServer, withDoc2mdJobLock };
+})();
+
+// === module: src/mcp/papers-enrichment.mjs ===
+const __mod_src_mcp_papers_enrichment = (() => {
+  const { getEffectiveConfig } = __mod_src_mcp_config;
+  const { buildClickableLinks, compactVenueRank, computePaperKey, computeResolvableSeedId, extractDoisFromText, extractDownloadablePdfUrls, normalizeAffiliationsList, normalizeUserTags, normalizeVenueCacheKey, pickCompatibleSources, samePaperIdentity, unpackJournalAndTldr } = __mod_src_mcp_paper_identity;
+  const { buildEvidencePdfOwnersMap, resolveVerifiedLocalPdfForPaper, scanSaveDirPdfIndex } = __mod_src_mcp_pdf_store;
+  const { runPython } = __mod_src_mcp_python_runner;
+  const { EASYSCHOLAR_CACHE_PATH, PAPER_SEARCH_PY, RUNS_DIR } = __mod_src_mcp_runtime_context;
+  const { readJsonSafe } = __mod_src_mcp_storage;
+  const { STAGE_LABELS } = __mod_src_shared_contracts;
+  function createEnrichContext(state, exportDir) {
+    return {
+      basketKeys: new Set((state?.basket || []).map((p) => p.paper_key || computePaperKey(p))),
+      pdfIndex: scanSaveDirPdfIndex(exportDir),
+      ownersByPath: buildEvidencePdfOwnersMap(state),
+      rankCache: readJsonSafe(EASYSCHOLAR_CACHE_PATH, {}) || {}
+    };
+  }
+
+  function enrichPapersList(papers, state, zoteroMatches = {}, runMeta = null, sharedCtx = null) {
+    const ctx = sharedCtx || createEnrichContext(state);
+    const { basketKeys, pdfIndex, ownersByPath, rankCache } = ctx;
+    return (papers || []).map((rawP, idx) => {
+      const key = rawP.paper_key || computePaperKey(rawP);
+      const savedEv = state.evidenceMap?.[key] || {};
+      const enrichedPatch = savedEv.enriched || {};
+      const p = {
+        ...rawP,
+        ...enrichedPatch,
+        identifiers: { ...(rawP.identifiers || {}), ...(enrichedPatch.identifiers || {}) },
+        oa_locations: [...(rawP.oa_locations || []), ...(enrichedPatch.oa_locations || [])]
+      };
+
+      const unpacked = unpackJournalAndTldr(p);
+      let venueRank = p.venue_rank || null;
+      if (!venueRank && unpacked.journal) {
+        const vKey = normalizeVenueCacheKey(unpacked.journal);
+        if (vKey && rankCache[vKey]?.rank) {
+          venueRank = rankCache[vKey].rank;
+        }
+      }
+      venueRank = compactVenueRank(venueRank);
+      const { localPdf, candidatePdf } = resolveVerifiedLocalPdfForPaper(
+        { ...p, paper_key: key },
+        state,
+        pdfIndex,
+        ownersByPath
+      );
+
+      let stage = savedEv.stage || p.handoff_stage || "discovered";
+      if (
+        (localPdf || runMeta?.fetchedPaperKey === key) &&
+        stage !== "read" &&
+        stage !== "identity_checked" &&
+        stage !== "excluded"
+      ) {
+        stage = "file_obtained";
+      }
+      if (p.read === true && stage !== "excluded") {
+        stage = "read";
+      }
+      const normalizedAuthors = (p.authors || []).map((a) => {
+        const { raw_affiliation_strings, ...restAuthor } = a || {};
+        return {
+          ...restAuthor,
+          affiliations: normalizeAffiliationsList(a?.affiliations)
+        };
+      });
+      const relCorrections = (p.relations || []).filter(
+        (r) => r && (r.type === "retraction" || r.type === "correction" || r.type === "is-retracted-by")
+      );
+      const combinedCorrections = [...(p.comment_corrections || []), ...relCorrections];
+      const rawProbeMatch = zoteroMatches[key];
+      const wasJustUndone =
+        savedEv.zoteroUndoneKey &&
+        rawProbeMatch?.itemKey === savedEv.zoteroUndoneKey &&
+        Date.now() - (savedEv.zoteroUndoneAt || 0) < 10000;
+      const baseZMatch = wasJustUndone
+        ? null
+        : rawProbeMatch ||
+          savedEv.zoteroMatch ||
+          p.zotero_match ||
+          (p.local_matches?.length ? { matched: true, localMatches: p.local_matches } : null);
+      const isPluginCreated = Boolean(baseZMatch?.itemKey && state.zoteroImports?.[baseZMatch.itemKey]);
+      const zMatch = baseZMatch
+        ? {
+            ...baseZMatch,
+            createdByPlugin: isPluginCreated,
+            undoAvailable: isPluginCreated,
+            attachmentKey: baseZMatch.attachmentKey || savedEv.zoteroMatch?.attachmentKey || null
+          }
+        : null;
+      const candidatePdfUrls = extractDownloadablePdfUrls(p);
+      const userTags = normalizeUserTags(
+        savedEv.user_tags !== undefined ? savedEv.user_tags : p.user_tags !== undefined ? p.user_tags : []
+      );
+      const userNote =
+        savedEv.user_note !== undefined
+          ? String(savedEv.user_note || "")
+          : p.user_note !== undefined
+            ? String(p.user_note || "")
+            : "";
+      const epmcSavedDir = savedEv.epmc_saved_dir || p.epmc_saved_dir || null;
+      const epmcSupplFiles = Array.isArray(savedEv.epmc_suppl_files)
+        ? savedEv.epmc_suppl_files
+        : Array.isArray(p.epmc_suppl_files)
+          ? p.epmc_suppl_files
+          : [];
+      const sciverseSavedDir = savedEv.sciverse_saved_dir || p.sciverse_saved_dir || null;
+      const sciverseFigureFiles = Array.isArray(savedEv.sciverse_figure_files)
+        ? savedEv.sciverse_figure_files
+        : Array.isArray(p.sciverse_figure_files)
+          ? p.sciverse_figure_files
+          : [];
+      const sciverseExcerptPath = savedEv.sciverse_excerpt_path || p.sciverse_excerpt_path || null;
+      const sciverseMaterialsPath = savedEv.sciverse_materials_path || p.sciverse_materials_path || null;
+      const doc2mdOutDir =
+        savedEv.doc2md_out_dir && existsSync(savedEv.doc2md_out_dir)
+          ? savedEv.doc2md_out_dir
+          : p.doc2md_out_dir && existsSync(p.doc2md_out_dir)
+            ? p.doc2md_out_dir
+            : null;
+      const doc2mdMdPath =
+        savedEv.doc2md_md_path && existsSync(savedEv.doc2md_md_path)
+          ? savedEv.doc2md_md_path
+          : p.doc2md_md_path && existsSync(p.doc2md_md_path)
+            ? p.doc2md_md_path
+            : null;
+      const doc2mdSiOutDir =
+        savedEv.doc2md_si_out_dir && existsSync(savedEv.doc2md_si_out_dir)
+          ? savedEv.doc2md_si_out_dir
+          : p.doc2md_si_out_dir && existsSync(p.doc2md_si_out_dir)
+            ? p.doc2md_si_out_dir
+            : null;
+      const doc2mdJobId = savedEv.doc2md_job_id || p.doc2md_job_id || null;
+      const { versions, conflicts, ...cleanP } = p;
+
+      return {
+        ...cleanP,
+        journal: unpacked.journal,
+        venue: unpacked.venue,
+        journal_info: unpacked.journal_info,
+        venue_rank: venueRank,
+        tldr: unpacked.tldr,
+        abstract_available: Boolean(p.abstract),
+        authors: normalizedAuthors,
+        comment_corrections: combinedCorrections,
+        index: idx + 1,
+        paper_key: key,
+        resolvable_seed_id: computeResolvableSeedId(p),
+        clickable_links: buildClickableLinks(p),
+        candidate_pdf_urls: candidatePdfUrls,
+        primary_pdf_url: candidatePdfUrls[0] || null,
+        handoff_stage: stage,
+        handoff_stage_label: STAGE_LABELS[stage] || stage,
+        screening_basis: savedEv.basis || (p.abstract ? "abstract" : p.evidence_level || "metadata_only"),
+        screening_reason: savedEv.reason ?? p.screening_reason ?? "",
+        user_tags: userTags,
+        user_note: userNote,
+        local_pdf_path: localPdf,
+        ...(candidatePdf && !localPdf ? { candidate_local_pdf_path: candidatePdf } : {}),
+        ...(epmcSavedDir ? { epmc_saved_dir: epmcSavedDir } : {}),
+        ...(epmcSupplFiles.length ? { epmc_suppl_files: epmcSupplFiles } : {}),
+        ...(sciverseSavedDir ? { sciverse_saved_dir: sciverseSavedDir } : {}),
+        ...(sciverseFigureFiles.length ? { sciverse_figure_files: sciverseFigureFiles } : {}),
+        ...(sciverseExcerptPath ? { sciverse_excerpt_path: sciverseExcerptPath } : {}),
+        ...(sciverseMaterialsPath ? { sciverse_materials_path: sciverseMaterialsPath } : {}),
+        ...(doc2mdOutDir ? { doc2md_out_dir: doc2mdOutDir } : {}),
+        ...(doc2mdMdPath ? { doc2md_md_path: doc2mdMdPath } : {}),
+        ...(doc2mdSiOutDir ? { doc2md_si_out_dir: doc2mdSiOutDir } : {}),
+        ...(doc2mdJobId ? { doc2md_job_id: doc2mdJobId } : {}),
+        in_basket: basketKeys.has(key),
+        zotero_match: zMatch
+      };
+    });
+  }
+
+
+  function parseRawItemToCandidatePaper(flatItem, idx, state, sharedCtx = null) {
+    const verifiedDois = flatItem.verified_dois || [];
+    const candidateDois = flatItem.extracted_dois || [];
+    const yearMatch = String(flatItem.publicationDate || flatItem.filingDate || "").match(/\b(19|20)\d{2}\b/);
+    const year = flatItem.year || (yearMatch ? Number(yearMatch[0]) : null);
+
+    let authors = [];
+    if (flatItem.inventor) {
+      authors = String(flatItem.inventor)
+        .split(/[,;]/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((name) => ({ name, identifiers: {}, affiliations: flatItem.assignee ? [flatItem.assignee] : [] }));
+    } else if (flatItem.author) {
+      authors = String(flatItem.author)
+        .split(/[,;]/)
+        .map((s) => s.trim())
+        .filter((s) => s && !/^et al\.?$/i.test(s))
+        .map((name) => ({ name, identifiers: {}, affiliations: [] }));
+    } else if (flatItem.publicationInfo) {
+      const cleanInfo = String(flatItem.publicationInfo).replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+      const authorPart = cleanInfo.split(/\s+-\s+/)[0] || "";
+      authors = authorPart
+        .replace(/…/g, "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((name) => ({ name, identifiers: {}, affiliations: [] }));
+    }
+
+    let venue = "";
+    if (flatItem.publicationNumber) {
+      venue = `Patent ${flatItem.publicationNumber}${flatItem.assignee ? ` (${flatItem.assignee})` : ""}`;
+    } else if (flatItem.publicationInfo) {
+      const cleanInfo = String(flatItem.publicationInfo).replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+      const parts = cleanInfo.split(/\s+-\s+/);
+      const rawVenue = (parts[1] || parts[0] || "Google Scholar").replace(/,?\s*\b(19|20)\d{2}\b\s*$/, "").trim();
+      venue = rawVenue || "Google Scholar";
+    } else if (flatItem.serper_type) {
+      venue = `Serper (${flatItem.serper_type})`;
+    }
+
+    // Never populate identifiers.doi from snippet/text; snippet DOIs remain unverified clues in candidate_dois.
+    const identifiers = {};
+    if (verifiedDois.length) identifiers.doi = verifiedDois;
+    if (flatItem.publicationNumber) identifiers.patent = [flatItem.publicationNumber];
+
+    const oaLocations = [];
+    if (flatItem.pdfUrl) {
+      oaLocations.push({
+        provider: flatItem.serper_type || "serper",
+        url: flatItem.pdfUrl,
+        license_status: "free_link",
+        version: "fulltext_pdf"
+      });
+    }
+
+    const rawPaper = {
+      title: flatItem.title || flatItem.id || `检索条目 #${idx + 1}`,
+      year,
+      journal: venue,
+      venue,
+      authors,
+      identifiers,
+      ...(candidateDois.length ? { candidate_dois: candidateDois } : {}),
+      citation_count: flatItem.citedBy ?? null,
+      url: flatItem.link || flatItem.url || "",
+      pdfUrl: flatItem.pdfUrl || null,
+      oa_locations: oaLocations,
+      evidence_level: "metadata_only",
+      abstract: "",
+      abstract_available: false,
+      search_snippet: flatItem.snippet || flatItem.text || "",
+      provenance: [{ provider: flatItem.serper_type ? `serper:${flatItem.serper_type}` : "raw_search" }]
+    };
+
+    return enrichPapersList([rawPaper], state, {}, null, sharedCtx)[0];
+  }
+
+  function normalizeRawResults(resultsRaw, state, sharedCtx = null) {
+    let rawArray = [];
+    let containerMeta = null;
+    if (Array.isArray(resultsRaw)) {
+      rawArray = resultsRaw;
+    } else if (resultsRaw && typeof resultsRaw === "object" && Array.isArray(resultsRaw.results)) {
+      rawArray = resultsRaw.results;
+      containerMeta = {
+        provider: resultsRaw.provider || "serper",
+        type: resultsRaw.type || "scholar",
+        queries: resultsRaw.queries || []
+      };
+    } else {
+      return [];
+    }
+    const ctx = sharedCtx || createEnrichContext(state);
+
+    return rawArray.map((item, idx) => {
+      const isWrappedSerper =
+        item && typeof item === "object" && item.data && typeof item.data === "object" && !item.title;
+      const flat = isWrappedSerper
+        ? {
+            ...item.data,
+            serper_type: item.type || containerMeta?.type || "scholar",
+            query_index: item.query_index ?? 0,
+            page: item.page ?? 1
+          }
+        : {
+            ...item,
+            serper_type: item?.type || containerMeta?.type || undefined
+          };
+
+      const entityDoi = Array.isArray(flat.entities)
+        ? flat.entities.find((e) => e?.type === "publication" && e?.properties?.doi)?.properties?.doi
+        : null;
+      const verifiedText = entityDoi
+        ? String(entityDoi)
+        : [flat.url, flat.link, flat.doi].filter(Boolean).join(" ");
+      const verifiedDois = extractDoisFromText(verifiedText);
+      const snippetText = entityDoi
+        ? String(entityDoi)
+        : [flat.url, flat.link, flat.doi, flat.snippet, flat.text ? String(flat.text).split(/\n##\s+References\b/i)[0] : ""]
+            .filter(Boolean)
+            .join(" ");
+      const extractedDois = extractDoisFromText(snippetText);
+      const enrichedItem = {
+        ...flat,
+        index: idx + 1,
+        verified_dois: verifiedDois,
+        extracted_dois: extractedDois
+      };
+      // General web/maps/shop snippets can mention unrelated DOIs and are not paper identities.
+      enrichedItem.candidate_paper = flat.serper_type === "scholar"
+        ? parseRawItemToCandidatePaper(enrichedItem, idx, state, ctx) : null;
+      return enrichedItem;
+    });
+  }
+
+
+  async function enrichPaperAbstractAndMetadata(paper) {
+    const seedId = paper?.resolvable_seed_id || paper?.identifiers?.doi?.[0] || "";
+    const titleQuery = String(paper?.title || "").trim();
+    const tempOut = join(RUNS_DIR, `.enrich-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+    let bestPaper = null;
+
+    try {
+      if (seedId) {
+        const allSrcs = pickCompatibleSources(seedId, true);
+        const fastSrcs = allSrcs.filter((s) => s !== "semantic-scholar");
+        if (fastSrcs.length > 0) {
+          await runPython(PAPER_SEARCH_PY, ["lookup", seedId, "--sources", fastSrcs.join(","), "--out", tempOut], 35000);
+          const found = readJsonSafe(join(tempOut, "papers.json"), []);
+          if (Array.isArray(found)) bestPaper = found.find((candidate) => samePaperIdentity(paper, candidate)) || null;
+          rmSync(tempOut, { recursive: true, force: true });
+        }
+        if ((!bestPaper || !bestPaper.abstract) && allSrcs.includes("semantic-scholar")) {
+          await runPython(PAPER_SEARCH_PY, ["lookup", seedId, "--sources", "semantic-scholar", "--out", tempOut], 35000);
+          const s2Found = readJsonSafe(join(tempOut, "papers.json"), []).filter((candidate) => samePaperIdentity(paper, candidate));
+          if (Array.isArray(s2Found) && s2Found[0]) {
+            bestPaper = bestPaper
+              ? {
+                  ...bestPaper,
+                  abstract: bestPaper.abstract || s2Found[0].abstract || null,
+                  tldr: bestPaper.tldr || s2Found[0].tldr || null,
+                  oa_locations: [...(bestPaper.oa_locations || []), ...(s2Found[0].oa_locations || [])],
+                  identifiers: { ...(bestPaper.identifiers || {}), ...(s2Found[0].identifiers || {}) }
+                }
+              : s2Found[0];
+          }
+          rmSync(tempOut, { recursive: true, force: true });
+        }
+      }
+
+      // If still no abstract, try Europe PMC by DOI/ID or title
+      if ((!bestPaper || !bestPaper.abstract) && (seedId || titleQuery)) {
+        const epmcOut = `${tempOut}-epmc`;
+        const epmcArgs = ["epmc", "--limit", "3", "--out", epmcOut];
+        if (seedId && /^(10\.\d{4,9}\/|pmid:|pmcid:|PMC\d+)/i.test(seedId)) {
+          epmcArgs.push("--id", seedId);
+        } else if (titleQuery) {
+          epmcArgs.push(titleQuery);
+        }
+        await runPython(PAPER_SEARCH_PY, epmcArgs, 35000);
+        const epmcFound = readJsonSafe(join(epmcOut, "papers.json"), []);
+        if (Array.isArray(epmcFound) && epmcFound.length > 0) {
+          const match = epmcFound.find((candidate) => samePaperIdentity(paper, candidate));
+          if (match) {
+            bestPaper = bestPaper
+              ? {
+                  ...bestPaper,
+                  abstract: bestPaper.abstract || match.abstract || null,
+                  oa_locations: [...(bestPaper.oa_locations || []), ...(match.oa_locations || [])],
+                  identifiers: { ...(bestPaper.identifiers || {}), ...(match.identifiers || {}) }
+                }
+              : match;
+          }
+        }
+        rmSync(epmcOut, { recursive: true, force: true });
+      }
+
+      // If still no abstract and SciVerse is configured, try SciVerse meta-search by DOI or title
+      if ((!bestPaper || !bestPaper.abstract) && getEffectiveConfig().status.sciverse_api_key?.configured && (seedId || titleQuery)) {
+        const svOut = `${tempOut}-sciverse`;
+        const svArgs = ["sciverse", "--mode", "meta-search", "--limit", "3", "--out", svOut];
+        if (seedId && /^10\.\d{4,9}\//i.test(seedId)) {
+          svArgs.push("--id", seedId);
+        } else if (titleQuery) {
+          svArgs.push(titleQuery);
+        }
+        await runPython(PAPER_SEARCH_PY, svArgs, 35000);
+        const svFound = readJsonSafe(join(svOut, "papers.json"), []);
+        if (Array.isArray(svFound) && svFound.length > 0) {
+          const match = svFound.find((candidate) => samePaperIdentity(paper, candidate));
+          if (match) {
+            bestPaper = bestPaper
+              ? {
+                  ...bestPaper,
+                  abstract: bestPaper.abstract || match.abstract || null,
+                  sciverse_doc_id: bestPaper.sciverse_doc_id || match.sciverse_doc_id || null,
+                  sciverse_unique_id: bestPaper.sciverse_unique_id || match.sciverse_unique_id || null,
+                  fwci: bestPaper.fwci ?? match.fwci ?? null,
+                  oa_locations: [...(bestPaper.oa_locations || []), ...(match.oa_locations || [])],
+                  identifiers: { ...(bestPaper.identifiers || {}), ...(match.identifiers || {}) }
+                }
+              : match;
+          }
+        }
+        rmSync(svOut, { recursive: true, force: true });
+      }
+
+      // If still no abstract and we only had a title (e.g. Google Scholar item without DOI), search OpenAlex + S2
+      if ((!bestPaper || !bestPaper.abstract) && !seedId && titleQuery) {
+        const srchOut = `${tempOut}-srch`;
+        await runPython(
+          PAPER_SEARCH_PY,
+          ["search", titleQuery, "--sources", "openalex,semantic-scholar", "--limit", "3", "--out", srchOut],
+          45000
+        );
+        const srchFound = readJsonSafe(join(srchOut, "papers.json"), []);
+        if (Array.isArray(srchFound) && srchFound.length > 0) {
+          const match = srchFound.find((candidate) => samePaperIdentity(paper, candidate));
+          if (match) bestPaper = match;
+        }
+        rmSync(srchOut, { recursive: true, force: true });
+      }
+    } finally {
+      try {
+        if (existsSync(tempOut)) rmSync(tempOut, { recursive: true, force: true });
+      } catch {}
+    }
+
+    if (!bestPaper) {
+      throw new Error("跨源查询未找到更多题录或摘要信息（可能该出版商未公开摘要元数据）。");
+    }
+
+    const unpacked = unpackJournalAndTldr(bestPaper);
+    const enriched = {
+      ...(bestPaper.abstract ? { abstract: bestPaper.abstract, abstract_available: true, evidence_level: "abstract" } : {}),
+      ...(unpacked.tldr ? { tldr: unpacked.tldr } : {}),
+      ...(unpacked.journal ? { journal: unpacked.journal, venue: unpacked.venue } : {}),
+      ...(bestPaper.citation_count !== undefined && bestPaper.citation_count !== null
+        ? { citation_count: bestPaper.citation_count }
+        : {}),
+      ...(bestPaper.reference_count !== undefined && bestPaper.reference_count !== null
+        ? { reference_count: bestPaper.reference_count }
+        : {}),
+      ...(bestPaper.authors?.length ? { authors: bestPaper.authors } : {}),
+      identifiers: bestPaper.identifiers || {},
+      oa_locations: bestPaper.oa_locations || []
+    };
+
+    return enriched;
+  }
+  return { createEnrichContext, enrichPaperAbstractAndMetadata, enrichPapersList, normalizeRawResults };
 })();
 
 // === module: src/mcp/zotero.mjs ===
@@ -3312,458 +4155,6 @@ const __mod_src_mcp_zotero = (() => {
   return { deletePaperFromLocalZotero, fetchZoteroCollectionsMap, getOrAuthorizeZoteroWriteKey, invalidateZoteroProbeCache, probeLocalZotero, savePaperToLocalZotero, setPaperNoteAndTags };
 })();
 
-// === module: src/mcp/papers-enrichment.mjs ===
-const __mod_src_mcp_papers_enrichment = (() => {
-  const { getEffectiveConfig } = __mod_src_mcp_config;
-  const { buildClickableLinks, compactVenueRank, computePaperKey, computeResolvableSeedId, extractDoisFromText, extractDownloadablePdfUrls, normalizeAffiliationsList, normalizeUserTags, normalizeVenueCacheKey, pickCompatibleSources, samePaperIdentity, unpackJournalAndTldr } = __mod_src_mcp_paper_identity;
-  const { buildEvidencePdfOwnersMap, resolveVerifiedLocalPdfForPaper, scanSaveDirPdfIndex } = __mod_src_mcp_pdf_store;
-  const { runPython } = __mod_src_mcp_python_runner;
-  const { EASYSCHOLAR_CACHE_PATH, PAPER_SEARCH_PY, RUNS_DIR } = __mod_src_mcp_runtime_context;
-  const { readJsonSafe } = __mod_src_mcp_storage;
-  const { STAGE_LABELS } = __mod_src_shared_contracts;
-  function createEnrichContext(state, exportDir) {
-    return {
-      basketKeys: new Set((state?.basket || []).map((p) => p.paper_key || computePaperKey(p))),
-      pdfIndex: scanSaveDirPdfIndex(exportDir),
-      ownersByPath: buildEvidencePdfOwnersMap(state),
-      rankCache: readJsonSafe(EASYSCHOLAR_CACHE_PATH, {}) || {}
-    };
-  }
-
-  function enrichPapersList(papers, state, zoteroMatches = {}, runMeta = null, sharedCtx = null) {
-    const ctx = sharedCtx || createEnrichContext(state);
-    const { basketKeys, pdfIndex, ownersByPath, rankCache } = ctx;
-    return (papers || []).map((rawP, idx) => {
-      const key = rawP.paper_key || computePaperKey(rawP);
-      const savedEv = state.evidenceMap?.[key] || {};
-      const enrichedPatch = savedEv.enriched || {};
-      const p = {
-        ...rawP,
-        ...enrichedPatch,
-        identifiers: { ...(rawP.identifiers || {}), ...(enrichedPatch.identifiers || {}) },
-        oa_locations: [...(rawP.oa_locations || []), ...(enrichedPatch.oa_locations || [])]
-      };
-
-      const unpacked = unpackJournalAndTldr(p);
-      let venueRank = p.venue_rank || null;
-      if (!venueRank && unpacked.journal) {
-        const vKey = normalizeVenueCacheKey(unpacked.journal);
-        if (vKey && rankCache[vKey]?.rank) {
-          venueRank = rankCache[vKey].rank;
-        }
-      }
-      venueRank = compactVenueRank(venueRank);
-      const { localPdf, candidatePdf } = resolveVerifiedLocalPdfForPaper(
-        { ...p, paper_key: key },
-        state,
-        pdfIndex,
-        ownersByPath
-      );
-
-      let stage = savedEv.stage || p.handoff_stage || "discovered";
-      if (
-        (localPdf || runMeta?.fetchedPaperKey === key) &&
-        stage !== "read" &&
-        stage !== "identity_checked" &&
-        stage !== "excluded"
-      ) {
-        stage = "file_obtained";
-      }
-      if (p.read === true && stage !== "excluded") {
-        stage = "read";
-      }
-      const normalizedAuthors = (p.authors || []).map((a) => {
-        const { raw_affiliation_strings, ...restAuthor } = a || {};
-        return {
-          ...restAuthor,
-          affiliations: normalizeAffiliationsList(a?.affiliations)
-        };
-      });
-      const relCorrections = (p.relations || []).filter(
-        (r) => r && (r.type === "retraction" || r.type === "correction" || r.type === "is-retracted-by")
-      );
-      const combinedCorrections = [...(p.comment_corrections || []), ...relCorrections];
-      const rawProbeMatch = zoteroMatches[key];
-      const wasJustUndone =
-        savedEv.zoteroUndoneKey &&
-        rawProbeMatch?.itemKey === savedEv.zoteroUndoneKey &&
-        Date.now() - (savedEv.zoteroUndoneAt || 0) < 10000;
-      const baseZMatch = wasJustUndone
-        ? null
-        : rawProbeMatch ||
-          savedEv.zoteroMatch ||
-          p.zotero_match ||
-          (p.local_matches?.length ? { matched: true, localMatches: p.local_matches } : null);
-      const isPluginCreated = Boolean(baseZMatch?.itemKey && state.zoteroImports?.[baseZMatch.itemKey]);
-      const zMatch = baseZMatch
-        ? {
-            ...baseZMatch,
-            createdByPlugin: isPluginCreated,
-            undoAvailable: isPluginCreated,
-            attachmentKey: baseZMatch.attachmentKey || savedEv.zoteroMatch?.attachmentKey || null
-          }
-        : null;
-      const candidatePdfUrls = extractDownloadablePdfUrls(p);
-      const userTags = normalizeUserTags(
-        savedEv.user_tags !== undefined ? savedEv.user_tags : p.user_tags !== undefined ? p.user_tags : []
-      );
-      const userNote =
-        savedEv.user_note !== undefined
-          ? String(savedEv.user_note || "")
-          : p.user_note !== undefined
-            ? String(p.user_note || "")
-            : "";
-      const epmcSavedDir = savedEv.epmc_saved_dir || p.epmc_saved_dir || null;
-      const epmcSupplFiles = Array.isArray(savedEv.epmc_suppl_files)
-        ? savedEv.epmc_suppl_files
-        : Array.isArray(p.epmc_suppl_files)
-          ? p.epmc_suppl_files
-          : [];
-      const sciverseSavedDir = savedEv.sciverse_saved_dir || p.sciverse_saved_dir || null;
-      const sciverseFigureFiles = Array.isArray(savedEv.sciverse_figure_files)
-        ? savedEv.sciverse_figure_files
-        : Array.isArray(p.sciverse_figure_files)
-          ? p.sciverse_figure_files
-          : [];
-      const sciverseExcerptPath = savedEv.sciverse_excerpt_path || p.sciverse_excerpt_path || null;
-      const sciverseMaterialsPath = savedEv.sciverse_materials_path || p.sciverse_materials_path || null;
-      const doc2mdOutDir =
-        savedEv.doc2md_out_dir && existsSync(savedEv.doc2md_out_dir)
-          ? savedEv.doc2md_out_dir
-          : p.doc2md_out_dir && existsSync(p.doc2md_out_dir)
-            ? p.doc2md_out_dir
-            : null;
-      const doc2mdMdPath =
-        savedEv.doc2md_md_path && existsSync(savedEv.doc2md_md_path)
-          ? savedEv.doc2md_md_path
-          : p.doc2md_md_path && existsSync(p.doc2md_md_path)
-            ? p.doc2md_md_path
-            : null;
-      const doc2mdSiOutDir =
-        savedEv.doc2md_si_out_dir && existsSync(savedEv.doc2md_si_out_dir)
-          ? savedEv.doc2md_si_out_dir
-          : p.doc2md_si_out_dir && existsSync(p.doc2md_si_out_dir)
-            ? p.doc2md_si_out_dir
-            : null;
-      const doc2mdJobId = savedEv.doc2md_job_id || p.doc2md_job_id || null;
-      const { versions, conflicts, ...cleanP } = p;
-
-      return {
-        ...cleanP,
-        journal: unpacked.journal,
-        venue: unpacked.venue,
-        journal_info: unpacked.journal_info,
-        venue_rank: venueRank,
-        tldr: unpacked.tldr,
-        abstract_available: Boolean(p.abstract),
-        authors: normalizedAuthors,
-        comment_corrections: combinedCorrections,
-        index: idx + 1,
-        paper_key: key,
-        resolvable_seed_id: computeResolvableSeedId(p),
-        clickable_links: buildClickableLinks(p),
-        candidate_pdf_urls: candidatePdfUrls,
-        primary_pdf_url: candidatePdfUrls[0] || null,
-        handoff_stage: stage,
-        handoff_stage_label: STAGE_LABELS[stage] || stage,
-        screening_basis: savedEv.basis || (p.abstract ? "abstract" : p.evidence_level || "metadata_only"),
-        screening_reason: savedEv.reason ?? p.screening_reason ?? "",
-        user_tags: userTags,
-        user_note: userNote,
-        local_pdf_path: localPdf,
-        ...(candidatePdf && !localPdf ? { candidate_local_pdf_path: candidatePdf } : {}),
-        ...(epmcSavedDir ? { epmc_saved_dir: epmcSavedDir } : {}),
-        ...(epmcSupplFiles.length ? { epmc_suppl_files: epmcSupplFiles } : {}),
-        ...(sciverseSavedDir ? { sciverse_saved_dir: sciverseSavedDir } : {}),
-        ...(sciverseFigureFiles.length ? { sciverse_figure_files: sciverseFigureFiles } : {}),
-        ...(sciverseExcerptPath ? { sciverse_excerpt_path: sciverseExcerptPath } : {}),
-        ...(sciverseMaterialsPath ? { sciverse_materials_path: sciverseMaterialsPath } : {}),
-        ...(doc2mdOutDir ? { doc2md_out_dir: doc2mdOutDir } : {}),
-        ...(doc2mdMdPath ? { doc2md_md_path: doc2mdMdPath } : {}),
-        ...(doc2mdSiOutDir ? { doc2md_si_out_dir: doc2mdSiOutDir } : {}),
-        ...(doc2mdJobId ? { doc2md_job_id: doc2mdJobId } : {}),
-        in_basket: basketKeys.has(key),
-        zotero_match: zMatch
-      };
-    });
-  }
-
-
-  function parseRawItemToCandidatePaper(flatItem, idx, state, sharedCtx = null) {
-    const verifiedDois = flatItem.verified_dois || [];
-    const candidateDois = flatItem.extracted_dois || [];
-    const yearMatch = String(flatItem.publicationDate || flatItem.filingDate || "").match(/\b(19|20)\d{2}\b/);
-    const year = flatItem.year || (yearMatch ? Number(yearMatch[0]) : null);
-
-    let authors = [];
-    if (flatItem.inventor) {
-      authors = String(flatItem.inventor)
-        .split(/[,;]/)
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((name) => ({ name, identifiers: {}, affiliations: flatItem.assignee ? [flatItem.assignee] : [] }));
-    } else if (flatItem.author) {
-      authors = String(flatItem.author)
-        .split(/[,;]/)
-        .map((s) => s.trim())
-        .filter((s) => s && !/^et al\.?$/i.test(s))
-        .map((name) => ({ name, identifiers: {}, affiliations: [] }));
-    } else if (flatItem.publicationInfo) {
-      const cleanInfo = String(flatItem.publicationInfo).replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
-      const authorPart = cleanInfo.split(/\s+-\s+/)[0] || "";
-      authors = authorPart
-        .replace(/…/g, "")
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((name) => ({ name, identifiers: {}, affiliations: [] }));
-    }
-
-    let venue = "";
-    if (flatItem.publicationNumber) {
-      venue = `Patent ${flatItem.publicationNumber}${flatItem.assignee ? ` (${flatItem.assignee})` : ""}`;
-    } else if (flatItem.publicationInfo) {
-      const cleanInfo = String(flatItem.publicationInfo).replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
-      const parts = cleanInfo.split(/\s+-\s+/);
-      const rawVenue = (parts[1] || parts[0] || "Google Scholar").replace(/,?\s*\b(19|20)\d{2}\b\s*$/, "").trim();
-      venue = rawVenue || "Google Scholar";
-    } else if (flatItem.serper_type) {
-      venue = `Serper (${flatItem.serper_type})`;
-    }
-
-    // Never populate identifiers.doi from snippet/text; snippet DOIs remain unverified clues in candidate_dois.
-    const identifiers = {};
-    if (verifiedDois.length) identifiers.doi = verifiedDois;
-    if (flatItem.publicationNumber) identifiers.patent = [flatItem.publicationNumber];
-
-    const oaLocations = [];
-    if (flatItem.pdfUrl) {
-      oaLocations.push({
-        provider: flatItem.serper_type || "serper",
-        url: flatItem.pdfUrl,
-        license_status: "free_link",
-        version: "fulltext_pdf"
-      });
-    }
-
-    const rawPaper = {
-      title: flatItem.title || flatItem.id || `检索条目 #${idx + 1}`,
-      year,
-      journal: venue,
-      venue,
-      authors,
-      identifiers,
-      ...(candidateDois.length ? { candidate_dois: candidateDois } : {}),
-      citation_count: flatItem.citedBy ?? null,
-      url: flatItem.link || flatItem.url || "",
-      pdfUrl: flatItem.pdfUrl || null,
-      oa_locations: oaLocations,
-      evidence_level: "metadata_only",
-      abstract: "",
-      abstract_available: false,
-      search_snippet: flatItem.snippet || flatItem.text || "",
-      provenance: [{ provider: flatItem.serper_type ? `serper:${flatItem.serper_type}` : "raw_search" }]
-    };
-
-    return enrichPapersList([rawPaper], state, {}, null, sharedCtx)[0];
-  }
-
-  function normalizeRawResults(resultsRaw, state, sharedCtx = null) {
-    let rawArray = [];
-    let containerMeta = null;
-    if (Array.isArray(resultsRaw)) {
-      rawArray = resultsRaw;
-    } else if (resultsRaw && typeof resultsRaw === "object" && Array.isArray(resultsRaw.results)) {
-      rawArray = resultsRaw.results;
-      containerMeta = {
-        provider: resultsRaw.provider || "serper",
-        type: resultsRaw.type || "scholar",
-        queries: resultsRaw.queries || []
-      };
-    } else {
-      return [];
-    }
-    const ctx = sharedCtx || createEnrichContext(state);
-
-    return rawArray.map((item, idx) => {
-      const isWrappedSerper =
-        item && typeof item === "object" && item.data && typeof item.data === "object" && !item.title;
-      const flat = isWrappedSerper
-        ? {
-            ...item.data,
-            serper_type: item.type || containerMeta?.type || "scholar",
-            query_index: item.query_index ?? 0,
-            page: item.page ?? 1
-          }
-        : {
-            ...item,
-            serper_type: item?.type || containerMeta?.type || undefined
-          };
-
-      const entityDoi = Array.isArray(flat.entities)
-        ? flat.entities.find((e) => e?.type === "publication" && e?.properties?.doi)?.properties?.doi
-        : null;
-      const verifiedText = entityDoi
-        ? String(entityDoi)
-        : [flat.url, flat.link, flat.doi].filter(Boolean).join(" ");
-      const verifiedDois = extractDoisFromText(verifiedText);
-      const snippetText = entityDoi
-        ? String(entityDoi)
-        : [flat.url, flat.link, flat.doi, flat.snippet, flat.text ? String(flat.text).split(/\n##\s+References\b/i)[0] : ""]
-            .filter(Boolean)
-            .join(" ");
-      const extractedDois = extractDoisFromText(snippetText);
-      const enrichedItem = {
-        ...flat,
-        index: idx + 1,
-        verified_dois: verifiedDois,
-        extracted_dois: extractedDois
-      };
-      // General web/maps/shop snippets can mention unrelated DOIs and are not paper identities.
-      enrichedItem.candidate_paper = flat.serper_type === "scholar"
-        ? parseRawItemToCandidatePaper(enrichedItem, idx, state, ctx) : null;
-      return enrichedItem;
-    });
-  }
-
-
-  async function enrichPaperAbstractAndMetadata(paper) {
-    const seedId = paper?.resolvable_seed_id || paper?.identifiers?.doi?.[0] || "";
-    const titleQuery = String(paper?.title || "").trim();
-    const tempOut = join(RUNS_DIR, `.enrich-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
-    let bestPaper = null;
-
-    try {
-      if (seedId) {
-        const allSrcs = pickCompatibleSources(seedId, true);
-        const fastSrcs = allSrcs.filter((s) => s !== "semantic-scholar");
-        if (fastSrcs.length > 0) {
-          await runPython(PAPER_SEARCH_PY, ["lookup", seedId, "--sources", fastSrcs.join(","), "--out", tempOut], 35000);
-          const found = readJsonSafe(join(tempOut, "papers.json"), []);
-          if (Array.isArray(found)) bestPaper = found.find((candidate) => samePaperIdentity(paper, candidate)) || null;
-          rmSync(tempOut, { recursive: true, force: true });
-        }
-        if ((!bestPaper || !bestPaper.abstract) && allSrcs.includes("semantic-scholar")) {
-          await runPython(PAPER_SEARCH_PY, ["lookup", seedId, "--sources", "semantic-scholar", "--out", tempOut], 35000);
-          const s2Found = readJsonSafe(join(tempOut, "papers.json"), []).filter((candidate) => samePaperIdentity(paper, candidate));
-          if (Array.isArray(s2Found) && s2Found[0]) {
-            bestPaper = bestPaper
-              ? {
-                  ...bestPaper,
-                  abstract: bestPaper.abstract || s2Found[0].abstract || null,
-                  tldr: bestPaper.tldr || s2Found[0].tldr || null,
-                  oa_locations: [...(bestPaper.oa_locations || []), ...(s2Found[0].oa_locations || [])],
-                  identifiers: { ...(bestPaper.identifiers || {}), ...(s2Found[0].identifiers || {}) }
-                }
-              : s2Found[0];
-          }
-          rmSync(tempOut, { recursive: true, force: true });
-        }
-      }
-
-      // If still no abstract, try Europe PMC by DOI/ID or title
-      if ((!bestPaper || !bestPaper.abstract) && (seedId || titleQuery)) {
-        const epmcOut = `${tempOut}-epmc`;
-        const epmcArgs = ["epmc", "--limit", "3", "--out", epmcOut];
-        if (seedId && /^(10\.\d{4,9}\/|pmid:|pmcid:|PMC\d+)/i.test(seedId)) {
-          epmcArgs.push("--id", seedId);
-        } else if (titleQuery) {
-          epmcArgs.push(titleQuery);
-        }
-        await runPython(PAPER_SEARCH_PY, epmcArgs, 35000);
-        const epmcFound = readJsonSafe(join(epmcOut, "papers.json"), []);
-        if (Array.isArray(epmcFound) && epmcFound.length > 0) {
-          const match = epmcFound.find((candidate) => samePaperIdentity(paper, candidate));
-          if (match) {
-            bestPaper = bestPaper
-              ? {
-                  ...bestPaper,
-                  abstract: bestPaper.abstract || match.abstract || null,
-                  oa_locations: [...(bestPaper.oa_locations || []), ...(match.oa_locations || [])],
-                  identifiers: { ...(bestPaper.identifiers || {}), ...(match.identifiers || {}) }
-                }
-              : match;
-          }
-        }
-        rmSync(epmcOut, { recursive: true, force: true });
-      }
-
-      // If still no abstract and SciVerse is configured, try SciVerse meta-search by DOI or title
-      if ((!bestPaper || !bestPaper.abstract) && getEffectiveConfig().status.sciverse_api_key?.configured && (seedId || titleQuery)) {
-        const svOut = `${tempOut}-sciverse`;
-        const svArgs = ["sciverse", "--mode", "meta-search", "--limit", "3", "--out", svOut];
-        if (seedId && /^10\.\d{4,9}\//i.test(seedId)) {
-          svArgs.push("--id", seedId);
-        } else if (titleQuery) {
-          svArgs.push(titleQuery);
-        }
-        await runPython(PAPER_SEARCH_PY, svArgs, 35000);
-        const svFound = readJsonSafe(join(svOut, "papers.json"), []);
-        if (Array.isArray(svFound) && svFound.length > 0) {
-          const match = svFound.find((candidate) => samePaperIdentity(paper, candidate));
-          if (match) {
-            bestPaper = bestPaper
-              ? {
-                  ...bestPaper,
-                  abstract: bestPaper.abstract || match.abstract || null,
-                  sciverse_doc_id: bestPaper.sciverse_doc_id || match.sciverse_doc_id || null,
-                  sciverse_unique_id: bestPaper.sciverse_unique_id || match.sciverse_unique_id || null,
-                  fwci: bestPaper.fwci ?? match.fwci ?? null,
-                  oa_locations: [...(bestPaper.oa_locations || []), ...(match.oa_locations || [])],
-                  identifiers: { ...(bestPaper.identifiers || {}), ...(match.identifiers || {}) }
-                }
-              : match;
-          }
-        }
-        rmSync(svOut, { recursive: true, force: true });
-      }
-
-      // If still no abstract and we only had a title (e.g. Google Scholar item without DOI), search OpenAlex + S2
-      if ((!bestPaper || !bestPaper.abstract) && !seedId && titleQuery) {
-        const srchOut = `${tempOut}-srch`;
-        await runPython(
-          PAPER_SEARCH_PY,
-          ["search", titleQuery, "--sources", "openalex,semantic-scholar", "--limit", "3", "--out", srchOut],
-          45000
-        );
-        const srchFound = readJsonSafe(join(srchOut, "papers.json"), []);
-        if (Array.isArray(srchFound) && srchFound.length > 0) {
-          const match = srchFound.find((candidate) => samePaperIdentity(paper, candidate));
-          if (match) bestPaper = match;
-        }
-        rmSync(srchOut, { recursive: true, force: true });
-      }
-    } finally {
-      try {
-        if (existsSync(tempOut)) rmSync(tempOut, { recursive: true, force: true });
-      } catch {}
-    }
-
-    if (!bestPaper) {
-      throw new Error("跨源查询未找到更多题录或摘要信息（可能该出版商未公开摘要元数据）。");
-    }
-
-    const unpacked = unpackJournalAndTldr(bestPaper);
-    const enriched = {
-      ...(bestPaper.abstract ? { abstract: bestPaper.abstract, abstract_available: true, evidence_level: "abstract" } : {}),
-      ...(unpacked.tldr ? { tldr: unpacked.tldr } : {}),
-      ...(unpacked.journal ? { journal: unpacked.journal, venue: unpacked.venue } : {}),
-      ...(bestPaper.citation_count !== undefined && bestPaper.citation_count !== null
-        ? { citation_count: bestPaper.citation_count }
-        : {}),
-      ...(bestPaper.reference_count !== undefined && bestPaper.reference_count !== null
-        ? { reference_count: bestPaper.reference_count }
-        : {}),
-      ...(bestPaper.authors?.length ? { authors: bestPaper.authors } : {}),
-      identifiers: bestPaper.identifiers || {},
-      oa_locations: bestPaper.oa_locations || []
-    };
-
-    return enriched;
-  }
-  return { createEnrichContext, enrichPaperAbstractAndMetadata, enrichPapersList, normalizeRawResults };
-})();
-
 // === module: src/mcp/doc2md-files.mjs ===
 const __mod_src_mcp_doc2md_files = (() => {
   const { getEffectiveConfig } = __mod_src_mcp_config;
@@ -4288,657 +4679,6 @@ const __mod_src_mcp_doc2md_files = (() => {
   return { formatZoteroBasenameJs, inspectLocalDocumentFile, listZoteroPdfItems, pickSystemPath, sanitizeDoc2mdTitle };
 })();
 
-// === module: src/mcp/runs.mjs ===
-const __mod_src_mcp_runs = (() => {
-  const { computePaperKey, countNormalizedResults, normalizeAffiliationsList, normalizeGraphNodeId, samePaperIdentity } = __mod_src_mcp_paper_identity;
-  const { createEnrichContext, enrichPapersList, normalizeRawResults } = __mod_src_mcp_papers_enrichment;
-  const { RUNS_DIR } = __mod_src_mcp_runtime_context;
-  const { legacyMainRun, loadState, recordMainRunNavigation, updateStateTransaction } = __mod_src_mcp_state;
-  const { fileStatSignature, isWithin, readJsonSafe, resolveRunDir } = __mod_src_mcp_storage;
-  function formatRunHumanSummary(runJson, acqJson, paperCount, resultCount) {
-    const cmd = runJson?.command || runJson?.action || (acqJson ? "fetch_pdf" : "search");
-    const q = runJson?.query ?? acqJson?.requested_identity ?? {};
-
-    if (cmd === "search") {
-      const kw = typeof q === "string" ? q : q.text || q.query || "";
-      const srcs = Array.isArray(q.sources) ? q.sources.join(" + ") : "多源";
-      return {
-        modeLabel: "多源主题检索",
-        title: kw ? `检索：「${kw}」` : "多源学术检索",
-        subtitle: `数据源: ${srcs} · 去重后 ${paperCount} 篇文献`
-      };
-    }
-    if (cmd === "lookup") {
-      const idVal = typeof q === "string" ? q : q.id || "";
-      return {
-        modeLabel: "DOI / ID 精确核验",
-        title: `精确核验：${idVal}`,
-        subtitle: q.expected_title ? `期望标题核对 · ${paperCount} 篇` : `共匹配 ${paperCount} 篇标准题录`
-      };
-    }
-    if (cmd === "related") {
-      const relMap = {
-        references: "参考文献 (向前溯源)",
-        citations: "施引文献 (最新跟进)",
-        recommendations: "相似论文推荐"
-      };
-      return {
-        modeLabel: "引文网络追踪",
-        title: `${relMap[q.relation] || "相关文献"}：${q.id || ""}`,
-        subtitle: `共发现 ${paperCount} 篇关联文献`
-      };
-    }
-    if (cmd === "author") {
-      const target = q.text || q.author_id || q.from_paper || "学者查询";
-      const candCount = Array.isArray(runJson?.author_candidates) ? runJson.author_candidates.length : 0;
-      return {
-        modeLabel: "学者消歧与代表作",
-        title: `学者：${target} (${q.provider || "openalex"})`,
-        subtitle:
-          paperCount > 0
-            ? `已拉取 ${paperCount} 篇代表作`
-            : `定位到 ${candCount} 位候选学者`
-      };
-    }
-    if (cmd === "epmc") {
-      const rawKw = typeof q === "string" ? q : q.query || q.id || "检索";
-      const cleanKw = String(rawKw)
-        .replace(/\s+sort_(?:cited|date):y\s*$/i, "")
-        .replace(/^\((.*)\)\s+AND\s+(?:HAS_SUPPL:y|OPEN_ACCESS:y|HAS_DATA:y|SRC:PPR|HAS_FT:y|\(PUB_YEAR:\[\d+\s+TO\s+\d+\]\))(?:\s+AND\s+.*)*$/i, "$1")
-        .replace(/^\((.*)\)$/, "$1")
-        .replace(/^DOI:"(.*)"$/i, "$1")
-        .replace(/^EXT_ID:"(\d+)"\s+AND\s+SRC:MED$/i, "pmid:$1")
-        .trim();
-      const fetchMode = runJson?.fetch_mode || q?.fetch || "none";
-      const actuallyFetched = Boolean(runJson?.fulltext_xml_fetched || runJson?.supplementary_fetched);
-      return {
-        modeLabel: "Europe PMC 与全文/SI",
-        title: `Europe PMC：「${cleanKw || rawKw}」`,
-        subtitle: `匹配 ${paperCount} 篇文献${actuallyFetched && fetchMode && fetchMode !== "none" ? ` · 已抓包 (${fetchMode})` : ""}`
-      };
-    }
-    if (cmd === "exa") {
-      const kw = typeof q === "string" ? q : q.query || "";
-      return {
-        modeLabel: "Exa AI 语义检索",
-        title: `Exa 语义：「${kw}」`,
-        subtitle: `发现 ${paperCount} 篇论文 (${resultCount} 条原始片段)`
-      };
-    }
-    if (cmd === "serper") {
-      const sType = q.type || "scholar";
-      const typeMap = {
-        scholar: "Google Scholar (谷歌学术)",
-        patents: "Google Patents (全球专利)",
-        search: "Google 学术网页定位",
-        webpage: "网页全文提取"
-      };
-      const firstReq = Array.isArray(q.requests) && q.requests[0] ? q.requests[0] : {};
-      const kw = firstReq.q || firstReq.url || "";
-      const yr = q.year_from ? ` (${q.year_from}年至今)` : "";
-      return {
-        modeLabel: typeMap[sType] || `Serper (${sType})`,
-        title: `${typeMap[sType] || "Serper"}：「${kw}」${yr}`,
-        subtitle: `返回 ${resultCount} 条结果`
-      };
-    }
-    if (cmd === "oa" || cmd === "resolve_only") {
-      return {
-        modeLabel: "OA 开放获取定位",
-        title: `OA 全文定位：${q.input || ""}`,
-        subtitle: `已核查 ${paperCount} 篇文献的开放获取链接`
-      };
-    }
-    if (cmd === "fetch_pdf") {
-      return {
-        modeLabel: "PDF 下载与校验",
-        title: `PDF 下载：${q.title || q.doi || "全文文件"}`,
-        subtitle: `首屏校验状态: ${acqJson?.identity?.status || "已保存"}`
-      };
-    }
-    if (cmd === "merge") {
-      return {
-        modeLabel: "多批次去重合并",
-        title: `合并记录 (${(q.inputs || []).length} 个来源)`,
-        subtitle: `去重后共 ${paperCount} 篇文献`
-      };
-    }
-    if (cmd === "diff") {
-      return {
-        modeLabel: "记录增量对比",
-        title: `对比：${q.before || ""} ➔ ${q.after || ""}`,
-        subtitle: `共 ${paperCount} 篇当前文献`
-      };
-    }
-    if (cmd === "rank") {
-      const vList = Array.isArray(q.venues) ? q.venues.join(", ") : "";
-      return {
-        modeLabel: "期刊等级查询 (easyScholar)",
-        title: vList ? `期刊等级：${vList.slice(0, 48)}` : "期刊等级与分区批量标注",
-        subtitle: `已核验 ${resultCount || paperCount} 条期刊/论文记录`
-      };
-    }
-    if (cmd === "ai4scholar") {
-      const m = q.mode || runJson?.ai4scholar_mode || "s2-search";
-      const modeNames = {
-        "s2-search": "Semantic Scholar 相关性检索 (AI4Scholar)",
-        "s2-bulk": "Semantic Scholar 批量布尔检索 (AI4Scholar)",
-        "s2-match": "Semantic Scholar 标题精确匹配",
-        "s2-detail": "Semantic Scholar 论文详情",
-        "s2-batch": "Semantic Scholar 批量查询",
-        "s2-citations": "Semantic Scholar 施引追踪",
-        "s2-references": "Semantic Scholar 参考文献溯源",
-        "s2-recommendations": "Semantic Scholar 相似论文推荐",
-        "s2-snippets": "Semantic Scholar 全文片段搜索 (500词摘录)",
-        "s2-authors": "Semantic Scholar 学者搜索",
-        "s2-author-papers": "Semantic Scholar 学者代表作",
-        "gs-search": "Google Scholar 谷歌学术 (AI4Scholar)",
-        "gs-cite": "Google Scholar 标准引用获取",
-        "gs-profiles": "Google Scholar 学者主页搜索",
-        "gs-author": "Google Scholar 学者主页与论文",
-        patents: "Google Patents 全球专利检索 (AI4Scholar)",
-        "pubmed-search": "PubMed 生物医学文献检索 (AI4Scholar)",
-        "pubmed-detail": "PubMed 论文详情 (PMID)",
-        "pubmed-batch": "PubMed 批量查询",
-        "pubmed-citations": "PubMed 施引文献追踪",
-        "pubmed-related": "PubMed 相似相关文献",
-        draw: "AI 科研绘图与矢量化 (Nano Draw)",
-        "auto-cite": "学术段落自动配参考文献 (Auto-Cite)",
-        credits: "AI4Scholar 账户积分查询"
-      };
-      const kw = q.query || q.id || (Array.isArray(q.ids) ? q.ids.join(", ") : "") || "";
-      const credInfo = runJson?.credits?.remaining_latest !== undefined && runJson?.credits?.remaining_latest !== null
-        ? ` · 剩余积分 ${runJson.credits.remaining_latest}`
-        : "";
-      return {
-        modeLabel: modeNames[m] || `AI4Scholar (${m})`,
-        title: kw ? `${modeNames[m] || m}：「${String(kw).slice(0, 42)}」` : modeNames[m] || `AI4Scholar (${m})`,
-        subtitle: `${paperCount ? `共 ${paperCount} 篇文献` : `${resultCount} 条结果`}${credInfo}`
-      };
-    }
-    if (cmd === "sciverse") {
-      const m = q.mode || runJson?.sciverse_mode || "meta-search";
-      const sciverseModeNames = {
-        "meta-search": "SciVerse 结构化文献检索",
-        "semantic-search": "SciVerse 全文语义片段检索 (Agentic RAG)",
-        content: "SciVerse 论文原文 Markdown 切片与原图",
-        resource: "SciVerse 论文图表资源下载",
-        relations: "SciVerse 论文引文关系追踪",
-        catalog: "SciVerse 元数据字段目录自省",
-        "schema-search": "SciVerse Paper Schema 结构化检索",
-        "schema-materials": "SciVerse Paper Schema 复现与方法材料包",
-        "schema-entities": "SciVerse Paper Schema 结构对象检索",
-        "schema-evidence": "SciVerse Paper Schema 结构化证据检索",
-        "schema-citations": "SciVerse Paper Schema 引文图谱扩展",
-        "schema-in-paper": "SciVerse Paper Schema 单篇正文检索与定位"
-      };
-      const kw = q.query || q.id || q.doc_id || q.schema_id || "";
-      const chunkInfo = runJson?.chunk_count ? ` · ${runJson.chunk_count} 条原文片段` : "";
-      const contentInfo = runJson?.sciverse_content?.chars_returned
-        ? ` · 原文 ${runJson.sciverse_content.chars_returned} 字符${runJson.sciverse_content.downloaded_figures?.length ? ` · 已下原图 ${runJson.sciverse_content.downloaded_figures.length} 张` : ""}`
-        : "";
-      return {
-        modeLabel: sciverseModeNames[m] || `SciVerse (${m})`,
-        title: kw ? `${sciverseModeNames[m] || m}：「${String(kw).slice(0, 42)}」` : sciverseModeNames[m] || `SciVerse (${m})`,
-        subtitle: `${paperCount ? `共 ${paperCount} 篇文献` : `${resultCount} 条记录`}${chunkInfo}${contentInfo}`
-      };
-    }
-    return {
-      modeLabel: cmd,
-      title: `检索记录 (${cmd})`,
-      subtitle: `${paperCount || resultCount} 条记录`
-    };
-  }
-
-  function loadRunBundle(runIdOrPath, zoteroMatches = {}, sharedCtx = null) {
-    const runDir = resolveRunDir(runIdOrPath);
-    if (!existsSync(runDir)) {
-      throw new Error(`Run directory not found: ${runIdOrPath}`);
-    }
-    const runId = basename(runDir);
-    const rawRunJson = readJsonSafe(join(runDir, "run.json"), {});
-    const papersRaw = readJsonSafe(join(runDir, "papers.json"), []);
-    const resultsRaw = readJsonSafe(join(runDir, "results.json"), null);
-    const manifestJson = readJsonSafe(join(runDir, "manifest.json"), null);
-    const fulltextSummary = readJsonSafe(join(runDir, "fulltext_summary.json"), null);
-    const supplManifest = readJsonSafe(join(runDir, "supplementary_manifest.json"), null);
-    const acquisitionJson = readJsonSafe(join(runDir, "acquisition.json"), null);
-    const summaryMd = existsSync(join(runDir, "summary.md"))
-      ? readFileSync(join(runDir, "summary.md"), "utf8")
-      : "";
-    const reportMd = existsSync(join(runDir, "report.md"))
-      ? readFileSync(join(runDir, "report.md"), "utf8")
-      : "";
-
-    const SYSTEM_JSON_NAMES = new Set([
-      "run.json",
-      "manifest.json",
-      "papers.json",
-      "results.json",
-      "response.json",
-      "raw_responses.json",
-      "acquisition.json",
-      "fulltext_summary.json",
-      "supplementary_manifest.json"
-    ]);
-
-    const files = [];
-    function walkFiles(dir, relPrefix = "") {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
-        const full = join(dir, entry.name);
-        if (entry.isSymbolicLink()) continue;
-        if (entry.isDirectory()) {
-          walkFiles(full, rel);
-        } else {
-          const st = statSync(full);
-          const ext = extname(entry.name).toLowerCase();
-          const isDeliverable =
-            !SYSTEM_JSON_NAMES.has(entry.name) &&
-            (ext === ".pdf" ||
-              ext === ".zip" ||
-              ext === ".docx" ||
-              ext === ".xlsx" ||
-              ext === ".pptx" ||
-              ext === ".png" ||
-              ext === ".jpg" ||
-              ext === ".jpeg" ||
-              ext === ".webp" ||
-              ext === ".svg" ||
-              ext === ".bib" ||
-              rel.startsWith("supplementary/") ||
-              rel.startsWith("figures/") ||
-              entry.name === "annotated_text.md" ||
-              entry.name === "fulltext_excerpt.md" ||
-              entry.name === "schema_materials.md" ||
-              entry.name === "report.md");
-          files.push({
-            path: rel,
-            fullPath: full,
-            size: st.size,
-            ext,
-            isDeliverable
-          });
-        }
-      }
-    }
-    walkFiles(runDir);
-
-    const hasFetchedFiles = existsSync(join(runDir, "fulltext.xml")) ||
-      Boolean(supplManifest?.files?.some((file) => isWithin(runDir, resolve(runDir, file.path)) && existsSync(resolve(runDir, file.path))));
-    const state = loadState();
-    const ctx = sharedCtx || createEnrichContext(state);
-    let papers = enrichPapersList(papersRaw, state, zoteroMatches, {
-      fetchedPaperKey: hasFetchedFiles && papersRaw[0] ? computePaperKey(papersRaw[0]) : null
-    }, ctx);
-    const exportedSaveDirForRun = state.runExports?.[runId] || rawRunJson.exported_save_dir || null;
-    const supplDeliverables = files.filter((f) => f.path.startsWith("supplementary/"));
-    if (papers.length > 0 && supplDeliverables.length > 0) {
-      const firstP = papers[0];
-      const savedSupplDir = exportedSaveDirForRun ? join(exportedSaveDirForRun, "supplementary") : join(runDir, "supplementary");
-      const supplPaths = supplDeliverables.map((f) =>
-        exportedSaveDirForRun ? join(exportedSaveDirForRun, f.path) : f.fullPath
-      );
-      papers[0] = {
-        ...firstP,
-        epmc_saved_dir: firstP.epmc_saved_dir || savedSupplDir,
-        epmc_suppl_files: firstP.epmc_suppl_files?.length ? firstP.epmc_suppl_files : supplPaths
-      };
-    }
-    if (rawRunJson.diff && typeof rawRunJson.diff === "object") {
-      const addedList = Array.isArray(rawRunJson.diff.added) ? rawRunJson.diff.added : [];
-      const changedList = Array.isArray(rawRunJson.diff.changed) ? rawRunJson.diff.changed : [];
-      const removedList = Array.isArray(rawRunJson.diff.removed) ? rawRunJson.diff.removed : [];
-      papers = papers.map((p) => {
-        const isAdded = addedList.some((cand) => computePaperKey(cand) === p.paper_key || samePaperIdentity(p, cand));
-        const changedEntry = changedList.find(
-          (c) => samePaperIdentity(p, { identifiers: c.identifiers || {}, title: c.after?.title, year: c.after?.year })
-        );
-        return {
-          ...p,
-          diff_status: isAdded ? "added" : changedEntry ? "changed" : "unchanged",
-          diff_fields: changedEntry?.fields || []
-        };
-      });
-      if (removedList.length > 0) {
-        const enrichedRemoved = enrichPapersList(removedList, state, zoteroMatches, null, ctx).map((rp, idx) => ({
-          ...rp,
-          index: papers.length + idx + 1,
-          diff_status: "removed",
-          diff_fields: []
-        }));
-        papers = [...papers, ...enrichedRemoved];
-      }
-    }
-    const sourceStatuses = rawRunJson.source_status || rawRunJson.source_statuses || {};
-    const cmdName = rawRunJson.command || rawRunJson.action || (acquisitionJson ? "fetch_pdf" : "search");
-    const ai4sMode = rawRunJson.ai4scholar_mode || rawRunJson.query?.mode || "";
-    const sciverseMode = rawRunJson.sciverse_mode || rawRunJson.query?.mode || "";
-    const isWrappedSerperPayload = Boolean(resultsRaw && typeof resultsRaw === "object" && !Array.isArray(resultsRaw) && Array.isArray(resultsRaw.results));
-    const shouldIncludeRawResults =
-      isWrappedSerperPayload ||
-      cmdName === "serper" ||
-      (cmdName === "exa" && (rawRunJson.unconverted_result_count > 0 || papers.length === 0)) ||
-      (cmdName === "ai4scholar" && ai4sMode === "s2-snippets" && papers.length === 0) ||
-      (cmdName === "sciverse" && ["catalog", "schema-entities", "schema-in-paper"].includes(sciverseMode) && papers.length === 0);
-    const enrichedResults = shouldIncludeRawResults ? normalizeRawResults(resultsRaw, state, ctx) : [];
-
-    const normalizedCandidates = Array.isArray(rawRunJson.author_candidates)
-      ? rawRunJson.author_candidates.map((c) => {
-          const cleanAuthorId = String(c.author_id || "").replace(/^https?:\/\/openalex\.org\//i, "");
-          const wCount = c.works_count ?? c.paper_count ?? undefined;
-          const cCount = c.cited_by_count ?? c.citation_count ?? undefined;
-          return {
-            ...c,
-            author_id: cleanAuthorId,
-            works_count: wCount,
-            paper_count: wCount,
-            cited_by_count: cCount,
-            citation_count: cCount,
-            affiliations: normalizeAffiliationsList(c.affiliations)
-          };
-        })
-      : [];
-
-    const humanSummary = formatRunHumanSummary(rawRunJson, acquisitionJson, papers.length, countNormalizedResults(resultsRaw));
-
-    const runJson = {
-      ...rawRunJson,
-      ...(state.runExports?.[runId] ? { exported_save_dir: state.runExports[runId] } : {}),
-      command: cmdName,
-      action: cmdName,
-      timestamp: rawRunJson.created_at || rawRunJson.timestamp || acquisitionJson?.retrieved_at || null,
-      source_status: sourceStatuses,
-      source_statuses: sourceStatuses,
-      author_candidates: normalizedCandidates,
-      humanSummary
-    };
-
-    return {
-      runId,
-      runDir,
-      run: runJson,
-      papers,
-      results: enrichedResults,
-      summaryMd,
-      reportMd,
-      manifest: manifestJson,
-      fulltextSummary,
-      supplementaryManifest: supplManifest,
-      acquisition: acquisitionJson,
-      files,
-      deliverableFiles: files.filter((f) => f.isDeliverable)
-    };
-  }
-
-
-  const runSummaryCache = new Map();
-
-
-  function listRecentRuns(limit = 40) {
-    if (!existsSync(RUNS_DIR)) return [];
-    const dirEntries = [];
-    for (const e of readdirSync(RUNS_DIR, { withFileTypes: true })) {
-      if (!e.isDirectory() || e.name.startsWith(".")) continue;
-      try {
-        const dir = join(RUNS_DIR, e.name);
-        const st = statSync(dir);
-        dirEntries.push({ name: e.name, dir, mtimeMs: st.mtimeMs });
-      } catch {}
-    }
-    dirEntries.sort((a, b) => b.mtimeMs - a.mtimeMs);
-    return dirEntries.slice(0, limit).map(({ name, dir, mtimeMs }) => {
-      const sig = [
-        mtimeMs,
-        fileStatSignature(join(dir, "run.json")),
-        fileStatSignature(join(dir, "acquisition.json")),
-        fileStatSignature(join(dir, "papers.json")),
-        fileStatSignature(join(dir, "results.json"))
-      ].join("|");
-      const cached = runSummaryCache.get(dir);
-      if (cached && cached.sig === sig) {
-        return cached.entry;
-      }
-      const runJson = readJsonSafe(join(dir, "run.json"), null);
-      const acqJson = readJsonSafe(join(dir, "acquisition.json"), null);
-      const papers = readJsonSafe(join(dir, "papers.json"), []);
-      const resultsRaw = readJsonSafe(join(dir, "results.json"), null);
-      const paperCount = Array.isArray(papers) ? papers.length : 0;
-      const resultCount = countNormalizedResults(resultsRaw);
-      const cmd = runJson?.command || runJson?.action || (acqJson ? "fetch_pdf" : "search");
-      const human = formatRunHumanSummary(runJson, acqJson, paperCount, resultCount);
-      const entry = {
-        runId: name,
-        runDir: dir,
-        mtimeMs,
-        timestamp: runJson?.created_at || runJson?.timestamp || acqJson?.retrieved_at || new Date(mtimeMs).toISOString(),
-        action: cmd,
-        modeLabel: human.modeLabel,
-        humanTitle: human.title,
-        humanSubtitle: human.subtitle,
-        status: runJson?.status || acqJson?.status || "unknown",
-        query: runJson?.query || acqJson?.requested_identity || {},
-        paperCount,
-        resultCount,
-        savedPath: acqJson?.saved_pdf_path || runJson?.exported_save_dir || null,
-        sourceStatuses: runJson?.source_status || runJson?.source_statuses || {}
-      };
-      runSummaryCache.set(dir, { sig, entry });
-      return entry;
-    });
-  }
-
-
-  function summarizeRunForModel(bundle) {
-    const lines = [];
-    const r = bundle.run || {};
-    const human = r.humanSummary || {};
-    lines.push(
-      `### 三木文献检索结果：${human.title || bundle.runId}`,
-      `- **检索模式**：${human.modeLabel || r.command || "search"} | **状态**：\`${r.status || "success"}\` | **论文数**：\`${bundle.papers?.length || 0}\` | **原始结果数**：\`${bundle.results?.length || 0}\``,
-      `- **批次 ID**：\`${bundle.runId}\`（归档路径：\`${bundle.runDir}\`）`
-    );
-    if (r.exported_save_dir) {
-      lines.push(`- **已同步保存至目录**：\`${r.exported_save_dir}\``);
-    }
-    const srcMap = r.source_status || r.source_statuses || {};
-    if (Object.keys(srcMap).length) {
-      const statusParts = Object.entries(srcMap).map(
-        ([k, v]) =>
-          `${k}: ${v.status}${v.error ? ` (${v.error})` : ""} [fetched=${v.fetched ?? 0}${v.truncated ? ", truncated" : ""}]${v.sort_scope === "retrieved_candidates" ? "（仅对已召回候选排序，并非全库排名）" : ""}`
-      );
-      lines.push(`- **数据源状态**：${statusParts.join(" | ")}`);
-    }
-    if (bundle.papers?.length) {
-      lines.push("", "#### 候选论文列表（可在右侧「三木文献检索」面板查看完整详情、下载 PDF 或加入收藏篮）：");
-      for (const p of bundle.papers.slice(0, 15)) {
-        const doi = p.identifiers?.doi?.[0];
-        const primaryLink = p.clickable_links?.[0]?.url;
-        const titleMd = primaryLink ? `[${p.title}](${primaryLink})` : p.title;
-        const authorsStr = (p.authors || [])
-          .slice(0, 3)
-          .map((a) => a.name)
-          .join(", ");
-        const rankBadges = p.venue_rank?.badges?.length ? ` | 等级: ${p.venue_rank.badges.join(" · ")}` : "";
-        lines.push(
-          `${p.index}. **${titleMd}** (${p.year || "n.d."}) — ${authorsStr || "Unknown"}${p.journal ? ` | *${p.journal}*` : ""}${rankBadges} | 进度: ${p.handoff_stage_label || p.handoff_stage}${doi ? ` | DOI: [${doi}](https://doi.org/${doi})` : ""}`
-        );
-      }
-    }
-    if (r.draw_result) {
-      const dr = r.draw_result;
-      lines.push("", `#### 🎨 AI4Scholar 科研绘图结果 (${dr.action})：`);
-      if (dr.imageUrl) lines.push(`- **图片链接**：${dr.imageUrl}`, "", `![科研配图](${dr.imageUrl})`);
-      if (dr.svgUrl) lines.push(`- **SVG 矢量链接**：${dr.svgUrl}`);
-      if (dr.pdfUrl) lines.push(`- **矢量 PDF 链接**：${dr.pdfUrl}`);
-      if (dr.pptxUrl) lines.push(`- **可编辑 PPTX 链接**：${dr.pptxUrl}`);
-      if (dr.savedFiles && Object.keys(dr.savedFiles).length) {
-        lines.push(`- **已下载本地文件**：\`${JSON.stringify(dr.savedFiles)}\``);
-      }
-      if (dr.optimizedPrompt) lines.push(`- **优化后 Prompt**：${dr.optimizedPrompt}`);
-      if (dr.critique) lines.push("", "#### 专家审稿意见：", dr.critique);
-    }
-    if (r.auto_cite_result) {
-      const ac = r.auto_cite_result;
-      lines.push("", "#### 📝 Auto-Cite 自动引文标注结果：", "", ac.annotatedText || "");
-      if (Array.isArray(ac.references) && ac.references.length) {
-        lines.push("", "#### 匹配参考文献：", ...ac.references.map((ref, idx) => `[${ref.number || idx + 1}] ${ref.formatted || ref.title}`));
-      }
-    }
-    if (r.credits_balance) {
-      const cb = r.credits_balance;
-      lines.push(
-        "",
-        `#### 💰 AI4Scholar 积分余额：可用 **${cb.total_available ?? 0}**（永久积分: ${cb.permanent ?? 0}，会员月度剩余: ${cb.member_monthly_remaining ?? 0}，当前 Key 累计消耗: ${cb.key_credits_used ?? 0}）`
-      );
-    }
-    if (r.gs_citations) {
-      const gc = r.gs_citations;
-      if (Array.isArray(gc.citations) && gc.citations.length) {
-        lines.push("", "#### 📋 Google Scholar 标准引用格式：");
-        for (const c of gc.citations) {
-          lines.push(`- **${c.title || "格式"}**：${c.snippet || ""}`);
-        }
-      }
-      if (Array.isArray(gc.links) && gc.links.length) {
-        lines.push(
-          "- **导出链接**：" + gc.links.map((l) => `[${l.name || "Link"}](${l.link})`).join(" | ")
-        );
-      }
-    }
-    if (r.sciverse_content) {
-      const sc = r.sciverse_content;
-      lines.push(
-        "",
-        `#### 📖 SciVerse 论文原文 Markdown 切片 (doc_id: \`${sc.doc_id}\`, offset: \`${sc.offset}\`, 返回字符: \`${sc.chars_returned}\`, 下一偏移: \`${sc.next_offset ?? "末尾"}\`)：`
-      );
-      if (Array.isArray(sc.downloaded_figures) && sc.downloaded_figures.length) {
-        lines.push(
-          `- **已提取下载原图 (${sc.downloaded_figures.length} 张)**：` +
-            sc.downloaded_figures.map((f) => `\`${f.saved_path || f.local_path}\``).join(", ")
-        );
-      }
-      if (sc.text) {
-        lines.push("", "```markdown", String(sc.text).slice(0, 2400) + (String(sc.text).length > 2400 ? "\n...(更多内容见 fulltext_excerpt.md 或右侧面板)" : ""), "```");
-      }
-    }
-    if (r.sciverse_materials && Array.isArray(r.sciverse_materials.items) && r.sciverse_materials.items.length) {
-      lines.push("", `#### 🧬 SciVerse Paper Schema 结构化研究材料包 (goal: \`${r.sciverse_materials.goal}\`)：`);
-      for (const mItem of r.sciverse_materials.items.slice(0, 5)) {
-        const sp = mItem.schema_paper || {};
-        lines.push(
-          `- **${sp.title || mItem.schema_id}** (\`${mItem.schema_id}\`, ${sp.year || "n.d."})`,
-          ...(sp.research_problem ? [`  - **研究问题**：${sp.research_problem}`] : []),
-          ...(sp.central_contribution ? [`  - **核心贡献**：${sp.central_contribution}`] : []),
-          ...(sp.headline_result ? [`  - **主要结果**：${sp.headline_result}`] : []),
-          `  - **结构对象 (Entities)**：${(mItem.entities || []).length} 项 | **逻辑关系 (Relations)**：${(mItem.relations || []).length} 条 | **结构证据 (Evidence)**：${(mItem.evidence || []).length} 条`
-        );
-      }
-    }
-    if (Array.isArray(r.sciverse_evidence) && r.sciverse_evidence.length) {
-      lines.push("", `#### 📐 SciVerse 结构化证据命中（共 ${r.sciverse_evidence.length} 条）：`);
-      for (const ev of r.sciverse_evidence.slice(0, 10)) {
-        lines.push(
-          `- **[${(ev.groups || []).join(",")}] \`${ev.key || "value"}\`** (${ev.paper_title || ev.schema_id})：${String(ev.value_text || "").slice(0, 220)}`
-        );
-      }
-    }
-    if (r.sciverse_in_paper && Array.isArray(r.sciverse_in_paper.segments) && r.sciverse_in_paper.segments.length) {
-      lines.push("", `#### 🔎 SciVerse 单篇正文段落检索 (\`${r.sciverse_in_paper.schema_id}\`, 共 ${r.sciverse_in_paper.segments.length} 段)：`);
-      for (const seg of r.sciverse_in_paper.segments.slice(0, 8)) {
-        lines.push(`- **${seg.marker || seg.paragraph_id}** (${(seg.section_path || []).join(" / ")})：${String(seg.text || "").slice(0, 240)}`);
-      }
-    }
-    if (bundle.results?.length && (!bundle.papers || bundle.papers.length === 0)) {
-      lines.push("", `#### 检索结果条目（共 ${bundle.results.length} 条）：`);
-      for (const item of bundle.results.slice(0, 15)) {
-        const title = item.title || item.id || "Result";
-        const link = item.link || item.url || "";
-        const metaParts = [
-          item.year ? `${item.year}` : "",
-          item.publicationInfo || item.publicationNumber || "",
-          item.citedBy !== undefined ? `被引:${item.citedBy}` : "",
-          item.extracted_dois?.length ? `DOI:${item.extracted_dois[0]}` : ""
-        ].filter(Boolean);
-        lines.push(
-          `${item.index}. ${link ? `**[${title}](${link})**` : `**${title}**`}${metaParts.length ? ` (${metaParts.join(" · ")})` : ""}${item.snippet ? `\n   > ${String(item.snippet).slice(0, 160)}` : ""}`
-        );
-      }
-    }
-    return lines.join("\n");
-  }
-
-
-  function findKnownPaperByAnyId(rawId, state) {
-    const normTarget = normalizeGraphNodeId(rawId);
-    const cleanRaw = String(rawId || "").trim().toLowerCase();
-    const matchPaper = (p) => {
-      if (!p) return false;
-      const pk = normalizeGraphNodeId(p.paper_key || computePaperKey(p));
-      if (pk && pk === normTarget) return true;
-      const ids = p.identifiers || {};
-      for (const d of ids.doi || []) {
-        if (`doi:${String(d).toLowerCase()}` === normTarget || String(d).toLowerCase() === cleanRaw) return true;
-      }
-      for (const oa of ids.openalex || []) {
-        const cleanOa = String(oa).replace(/^https?:\/\/openalex\.org\//i, "").toUpperCase();
-        if (`openalex:${cleanOa}` === normTarget) return true;
-      }
-      for (const s2 of ids.semantic_scholar || []) {
-        if (`s2:${String(s2).toLowerCase()}` === normTarget || String(s2).toLowerCase() === cleanRaw) return true;
-      }
-      for (const arx of ids.arxiv || []) {
-        if (`arxiv:${String(arx).toLowerCase()}` === normTarget || String(arx).toLowerCase() === cleanRaw) return true;
-      }
-      return false;
-    };
-
-    for (const bp of state?.basket || []) {
-      if (matchPaper(bp)) return bp;
-    }
-    const recent = listRecentRuns(18);
-    for (const rMeta of recent) {
-      const rPapers = readJsonSafe(join(RUNS_DIR, basename(rMeta.runId), "papers.json"), []);
-      if (Array.isArray(rPapers)) {
-        for (const rp of rPapers) {
-          if (matchPaper(rp)) return rp;
-        }
-      }
-    }
-    return null;
-  }
-
-  function resolveBestSeedForRelated(rawId, state) {
-    const clean = String(rawId || "").trim();
-    const known = findKnownPaperByAnyId(clean, state);
-    if (known) {
-      const doi = known.identifiers?.doi?.[0];
-      if (doi) return { resolvedId: String(doi), knownPaper: known };
-      const oa = known.identifiers?.openalex?.[0];
-      if (oa && /^s2:/i.test(clean)) {
-        return {
-          resolvedId: `openalex:${String(oa).replace(/^https?:\/\/openalex\.org\//i, "")}`,
-          knownPaper: known
-        };
-      }
-    }
-    return { resolvedId: clean, knownPaper: known };
-  }
-
-
-  // Only a validated bundle can become the active run. OA evidence and navigation
-  // commit together so another process cannot observe a partially applied update.
-  function commitRunNavigation(runId, preserveActiveRun, updateState) {
-    updateStateTransaction(state => {
-      if (preserveActiveRun && state.lastRunId !== undefined && !updateState) return false;
-      updateState?.(state);
-      if (!preserveActiveRun) recordMainRunNavigation(state, runId);
-      else if (state.lastRunId === undefined) state.lastRunId = legacyMainRun(listRecentRuns(35), runId);
-    });
-  }
-  return { commitRunNavigation, findKnownPaperByAnyId, listRecentRuns, loadRunBundle, resolveBestSeedForRelated, summarizeRunForModel };
-})();
-
 // === module: src/mcp/graph.mjs ===
 const __mod_src_mcp_graph = (() => {
   const { computePaperKey, normalizeGraphNodeId } = __mod_src_mcp_paper_identity;
@@ -5365,11 +5105,666 @@ const __mod_src_mcp_graph = (() => {
   return { buildRelationshipGraph };
 })();
 
+// === module: src/mcp/runs.mjs ===
+const __mod_src_mcp_runs = (() => {
+  const { computePaperKey, countNormalizedResults, normalizeAffiliationsList, normalizeGraphNodeId, samePaperIdentity } = __mod_src_mcp_paper_identity;
+  const { createEnrichContext, enrichPapersList, normalizeRawResults } = __mod_src_mcp_papers_enrichment;
+  const { recoverRunTransaction } = __mod_src_mcp_python_runner;
+  const { RUNS_DIR } = __mod_src_mcp_runtime_context;
+  const { legacyMainRun, loadState, recordMainRunNavigation, recordRunLineage, updateStateTransaction } = __mod_src_mcp_state;
+  const { fileStatSignature, isWithin, readJsonSafe, resolveRunDir } = __mod_src_mcp_storage;
+  function formatRunHumanSummary(runJson, acqJson, paperCount, resultCount) {
+    const cmd = runJson?.command || runJson?.action || (acqJson ? "fetch_pdf" : "search");
+    const q = runJson?.query ?? acqJson?.requested_identity ?? {};
+
+    if (cmd === "search") {
+      const kw = typeof q === "string" ? q : q.text || q.query || "";
+      const srcs = Array.isArray(q.sources) ? q.sources.join(" + ") : "多源";
+      return {
+        modeLabel: "多源主题检索",
+        title: kw ? `检索：「${kw}」` : "多源学术检索",
+        subtitle: `数据源: ${srcs} · 去重后 ${paperCount} 篇文献`
+      };
+    }
+    if (cmd === "lookup") {
+      const idVal = typeof q === "string" ? q : q.id || "";
+      return {
+        modeLabel: "DOI / ID 精确核验",
+        title: `精确核验：${idVal}`,
+        subtitle: q.expected_title ? `期望标题核对 · ${paperCount} 篇` : `共匹配 ${paperCount} 篇标准题录`
+      };
+    }
+    if (cmd === "related") {
+      const relMap = {
+        references: "参考文献 (向前溯源)",
+        citations: "施引文献 (最新跟进)",
+        recommendations: "相似论文推荐"
+      };
+      return {
+        modeLabel: "引文网络追踪",
+        title: `${relMap[q.relation] || "相关文献"}：${q.id || ""}`,
+        subtitle: `共发现 ${paperCount} 篇关联文献`
+      };
+    }
+    if (cmd === "author") {
+      const target = q.text || q.author_id || q.from_paper || "学者查询";
+      const candCount = Array.isArray(runJson?.author_candidates) ? runJson.author_candidates.length : 0;
+      return {
+        modeLabel: "学者消歧与代表作",
+        title: `学者：${target} (${q.provider || "openalex"})`,
+        subtitle:
+          paperCount > 0
+            ? `已拉取 ${paperCount} 篇代表作`
+            : `定位到 ${candCount} 位候选学者`
+      };
+    }
+    if (cmd === "epmc") {
+      const rawKw = typeof q === "string" ? q : q.query || q.id || "检索";
+      const cleanKw = String(rawKw)
+        .replace(/\s+sort_(?:cited|date):y\s*$/i, "")
+        .replace(/^\((.*)\)\s+AND\s+(?:HAS_SUPPL:y|OPEN_ACCESS:y|HAS_DATA:y|SRC:PPR|HAS_FT:y|\(PUB_YEAR:\[\d+\s+TO\s+\d+\]\))(?:\s+AND\s+.*)*$/i, "$1")
+        .replace(/^\((.*)\)$/, "$1")
+        .replace(/^DOI:"(.*)"$/i, "$1")
+        .replace(/^EXT_ID:"(\d+)"\s+AND\s+SRC:MED$/i, "pmid:$1")
+        .trim();
+      const fetchMode = runJson?.fetch_mode || q?.fetch || "none";
+      const actuallyFetched = Boolean(runJson?.fulltext_xml_fetched || runJson?.supplementary_fetched);
+      return {
+        modeLabel: "Europe PMC 与全文/SI",
+        title: `Europe PMC：「${cleanKw || rawKw}」`,
+        subtitle: `匹配 ${paperCount} 篇文献${actuallyFetched && fetchMode && fetchMode !== "none" ? ` · 已抓包 (${fetchMode})` : ""}`
+      };
+    }
+    if (cmd === "exa") {
+      const kw = typeof q === "string" ? q : q.query || "";
+      return {
+        modeLabel: "Exa AI 语义检索",
+        title: `Exa 语义：「${kw}」`,
+        subtitle: `发现 ${paperCount} 篇论文 (${resultCount} 条原始片段)`
+      };
+    }
+    if (cmd === "serper") {
+      const sType = q.type || "scholar";
+      const typeMap = {
+        scholar: "Google Scholar (谷歌学术)",
+        patents: "Google Patents (全球专利)",
+        search: "Google 学术网页定位",
+        webpage: "网页全文提取"
+      };
+      const firstReq = Array.isArray(q.requests) && q.requests[0] ? q.requests[0] : {};
+      const kw = firstReq.q || firstReq.url || "";
+      const yr = q.year_from ? ` (${q.year_from}年至今)` : "";
+      return {
+        modeLabel: typeMap[sType] || `Serper (${sType})`,
+        title: `${typeMap[sType] || "Serper"}：「${kw}」${yr}`,
+        subtitle: `返回 ${resultCount} 条结果`
+      };
+    }
+    if (cmd === "oa" || cmd === "resolve_only") {
+      return {
+        modeLabel: "OA 开放获取定位",
+        title: `OA 全文定位：${q.input || ""}`,
+        subtitle: `已核查 ${paperCount} 篇文献的开放获取链接`
+      };
+    }
+    if (cmd === "fetch_pdf") {
+      return {
+        modeLabel: "PDF 下载与校验",
+        title: `PDF 下载：${q.title || q.doi || "全文文件"}`,
+        subtitle: `首屏校验状态: ${acqJson?.identity?.status || "已保存"}`
+      };
+    }
+    if (cmd === "merge") {
+      return {
+        modeLabel: "多批次去重合并",
+        title: `合并记录 (${(q.inputs || []).length} 个来源)`,
+        subtitle: `去重后共 ${paperCount} 篇文献`
+      };
+    }
+    if (cmd === "diff") {
+      return {
+        modeLabel: "记录增量对比",
+        title: `对比：${q.before || ""} ➔ ${q.after || ""}`,
+        subtitle: `共 ${paperCount} 篇当前文献`
+      };
+    }
+    if (cmd === "rank") {
+      const vList = Array.isArray(q.venues) ? q.venues.join(", ") : "";
+      return {
+        modeLabel: "期刊等级查询 (easyScholar)",
+        title: vList ? `期刊等级：${vList.slice(0, 48)}` : "期刊等级与分区批量标注",
+        subtitle: `已核验 ${resultCount || paperCount} 条期刊/论文记录`
+      };
+    }
+    if (cmd === "ai4scholar") {
+      const m = q.mode || runJson?.ai4scholar_mode || "s2-search";
+      const modeNames = {
+        "s2-search": "Semantic Scholar 相关性检索 (AI4Scholar)",
+        "s2-bulk": "Semantic Scholar 批量布尔检索 (AI4Scholar)",
+        "s2-match": "Semantic Scholar 标题精确匹配",
+        "s2-detail": "Semantic Scholar 论文详情",
+        "s2-batch": "Semantic Scholar 批量查询",
+        "s2-citations": "Semantic Scholar 施引追踪",
+        "s2-references": "Semantic Scholar 参考文献溯源",
+        "s2-recommendations": "Semantic Scholar 相似论文推荐",
+        "s2-snippets": "Semantic Scholar 全文片段搜索 (500词摘录)",
+        "s2-authors": "Semantic Scholar 学者搜索",
+        "s2-author-papers": "Semantic Scholar 学者代表作",
+        "gs-search": "Google Scholar 谷歌学术 (AI4Scholar)",
+        "gs-cite": "Google Scholar 标准引用获取",
+        "gs-profiles": "Google Scholar 学者主页搜索",
+        "gs-author": "Google Scholar 学者主页与论文",
+        patents: "Google Patents 全球专利检索 (AI4Scholar)",
+        "pubmed-search": "PubMed 生物医学文献检索 (AI4Scholar)",
+        "pubmed-detail": "PubMed 论文详情 (PMID)",
+        "pubmed-batch": "PubMed 批量查询",
+        "pubmed-citations": "PubMed 施引文献追踪",
+        "pubmed-related": "PubMed 相似相关文献",
+        draw: "AI 科研绘图与矢量化 (Nano Draw)",
+        "auto-cite": "学术段落自动配参考文献 (Auto-Cite)",
+        credits: "AI4Scholar 账户积分查询"
+      };
+      const kw = q.query || q.id || (Array.isArray(q.ids) ? q.ids.join(", ") : "") || "";
+      const credInfo = runJson?.credits?.remaining_latest !== undefined && runJson?.credits?.remaining_latest !== null
+        ? ` · 剩余积分 ${runJson.credits.remaining_latest}`
+        : "";
+      return {
+        modeLabel: modeNames[m] || `AI4Scholar (${m})`,
+        title: kw ? `${modeNames[m] || m}：「${String(kw).slice(0, 42)}」` : modeNames[m] || `AI4Scholar (${m})`,
+        subtitle: `${paperCount ? `共 ${paperCount} 篇文献` : `${resultCount} 条结果`}${credInfo}`
+      };
+    }
+    if (cmd === "sciverse") {
+      const m = q.mode || runJson?.sciverse_mode || "meta-search";
+      const sciverseModeNames = {
+        "meta-search": "SciVerse 结构化文献检索",
+        "semantic-search": "SciVerse 全文语义片段检索 (Agentic RAG)",
+        content: "SciVerse 论文原文 Markdown 切片与原图",
+        resource: "SciVerse 论文图表资源下载",
+        relations: "SciVerse 论文引文关系追踪",
+        catalog: "SciVerse 元数据字段目录自省",
+        "schema-search": "SciVerse Paper Schema 结构化检索",
+        "schema-materials": "SciVerse Paper Schema 复现与方法材料包",
+        "schema-entities": "SciVerse Paper Schema 结构对象检索",
+        "schema-evidence": "SciVerse Paper Schema 结构化证据检索",
+        "schema-citations": "SciVerse Paper Schema 引文图谱扩展",
+        "schema-in-paper": "SciVerse Paper Schema 单篇正文检索与定位"
+      };
+      const kw = q.query || q.id || q.doc_id || q.schema_id || "";
+      const chunkInfo = runJson?.chunk_count ? ` · ${runJson.chunk_count} 条原文片段` : "";
+      const contentInfo = runJson?.sciverse_content?.chars_returned
+        ? ` · 原文 ${runJson.sciverse_content.chars_returned} 字符${runJson.sciverse_content.downloaded_figures?.length ? ` · 已下原图 ${runJson.sciverse_content.downloaded_figures.length} 张` : ""}`
+        : "";
+      return {
+        modeLabel: sciverseModeNames[m] || `SciVerse (${m})`,
+        title: kw ? `${sciverseModeNames[m] || m}：「${String(kw).slice(0, 42)}」` : sciverseModeNames[m] || `SciVerse (${m})`,
+        subtitle: `${paperCount ? `共 ${paperCount} 篇文献` : `${resultCount} 条记录`}${chunkInfo}${contentInfo}`
+      };
+    }
+    return {
+      modeLabel: cmd,
+      title: `检索记录 (${cmd})`,
+      subtitle: `${paperCount || resultCount} 条记录`
+    };
+  }
+
+  function loadRunBundle(runIdOrPath, zoteroMatches = {}, sharedCtx = null) {
+    const runDir = resolveRunDir(runIdOrPath);
+    if (!existsSync(runDir)) {
+      throw new Error(`Run directory not found: ${runIdOrPath}`);
+    }
+    recoverRunTransaction(runDir);
+    const runId = basename(runDir);
+    const rawRunJson = readJsonSafe(join(runDir, "run.json"), {});
+    const papersRaw = readJsonSafe(join(runDir, "papers.json"), []);
+    const resultsRaw = readJsonSafe(join(runDir, "results.json"), null);
+    const manifestJson = readJsonSafe(join(runDir, "manifest.json"), null);
+    const fulltextSummary = readJsonSafe(join(runDir, "fulltext_summary.json"), null);
+    const supplManifest = readJsonSafe(join(runDir, "supplementary_manifest.json"), null);
+    const acquisitionJson = readJsonSafe(join(runDir, "acquisition.json"), null);
+    const summaryMd = existsSync(join(runDir, "summary.md"))
+      ? readFileSync(join(runDir, "summary.md"), "utf8")
+      : "";
+    const reportMd = existsSync(join(runDir, "report.md"))
+      ? readFileSync(join(runDir, "report.md"), "utf8")
+      : "";
+
+    const SYSTEM_JSON_NAMES = new Set([
+      "run.json",
+      "manifest.json",
+      "papers.json",
+      "results.json",
+      "response.json",
+      "raw_responses.json",
+      "acquisition.json",
+      "fulltext_summary.json",
+      "supplementary_manifest.json"
+    ]);
+
+    const files = [];
+    function walkFiles(dir, relPrefix = "") {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+        const full = join(dir, entry.name);
+        if (entry.isSymbolicLink()) continue;
+        if (entry.name === ".tx-journal.json" || entry.name.endsWith(".tx-next") || entry.name.endsWith(".lock")) continue;
+        if (entry.isDirectory()) {
+          walkFiles(full, rel);
+        } else {
+          const st = statSync(full);
+          const ext = extname(entry.name).toLowerCase();
+          const isDeliverable =
+            !SYSTEM_JSON_NAMES.has(entry.name) &&
+            (ext === ".pdf" ||
+              ext === ".zip" ||
+              ext === ".docx" ||
+              ext === ".xlsx" ||
+              ext === ".pptx" ||
+              ext === ".png" ||
+              ext === ".jpg" ||
+              ext === ".jpeg" ||
+              ext === ".webp" ||
+              ext === ".svg" ||
+              ext === ".bib" ||
+              rel.startsWith("supplementary/") ||
+              rel.startsWith("figures/") ||
+              entry.name === "annotated_text.md" ||
+              entry.name === "fulltext_excerpt.md" ||
+              entry.name === "schema_materials.md" ||
+              entry.name === "report.md");
+          files.push({
+            path: rel,
+            fullPath: full,
+            size: st.size,
+            ext,
+            isDeliverable
+          });
+        }
+      }
+    }
+    walkFiles(runDir);
+
+    const hasFetchedFiles = existsSync(join(runDir, "fulltext.xml")) ||
+      Boolean(supplManifest?.files?.some((file) => isWithin(runDir, resolve(runDir, file.path)) && existsSync(resolve(runDir, file.path))));
+    const state = loadState();
+    const ctx = sharedCtx || createEnrichContext(state);
+    let papers = enrichPapersList(papersRaw, state, zoteroMatches, {
+      fetchedPaperKey: hasFetchedFiles && papersRaw[0] ? computePaperKey(papersRaw[0]) : null
+    }, ctx);
+    const exportedSaveDirForRun = state.runExports?.[runId] || rawRunJson.exported_save_dir || null;
+    const supplDeliverables = files.filter((f) => f.path.startsWith("supplementary/"));
+    if (papers.length > 0 && supplDeliverables.length > 0) {
+      const firstP = papers[0];
+      const savedSupplDir = exportedSaveDirForRun ? join(exportedSaveDirForRun, "supplementary") : join(runDir, "supplementary");
+      const supplPaths = supplDeliverables.map((f) =>
+        exportedSaveDirForRun ? join(exportedSaveDirForRun, f.path) : f.fullPath
+      );
+      papers[0] = {
+        ...firstP,
+        epmc_saved_dir: firstP.epmc_saved_dir || savedSupplDir,
+        epmc_suppl_files: firstP.epmc_suppl_files?.length ? firstP.epmc_suppl_files : supplPaths
+      };
+    }
+    if (rawRunJson.diff && typeof rawRunJson.diff === "object") {
+      const addedList = Array.isArray(rawRunJson.diff.added) ? rawRunJson.diff.added : [];
+      const changedList = Array.isArray(rawRunJson.diff.changed) ? rawRunJson.diff.changed : [];
+      const removedList = Array.isArray(rawRunJson.diff.removed) ? rawRunJson.diff.removed : [];
+      papers = papers.map((p) => {
+        const isAdded = addedList.some((cand) => computePaperKey(cand) === p.paper_key || samePaperIdentity(p, cand));
+        const changedEntry = changedList.find(
+          (c) => samePaperIdentity(p, { identifiers: c.identifiers || {}, title: c.after?.title, year: c.after?.year })
+        );
+        return {
+          ...p,
+          diff_status: isAdded ? "added" : changedEntry ? "changed" : "unchanged",
+          diff_fields: changedEntry?.fields || []
+        };
+      });
+      if (removedList.length > 0) {
+        const enrichedRemoved = enrichPapersList(removedList, state, zoteroMatches, null, ctx).map((rp, idx) => ({
+          ...rp,
+          index: papers.length + idx + 1,
+          diff_status: "removed",
+          diff_fields: []
+        }));
+        papers = [...papers, ...enrichedRemoved];
+      }
+    }
+    const sourceStatuses = rawRunJson.source_status || rawRunJson.source_statuses || {};
+    const cmdName = rawRunJson.command || rawRunJson.action || (acquisitionJson ? "fetch_pdf" : "search");
+    const ai4sMode = rawRunJson.ai4scholar_mode || rawRunJson.query?.mode || "";
+    const sciverseMode = rawRunJson.sciverse_mode || rawRunJson.query?.mode || "";
+    const isWrappedSerperPayload = Boolean(resultsRaw && typeof resultsRaw === "object" && !Array.isArray(resultsRaw) && Array.isArray(resultsRaw.results));
+    const shouldIncludeRawResults =
+      isWrappedSerperPayload ||
+      cmdName === "serper" ||
+      (cmdName === "exa" && (rawRunJson.unconverted_result_count > 0 || papers.length === 0)) ||
+      (cmdName === "ai4scholar" && ai4sMode === "s2-snippets" && papers.length === 0) ||
+      (cmdName === "sciverse" && ["catalog", "schema-entities", "schema-in-paper"].includes(sciverseMode) && papers.length === 0);
+    const enrichedResults = shouldIncludeRawResults ? normalizeRawResults(resultsRaw, state, ctx) : [];
+
+    const normalizedCandidates = Array.isArray(rawRunJson.author_candidates)
+      ? rawRunJson.author_candidates.map((c) => {
+          const cleanAuthorId = String(c.author_id || "").replace(/^https?:\/\/openalex\.org\//i, "");
+          const wCount = c.works_count ?? c.paper_count ?? undefined;
+          const cCount = c.cited_by_count ?? c.citation_count ?? undefined;
+          return {
+            ...c,
+            author_id: cleanAuthorId,
+            works_count: wCount,
+            paper_count: wCount,
+            cited_by_count: cCount,
+            citation_count: cCount,
+            affiliations: normalizeAffiliationsList(c.affiliations)
+          };
+        })
+      : [];
+
+    const humanSummary = formatRunHumanSummary(rawRunJson, acquisitionJson, papers.length, countNormalizedResults(resultsRaw));
+
+    const runJson = {
+      ...rawRunJson,
+      ...(state.runExports?.[runId] ? { exported_save_dir: state.runExports[runId] } : {}),
+      command: cmdName,
+      action: cmdName,
+      timestamp: rawRunJson.created_at || rawRunJson.timestamp || acquisitionJson?.retrieved_at || null,
+      source_status: sourceStatuses,
+      source_statuses: sourceStatuses,
+      author_candidates: normalizedCandidates,
+      humanSummary
+    };
+
+    return {
+      runId,
+      runDir,
+      run: runJson,
+      papers,
+      results: enrichedResults,
+      summaryMd,
+      reportMd,
+      manifest: manifestJson,
+      fulltextSummary,
+      supplementaryManifest: supplManifest,
+      acquisition: acquisitionJson,
+      files,
+      deliverableFiles: files.filter((f) => f.isDeliverable)
+    };
+  }
+
+
+  const runSummaryCache = new Map();
+
+
+  function listRecentRuns(limit = 40) {
+    if (!existsSync(RUNS_DIR)) return [];
+    const dirEntries = [];
+    for (const e of readdirSync(RUNS_DIR, { withFileTypes: true })) {
+      if (!e.isDirectory() || e.name.startsWith(".")) continue;
+      try {
+        const dir = join(RUNS_DIR, e.name);
+        const st = statSync(dir);
+        dirEntries.push({ name: e.name, dir, mtimeMs: st.mtimeMs });
+      } catch {}
+    }
+    dirEntries.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    return dirEntries.slice(0, limit).map(({ name, dir, mtimeMs }) => {
+      const sig = [
+        mtimeMs,
+        fileStatSignature(join(dir, "run.json")),
+        fileStatSignature(join(dir, "acquisition.json")),
+        fileStatSignature(join(dir, "papers.json")),
+        fileStatSignature(join(dir, "results.json"))
+      ].join("|");
+      const cached = runSummaryCache.get(dir);
+      if (cached && cached.sig === sig) {
+        return cached.entry;
+      }
+      const runJson = readJsonSafe(join(dir, "run.json"), null);
+      const acqJson = readJsonSafe(join(dir, "acquisition.json"), null);
+      const papers = readJsonSafe(join(dir, "papers.json"), []);
+      const resultsRaw = readJsonSafe(join(dir, "results.json"), null);
+      const paperCount = Array.isArray(papers) ? papers.length : 0;
+      const resultCount = countNormalizedResults(resultsRaw);
+      const cmd = runJson?.command || runJson?.action || (acqJson ? "fetch_pdf" : "search");
+      const human = formatRunHumanSummary(runJson, acqJson, paperCount, resultCount);
+      const entry = {
+        runId: name,
+        runDir: dir,
+        mtimeMs,
+        timestamp: runJson?.created_at || runJson?.timestamp || acqJson?.retrieved_at || new Date(mtimeMs).toISOString(),
+        action: cmd,
+        modeLabel: human.modeLabel,
+        humanTitle: human.title,
+        humanSubtitle: human.subtitle,
+        status: runJson?.status || acqJson?.status || "unknown",
+        query: runJson?.query || acqJson?.requested_identity || {},
+        paperCount,
+        resultCount,
+        savedPath: acqJson?.saved_pdf_path || runJson?.exported_save_dir || null,
+        sourceStatuses: runJson?.source_status || runJson?.source_statuses || {}
+      };
+      runSummaryCache.set(dir, { sig, entry });
+      return entry;
+    });
+  }
+
+
+  function summarizeRunForModel(bundle) {
+    const lines = [];
+    const r = bundle.run || {};
+    const human = r.humanSummary || {};
+    lines.push(
+      `### 三木文献检索结果：${human.title || bundle.runId}`,
+      `- **检索模式**：${human.modeLabel || r.command || "search"} | **状态**：\`${r.status || "success"}\` | **论文数**：\`${bundle.papers?.length || 0}\` | **原始结果数**：\`${bundle.results?.length || 0}\``,
+      `- **批次 ID**：\`${bundle.runId}\`（归档路径：\`${bundle.runDir}\`）`
+    );
+    if (r.exported_save_dir) {
+      lines.push(`- **已同步保存至目录**：\`${r.exported_save_dir}\``);
+    }
+    const srcMap = r.source_status || r.source_statuses || {};
+    if (Object.keys(srcMap).length) {
+      const statusParts = Object.entries(srcMap).map(
+        ([k, v]) =>
+          `${k}: ${v.status}${v.error ? ` (${v.error})` : ""} [fetched=${v.fetched ?? 0}${v.truncated ? ", truncated" : ""}]${v.sort_scope === "retrieved_candidates" ? "（仅对已召回候选排序，并非全库排名）" : ""}`
+      );
+      lines.push(`- **数据源状态**：${statusParts.join(" | ")}`);
+    }
+    if (bundle.papers?.length) {
+      lines.push("", "#### 候选论文列表（可在右侧「三木文献检索」面板查看完整详情、下载 PDF 或加入收藏篮）：");
+      for (const p of bundle.papers.slice(0, 15)) {
+        const doi = p.identifiers?.doi?.[0];
+        const primaryLink = p.clickable_links?.[0]?.url;
+        const titleMd = primaryLink ? `[${p.title}](${primaryLink})` : p.title;
+        const authorsStr = (p.authors || [])
+          .slice(0, 3)
+          .map((a) => a.name)
+          .join(", ");
+        const rankBadges = p.venue_rank?.badges?.length ? ` | 等级: ${p.venue_rank.badges.join(" · ")}` : "";
+        lines.push(
+          `${p.index}. **${titleMd}** (${p.year || "n.d."}) — ${authorsStr || "Unknown"}${p.journal ? ` | *${p.journal}*` : ""}${rankBadges} | 进度: ${p.handoff_stage_label || p.handoff_stage}${doi ? ` | DOI: [${doi}](https://doi.org/${doi})` : ""}`
+        );
+      }
+    }
+    if (r.draw_result) {
+      const dr = r.draw_result;
+      lines.push("", `#### 🎨 AI4Scholar 科研绘图结果 (${dr.action})：`);
+      if (dr.imageUrl) lines.push(`- **图片链接**：${dr.imageUrl}`, "", `![科研配图](${dr.imageUrl})`);
+      if (dr.svgUrl) lines.push(`- **SVG 矢量链接**：${dr.svgUrl}`);
+      if (dr.pdfUrl) lines.push(`- **矢量 PDF 链接**：${dr.pdfUrl}`);
+      if (dr.pptxUrl) lines.push(`- **可编辑 PPTX 链接**：${dr.pptxUrl}`);
+      if (dr.savedFiles && Object.keys(dr.savedFiles).length) {
+        lines.push(`- **已下载本地文件**：\`${JSON.stringify(dr.savedFiles)}\``);
+      }
+      if (dr.optimizedPrompt) lines.push(`- **优化后 Prompt**：${dr.optimizedPrompt}`);
+      if (dr.critique) lines.push("", "#### 专家审稿意见：", dr.critique);
+    }
+    if (r.auto_cite_result) {
+      const ac = r.auto_cite_result;
+      lines.push("", "#### 📝 Auto-Cite 自动引文标注结果：", "", ac.annotatedText || "");
+      if (Array.isArray(ac.references) && ac.references.length) {
+        lines.push("", "#### 匹配参考文献：", ...ac.references.map((ref, idx) => `[${ref.number || idx + 1}] ${ref.formatted || ref.title}`));
+      }
+    }
+    if (r.credits_balance) {
+      const cb = r.credits_balance;
+      lines.push(
+        "",
+        `#### 💰 AI4Scholar 积分余额：可用 **${cb.total_available ?? 0}**（永久积分: ${cb.permanent ?? 0}，会员月度剩余: ${cb.member_monthly_remaining ?? 0}，当前 Key 累计消耗: ${cb.key_credits_used ?? 0}）`
+      );
+    }
+    if (r.gs_citations) {
+      const gc = r.gs_citations;
+      if (Array.isArray(gc.citations) && gc.citations.length) {
+        lines.push("", "#### 📋 Google Scholar 标准引用格式：");
+        for (const c of gc.citations) {
+          lines.push(`- **${c.title || "格式"}**：${c.snippet || ""}`);
+        }
+      }
+      if (Array.isArray(gc.links) && gc.links.length) {
+        lines.push(
+          "- **导出链接**：" + gc.links.map((l) => `[${l.name || "Link"}](${l.link})`).join(" | ")
+        );
+      }
+    }
+    if (r.sciverse_content) {
+      const sc = r.sciverse_content;
+      lines.push(
+        "",
+        `#### 📖 SciVerse 论文原文 Markdown 切片 (doc_id: \`${sc.doc_id}\`, offset: \`${sc.offset}\`, 返回字符: \`${sc.chars_returned}\`, 下一偏移: \`${sc.next_offset ?? "末尾"}\`)：`
+      );
+      if (Array.isArray(sc.downloaded_figures) && sc.downloaded_figures.length) {
+        lines.push(
+          `- **已提取下载原图 (${sc.downloaded_figures.length} 张)**：` +
+            sc.downloaded_figures.map((f) => `\`${f.saved_path || f.local_path}\``).join(", ")
+        );
+      }
+      if (sc.text) {
+        lines.push("", "```markdown", String(sc.text).slice(0, 2400) + (String(sc.text).length > 2400 ? "\n...(更多内容见 fulltext_excerpt.md 或右侧面板)" : ""), "```");
+      }
+    }
+    if (r.sciverse_materials && Array.isArray(r.sciverse_materials.items) && r.sciverse_materials.items.length) {
+      lines.push("", `#### 🧬 SciVerse Paper Schema 结构化研究材料包 (goal: \`${r.sciverse_materials.goal}\`)：`);
+      for (const mItem of r.sciverse_materials.items.slice(0, 5)) {
+        const sp = mItem.schema_paper || {};
+        lines.push(
+          `- **${sp.title || mItem.schema_id}** (\`${mItem.schema_id}\`, ${sp.year || "n.d."})`,
+          ...(sp.research_problem ? [`  - **研究问题**：${sp.research_problem}`] : []),
+          ...(sp.central_contribution ? [`  - **核心贡献**：${sp.central_contribution}`] : []),
+          ...(sp.headline_result ? [`  - **主要结果**：${sp.headline_result}`] : []),
+          `  - **结构对象 (Entities)**：${(mItem.entities || []).length} 项 | **逻辑关系 (Relations)**：${(mItem.relations || []).length} 条 | **结构证据 (Evidence)**：${(mItem.evidence || []).length} 条`
+        );
+      }
+    }
+    if (Array.isArray(r.sciverse_evidence) && r.sciverse_evidence.length) {
+      lines.push("", `#### 📐 SciVerse 结构化证据命中（共 ${r.sciverse_evidence.length} 条）：`);
+      for (const ev of r.sciverse_evidence.slice(0, 10)) {
+        lines.push(
+          `- **[${(ev.groups || []).join(",")}] \`${ev.key || "value"}\`** (${ev.paper_title || ev.schema_id})：${String(ev.value_text || "").slice(0, 220)}`
+        );
+      }
+    }
+    if (r.sciverse_in_paper && Array.isArray(r.sciverse_in_paper.segments) && r.sciverse_in_paper.segments.length) {
+      lines.push("", `#### 🔎 SciVerse 单篇正文段落检索 (\`${r.sciverse_in_paper.schema_id}\`, 共 ${r.sciverse_in_paper.segments.length} 段)：`);
+      for (const seg of r.sciverse_in_paper.segments.slice(0, 8)) {
+        lines.push(`- **${seg.marker || seg.paragraph_id}** (${(seg.section_path || []).join(" / ")})：${String(seg.text || "").slice(0, 240)}`);
+      }
+    }
+    if (bundle.results?.length && (!bundle.papers || bundle.papers.length === 0)) {
+      lines.push("", `#### 检索结果条目（共 ${bundle.results.length} 条）：`);
+      for (const item of bundle.results.slice(0, 15)) {
+        const title = item.title || item.id || "Result";
+        const link = item.link || item.url || "";
+        const metaParts = [
+          item.year ? `${item.year}` : "",
+          item.publicationInfo || item.publicationNumber || "",
+          item.citedBy !== undefined ? `被引:${item.citedBy}` : "",
+          item.extracted_dois?.length ? `DOI:${item.extracted_dois[0]}` : ""
+        ].filter(Boolean);
+        lines.push(
+          `${item.index}. ${link ? `**[${title}](${link})**` : `**${title}**`}${metaParts.length ? ` (${metaParts.join(" · ")})` : ""}${item.snippet ? `\n   > ${String(item.snippet).slice(0, 160)}` : ""}`
+        );
+      }
+    }
+    return lines.join("\n");
+  }
+
+
+  function findKnownPaperByAnyId(rawId, state) {
+    const normTarget = normalizeGraphNodeId(rawId);
+    const cleanRaw = String(rawId || "").trim().toLowerCase();
+    const matchPaper = (p) => {
+      if (!p) return false;
+      const pk = normalizeGraphNodeId(p.paper_key || computePaperKey(p));
+      if (pk && pk === normTarget) return true;
+      const ids = p.identifiers || {};
+      for (const d of ids.doi || []) {
+        if (`doi:${String(d).toLowerCase()}` === normTarget || String(d).toLowerCase() === cleanRaw) return true;
+      }
+      for (const oa of ids.openalex || []) {
+        const cleanOa = String(oa).replace(/^https?:\/\/openalex\.org\//i, "").toUpperCase();
+        if (`openalex:${cleanOa}` === normTarget) return true;
+      }
+      for (const s2 of ids.semantic_scholar || []) {
+        if (`s2:${String(s2).toLowerCase()}` === normTarget || String(s2).toLowerCase() === cleanRaw) return true;
+      }
+      for (const arx of ids.arxiv || []) {
+        if (`arxiv:${String(arx).toLowerCase()}` === normTarget || String(arx).toLowerCase() === cleanRaw) return true;
+      }
+      return false;
+    };
+
+    for (const bp of state?.basket || []) {
+      if (matchPaper(bp)) return bp;
+    }
+    const recent = listRecentRuns(18);
+    for (const rMeta of recent) {
+      const rPapers = readJsonSafe(join(RUNS_DIR, basename(rMeta.runId), "papers.json"), []);
+      if (Array.isArray(rPapers)) {
+        for (const rp of rPapers) {
+          if (matchPaper(rp)) return rp;
+        }
+      }
+    }
+    return null;
+  }
+
+  function resolveBestSeedForRelated(rawId, state) {
+    const clean = String(rawId || "").trim();
+    const known = findKnownPaperByAnyId(clean, state);
+    if (known) {
+      const doi = known.identifiers?.doi?.[0];
+      if (doi) return { resolvedId: String(doi), knownPaper: known };
+      const oa = known.identifiers?.openalex?.[0];
+      if (oa && /^s2:/i.test(clean)) {
+        return {
+          resolvedId: `openalex:${String(oa).replace(/^https?:\/\/openalex\.org\//i, "")}`,
+          knownPaper: known
+        };
+      }
+    }
+    return { resolvedId: clean, knownPaper: known };
+  }
+
+
+  // Only a validated bundle can become the active run. OA evidence, lineage and
+  // navigation commit together so another process cannot observe a partial update.
+  function commitRunNavigation(runId, preserveActiveRun, updateState, origin = null) {
+    updateStateTransaction(state => {
+      if (preserveActiveRun && state.lastRunId !== undefined && !updateState && !origin) return false;
+      updateState?.(state);
+      if (origin) recordRunLineage(state, runId, origin);
+      if (!preserveActiveRun) recordMainRunNavigation(state, runId);
+      else if (state.lastRunId === undefined) state.lastRunId = legacyMainRun(listRecentRuns(35), runId);
+    });
+  }
+  return { commitRunNavigation, findKnownPaperByAnyId, listRecentRuns, loadRunBundle, resolveBestSeedForRelated, summarizeRunForModel };
+})();
+
 // === module: src/mcp/doc2md-runner.mjs ===
 const __mod_src_mcp_doc2md_runner = (() => {
   const { getEffectiveConfig, redactSecrets } = __mod_src_mcp_config;
   const { sanitizeDoc2mdTitle } = __mod_src_mcp_doc2md_files;
-  const { activeDoc2mdJobs, assertResearchBuildSucceeded, autoGenerateBookChapters, buildLocalNativeRaw, collectDoc2mdOutputStats, loadDoc2mdJob, readDoc2mdLiveProgress, resolveDoc2mdJobDir, runDoc2mdPythonWithProgress, runStandaloneDoc2mdValidators, saveDoc2mdJob } = __mod_src_mcp_doc2md_jobs;
+  const { acquireJobLease, activeDoc2mdJobs, assertResearchBuildSucceeded, autoGenerateBookChapters, buildLocalNativeRaw, collectDoc2mdOutputStats, loadDoc2mdJob, readDoc2mdLiveProgress, resolveDoc2mdJobDir, runDoc2mdPythonWithProgress, runStandaloneDoc2mdValidators, saveDoc2mdJob } = __mod_src_mcp_doc2md_jobs;
   const { computePaperKey, normalizeDoi } = __mod_src_mcp_paper_identity;
   const { pythonFailure, runPython } = __mod_src_mcp_python_runner;
   const { prepareDocumentRuntime, resolveDoc2mdScriptsDir } = __mod_src_mcp_runtime_context;
@@ -5794,8 +6189,12 @@ const __mod_src_mcp_doc2md_runner = (() => {
 
 
   async function launchDoc2mdJob(jobId, { background, ...options }) {
+    const lease = acquireJobLease(jobId);
     activeDoc2mdJobs.add(jobId);
-    const completion = executeDoc2mdJob(jobId, options).finally(() => activeDoc2mdJobs.delete(jobId));
+    const completion = executeDoc2mdJob(jobId, options).finally(() => {
+      activeDoc2mdJobs.delete(jobId);
+      lease.release();
+    });
     if (!background) return completion;
 
     // Surface immediate preflight errors. Once the grace period expires, the
@@ -5820,7 +6219,7 @@ const __mod_src_mcp_panel_state = (() => {
   const { createEnrichContext, enrichPapersList } = __mod_src_mcp_papers_enrichment;
   const { commitRunNavigation, listRecentRuns, loadRunBundle, summarizeRunForModel } = __mod_src_mcp_runs;
   const { RUNS_DIR } = __mod_src_mcp_runtime_context;
-  const { legacyMainRun, loadState } = __mod_src_mcp_state;
+  const { legacyMainRun, loadState, projectRunLineage } = __mod_src_mcp_state;
   const { readJsonSafe } = __mod_src_mcp_storage;
   const { probeLocalZotero } = __mod_src_mcp_zotero;
   async function getFullPanelState(activeRunId = null) {
@@ -5923,6 +6322,10 @@ const __mod_src_mcp_panel_state = (() => {
       };
     }
 
+    const liveRunIds = new Set(recentRuns.map((r) => r.runId));
+    if (activeBundle?.runId) liveRunIds.add(activeBundle.runId);
+    const runLineage = projectRunLineage(state, liveRunIds);
+
     return {
       configStatus: eff.status,
       settings: {
@@ -5932,6 +6335,7 @@ const __mod_src_mcp_panel_state = (() => {
       activeRun: activeBundle,
       recentRuns,
       runNavHistory: navHistory.slice(-8),
+      runLineage,
       lastZoteroImport: state.lastZoteroImport || null,
       evidenceMap: slimEvidenceMap,
       zoteroImports: Object.keys(state.zoteroImports || {}),
@@ -5943,8 +6347,8 @@ const __mod_src_mcp_panel_state = (() => {
   }
 
 
-  async function completeRun(runId, { preserveActiveRun = false, updateState, papers } = {}) {
-    commitRunNavigation(runId, preserveActiveRun, updateState);
+  async function completeRun(runId, { preserveActiveRun = false, updateState, papers, origin = null } = {}) {
+    commitRunNavigation(runId, preserveActiveRun, updateState, origin);
     const structured = await getFullPanelState(preserveActiveRun ? null : runId);
     if (preserveActiveRun) {
       const raw = papers ?? readJsonSafe(join(RUNS_DIR, runId, "papers.json"), []);
@@ -5956,554 +6360,892 @@ const __mod_src_mcp_panel_state = (() => {
   return { completeRun, getFullPanelState };
 })();
 
-// === module: src/mcp/tools/search-tools.mjs ===
-const __mod_src_mcp_tools_search_tools = (() => {
+// === module: src/mcp/actions.mjs ===
+const __mod_src_mcp_actions = (() => {
   const { ensureSaveDir } = __mod_src_mcp_config;
-  const { completeRun, getFullPanelState } = __mod_src_mcp_panel_state;
-  const { computePaperKey, pickCompatibleSources } = __mod_src_mcp_paper_identity;
-  const { makeRunId, replaceRunFile, runFileEntry, runSearchBundle, verifiedRunHash } = __mod_src_mcp_python_runner;
-  const { commitRunNavigation, resolveBestSeedForRelated } = __mod_src_mcp_runs;
-  const { RUNS_DIR } = __mod_src_mcp_runtime_context;
-  const { loadState, updateStateTransaction } = __mod_src_mcp_state;
-  const { assertReadablePath, isWithin, makeSafeFileStem, readJsonSafe, resolveRunDir, uniqueDestination } = __mod_src_mcp_storage;
-  const SEARCH_TOOLS = [
-    {
-      name: "search_papers",
-      description:
-        "执行多源学术主题检索（支持 openalex、semantic-scholar、crossref 自由组合、年份范围过滤与单源候选预算 1..20），自动合并去重、核对 Zotero 本地库并同步到侧边栏面板。",
-      visibility: ["model", "app"],
-      inputSchema: {
-        $schema: "http://json-schema.org/draft-07/schema#",
-        type: "object",
-        properties: {
-          query: { type: "string", description: "英文学术检索词（建议保留化学式、反应名与核心术语）" },
-          sources: {
-            type: "array",
-            items: { type: "string", enum: ["openalex", "semantic-scholar", "crossref"] },
-            description: "选择的文献源列表，默认 ['openalex', 'semantic-scholar', 'crossref']"
-          },
-          limit: { type: "integer", minimum: 1, maximum: 20, default: 10 },
-          yearFrom: { type: "integer", description: "起始年份（如 2022）" },
-          yearTo: { type: "integer", description: "结束年份（如 2026）" },
-          sort: {
-            type: "string",
-            enum: ["relevance", "cited", "date"],
-            default: "relevance",
-            description: "可选。上游召回排序方式：relevance（默认相关性）、cited（历史高被引优先）、date（最新发表优先）"
-          }
-        },
-        required: ["query"]
-      },
-      execute: async (input) => {
-        const runId = makeRunId("search");
-        const outDir = join(RUNS_DIR, runId);
-        const srcs =
-          Array.isArray(input.sources) && input.sources.length
-            ? input.sources.join(",")
-            : "openalex,semantic-scholar,crossref";
-        const args = [
-          "search",
-          String(input.query).trim(),
-          "--sources",
-          srcs,
-          "--limit",
-          String(input.limit || 10),
-          "--out",
-          outDir
-        ];
-        if (input.yearFrom) args.push("--year-from", String(input.yearFrom));
-        if (input.yearTo) args.push("--year-to", String(input.yearTo));
-        if (input.sort && ["relevance", "cited", "date"].includes(input.sort) && input.sort !== "relevance") {
-          args.push("--sort", input.sort);
-        }
+  const { formatZoteroBasenameJs, inspectLocalDocumentFile, sanitizeDoc2mdTitle } = __mod_src_mcp_doc2md_files;
+  const { collectDoc2mdOutputStats, isDoc2mdJobActive, listRecentDoc2mdJobs, loadDoc2mdJob, resolveDoc2mdJobDir, runStandaloneDoc2mdValidators, saveDoc2mdJob, startKatexPreviewServer, stopKatexPreviewServer, withDoc2mdJobLock } = __mod_src_mcp_doc2md_jobs;
+  const { launchDoc2mdJob } = __mod_src_mcp_doc2md_runner;
+  const { getFullPanelState } = __mod_src_mcp_panel_state;
+  const { inspectPdfBufferNode, linkSavedPdf } = __mod_src_mcp_pdf_store;
+  const { makeRunId, runPython } = __mod_src_mcp_python_runner;
+  const { DOC2MD_JOBS_DIR, FETCH_PDF_PY, RUNS_DIR, prepareDocumentRuntime, resolveDoc2mdScriptsDir, resolveEnvPath } = __mod_src_mcp_runtime_context;
+  const { assertReadablePath, makeSafeFileStem, resolveWorkspacePath, uniqueDestination, writeJsonSafe } = __mod_src_mcp_storage;
+  const { ERROR_CODES, SanmuError } = __mod_src_shared_errors;
+  async function claimBrowserPdf(input = {}) {
+    const cleanDoi = input.doi ? String(input.doi).trim() : "";
+    const cleanTitle = input.title ? String(input.title).trim() : "";
+    const destDir = ensureSaveDir(input.saveDir);
+    const customDownloadDir = resolveEnvPath(process.env.SANMU_BROWSER_DOWNLOAD_DIR);
+    const scanDirs = [
+      ...(customDownloadDir ? [resolve(customDownloadDir)] : [join(homedir(), "Downloads")]),
+      destDir
+    ];
 
-        await runSearchBundle(args, outDir, "Search failed", { ranks: true });
-        return completeRun(runId);
-      }
-    },
-    {
-      name: "lookup_paper",
-      description:
-        "通过稳定标识符（DOI、openalex:W...、s2:...、pmid:...、pmcid:...、arxiv:...）精确核验单篇论文题录，支持可选期望标题核对（title_verified）。",
-      visibility: ["model", "app"],
-      inputSchema: {
-        $schema: "http://json-schema.org/draft-07/schema#",
-        type: "object",
-        properties: {
-          id: { type: "string", description: "论文稳定标识符，如 10.1002/adma.202313513 或 arxiv:2401.00001" },
-          title: { type: "string", description: "可选。期望匹配的完整论文标题，用于核验是否张冠李戴" },
-          sources: {
-            type: "array",
-            items: { type: "string", enum: ["openalex", "semantic-scholar", "crossref"] }
-          },
-          preserveActiveRun: {
-            type: "boolean",
-            description: "可选。设为 true 时保持当前主检索结果页不跳转，将本次结果作为子结果返回"
-          }
-        },
-        required: ["id"]
-      },
-      execute: async (input) => {
-        const cleanId = String(input.id).trim();
-        const runId = makeRunId("lookup");
-        const outDir = join(RUNS_DIR, runId);
-        const srcs =
-          Array.isArray(input.sources) && input.sources.length
-            ? input.sources.join(",")
-            : pickCompatibleSources(cleanId, true).join(",");
-        const args = ["lookup", cleanId, "--sources", srcs, "--out", outDir];
-        if (input.title && String(input.title).trim()) {
-          args.push("--title", String(input.title).trim());
-        }
-        await runSearchBundle(args, outDir, "Lookup failed", { ranks: true });
-        return completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
-      }
-    },
-    {
-      name: "explore_related",
-      description:
-        "从种子论文出发扩展引文网络：支持查询参考文献（references，向前溯源）、施引文献（citations，向后追踪最新工作）或相似推荐（recommendations，横向拓展）。",
-      visibility: ["model", "app"],
-      inputSchema: {
-        $schema: "http://json-schema.org/draft-07/schema#",
-        type: "object",
-        properties: {
-          id: { type: "string", description: "种子论文标识符（如 DOI、openalex:W...、s2:...）" },
-          relation: {
-            type: "string",
-            enum: ["references", "citations", "recommendations"],
-            default: "references"
-          },
-          sources: {
-            type: "array",
-            items: { type: "string", enum: ["openalex", "semantic-scholar"] }
-          },
-          limit: { type: "integer", minimum: 1, maximum: 20, default: 10 },
-          preserveActiveRun: {
-            type: "boolean",
-            description: "可选。设为 true 时在当前论文卡片内联展开关联文献，不顶掉当前主检索结果列表"
-          }
-        },
-        required: ["id"]
-      },
-      execute: async (input) => {
-        const state = loadState();
-        const rawId = String(input.id).trim();
-        const { resolvedId } = resolveBestSeedForRelated(rawId, state);
-        const cleanId = resolvedId || rawId;
-        const rel = input.relation || "references";
-        const runId = makeRunId(`rel-${rel}`);
-        const outDir = join(RUNS_DIR, runId);
-        const srcs =
-          Array.isArray(input.sources) && input.sources.length
-            ? input.sources.join(",")
-            : pickCompatibleSources(cleanId, false).join(",");
-        const args = [
-          "related",
-          cleanId,
-          "--relation",
-          rel,
-          "--sources",
-          srcs,
-          "--limit",
-          String(input.limit || 10),
-          "--out",
-          outDir
-        ];
-        await runSearchBundle(args, outDir, "Related exploration failed", { ranks: true });
-        return completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
-      }
-    },
-    {
-      name: "search_author",
-      description:
-        "学者消歧与作品追踪：支持 (1) 按姓名搜候选学者；(2) 通过 --from-paper 从种子论文直接锚定同名学者的稳定 ID；(3) 按已核准的 authorId 获取该学者的代表作。",
-      visibility: ["model", "app"],
-      inputSchema: {
-        $schema: "http://json-schema.org/draft-07/schema#",
-        type: "object",
-        properties: {
-          provider: {
-            type: "string",
-            enum: ["openalex", "semantic-scholar"],
-            default: "openalex"
-          },
-          query: { type: "string", description: "学者姓名（可选，配合 fromPaper 时作为姓名过滤）" },
-          authorId: { type: "string", description: "已核准的稳定学者 ID（如 OpenAlex 的 A... 或 S2 数字 ID）" },
-          fromPaper: { type: "string", description: "种子论文 DOI 或稳定 ID，从该论文作者列表直接锚定学者 ID" },
-          topic: {
-            type: "string",
-            description: "可选。课题关键词过滤（如 photocatalytic / single atom），用于同名学者消歧并筛选特定课题方向代表作"
-          },
-          sort: {
-            type: "string",
-            enum: ["cited", "date"],
-            description: "可选。拉取学者代表作时的排序方式：cited（高被引优先）或 date（最新发表优先）"
-          },
-          yearFrom: { type: "integer" },
-          yearTo: { type: "integer" },
-          limit: { type: "integer", minimum: 1, maximum: 20, default: 10 },
-          preserveActiveRun: {
-            type: "boolean",
-            description: "可选。设为 true 时在当前论文卡片内联展开学者代表作，不顶掉当前主检索结果列表"
-          }
-        },
-        required: ["provider"]
-      },
-      execute: async (input) => {
-        const runId = makeRunId("author");
-        const outDir = join(RUNS_DIR, runId);
-        const args = ["author"];
-        const hasAuthorId = Boolean(input.authorId && String(input.authorId).trim());
-        const hasFromPaper = Boolean(!hasAuthorId && input.fromPaper && String(input.fromPaper).trim());
-        if (!hasAuthorId && input.query && String(input.query).trim()) {
-          args.push(String(input.query).trim());
-        }
-        args.push("--provider", input.provider || "openalex", "--limit", String(input.limit || 10), "--out", outDir);
-        if (hasAuthorId) {
-          const cleanAid = String(input.authorId).trim().replace(/^https?:\/\/openalex\.org\//i, "");
-          args.push("--author-id", cleanAid);
-        } else if (hasFromPaper) {
-          args.push("--from-paper", String(input.fromPaper).trim());
-        }
-        if (input.topic && String(input.topic).trim()) {
-          args.push("--topic", String(input.topic).trim());
-        }
-        if (input.sort && ["cited", "date"].includes(input.sort)) {
-          args.push("--sort", input.sort);
-        }
-        if (input.yearFrom && (hasAuthorId || hasFromPaper)) args.push("--year-from", String(input.yearFrom));
-        if (input.yearTo && (hasAuthorId || hasFromPaper)) args.push("--year-to", String(input.yearTo));
+    const nowMs = Date.now();
+    const maxAgeMs = 30 * 60 * 1000;
+    const seenPaths = new Set();
+    const rawCandidates = [];
 
-        // Never retry a confirmed S2 author ID as an OpenAlex name search.
-        await runSearchBundle(args, outDir, "Author query failed", { ranks: true });
-        const { text, structured } = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
-        const targetBundle = structured.subRun || structured.activeRun;
-        const candidates = targetBundle?.run?.author_candidates || [];
-        return {
-          text: text +
-            (candidates.length
-              ? `\n\n#### 学者候选列表（共 ${candidates.length} 人）：\n` +
-                candidates
-                  .map(
-                    (c, i) =>
-                      `${i + 1}. **${c.name}** (\`${c.provider}:${c.author_id}\`) — 机构: ${(c.affiliations || []).join("; ") || "未注明"} | 作品数: ${c.works_count ?? "n/a"} | 被引: ${c.cited_by_count ?? "n/a"}`
-                  )
-                  .join("\n")
-              : ""),
-          structured
+    for (const dir of scanDirs) {
+      try {
+        if (!existsSync(dir) || !statSync(dir).isDirectory()) continue;
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          if (!entry.isFile() || extname(entry.name).toLowerCase() !== ".pdf") continue;
+          const fullPath = resolve(dir, entry.name);
+          if (seenPaths.has(fullPath)) continue;
+          seenPaths.add(fullPath);
+          const st = statSync(fullPath);
+          if (nowMs - st.mtimeMs <= maxAgeMs && st.size > 0 && st.size <= 120 * 1024 * 1024) {
+            rawCandidates.push({ fullPath, name: entry.name, mtimeMs: st.mtimeMs, size: st.size });
+          }
+        }
+      } catch {
+        // Ignore inaccessible directories
+      }
+    }
+
+    rawCandidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    const candidates = rawCandidates.slice(0, 10);
+    if (candidates.length === 0) {
+      throw new Error(
+        "未在系统下载目录 (Downloads) 或保存目录中发现最近 30 分钟内新下载的 PDF 文件。请先在浏览器中下载 PDF，完成后再点击「📥 认领浏览器刚下载的 PDF」。"
+      );
+    }
+
+    let selected = null;
+    const validCandidates = [];
+
+    for (const cand of candidates) {
+      let buf;
+      try {
+        buf = readFileSync(cand.fullPath);
+      } catch {
+        continue;
+      }
+      const nodeChecks = inspectPdfBufferNode(buf);
+      if (!nodeChecks) continue;
+
+      const sha256 = createHash("sha256").update(buf).digest("hex");
+      const pyArgs = ["--check-local", cand.fullPath];
+      if (cleanDoi) pyArgs.push("--doi", cleanDoi);
+      if (cleanTitle) pyArgs.push("--title", cleanTitle);
+      const pyRes = await runPython(FETCH_PDF_PY, pyArgs, 25000);
+      const pyIdentity = pyRes.exitCode === 0 ? pyRes.parsed?.identity : null;
+      // PDF metadata and later-page streams are not evidence about the first page.
+      const identity = { ...(pyIdentity || {}), status: pyIdentity?.status === "matched" ? "matched" : "needs_review" };
+
+      const enrichedCand = {
+        ...cand,
+        sha256,
+        checks: pyRes.parsed?.format_checks || nodeChecks,
+        identity,
+        hasConflictingDoi: Boolean(pyIdentity?.has_conflicting_doi)
+      };
+      validCandidates.push(enrichedCand);
+
+      if (identity.status === "matched") {
+        selected = enrichedCand;
+        break;
+      }
+    }
+
+    if (!selected) {
+      const recent3MinValid = validCandidates.filter(
+        (c) => nowMs - c.mtimeMs <= 3 * 60 * 1000 && !c.hasConflictingDoi
+      );
+      if (recent3MinValid.length === 1) {
+        selected = {
+          ...recent3MinValid[0],
+          identity: {
+            ...(recent3MinValid[0].identity || {}),
+            status: "needs_review",
+            reason: "claimed_unique_recent_download"
+          }
         };
       }
-    },
-    {
-      name: "search_epmc",
-      description:
-        "调用 Europe PMC 公开接口检索论文、预印本、撤稿/勘误记录，或按需下载补充材料（SI PDF 及高清原图压缩包）到指定保存目录。无需 API Key。",
-      visibility: ["model", "app"],
-      inputSchema: {
-        $schema: "http://json-schema.org/draft-07/schema#",
-        type: "object",
-        properties: {
-          query: { type: "string", description: "检索词，或 DOI / PMID / PMCID" },
-          id: { type: "string", description: "可选。显式指定 DOI、PMID 或 PMCID（如 PMC12710600）" },
-          limit: { type: "integer", minimum: 1, maximum: 20, default: 10 },
-          yearFrom: { type: "integer" },
-          yearTo: { type: "integer" },
-          sort: { type: "string", enum: ["relevance", "cited", "date"], default: "relevance" },
-          hasSuppl: { type: "boolean", description: "仅筛选含有补充材料 (SI) 的论文" },
-          openAccess: { type: "boolean", description: "仅筛选开放获取论文" },
-          hasData: { type: "boolean", description: "仅筛选含关联数据集的论文" },
-          preprints: { type: "boolean", description: "仅筛选预印本" },
-          hasFulltext: { type: "boolean", description: "仅筛选 Europe PMC 收录全文的论文" },
-          fetchMode: {
-            type: "string",
-            enum: ["none", "all", "xml", "suppl"],
-            default: "none",
-            description: "是否按需拉取补充材料包 (none/suppl/all/xml，默认 none)"
-          },
-          saveDir: {
-            type: "string",
-            description: "可选。当下载 SI 补充材料包时，同步保存到的目标文件夹路径（支持工作区相对路径或本地绝对路径）"
-          },
-          preserveActiveRun: {
-            type: "boolean",
-            description: "可选。设为 true 时保持当前主检索结果不跳转，仅在详情页按需抓取 SI 补充材料包"
+    }
+
+    if (!selected) {
+      throw new Error(
+        `已扫描最近 30 分钟内的 ${candidates.length} 个候选 PDF 文件，但未找到首屏匹配目标论文 DOI/标题的 PDF（且无最近 3 分钟内唯一新下载的无冲突 PDF）。请确认已在浏览器中完成目标文献下载。`
+      );
+    }
+
+    const runId = makeRunId("claim-pdf");
+    const outDir = join(RUNS_DIR, runId);
+    mkdirSync(outDir, { recursive: true });
+
+    const fileStem = makeSafeFileStem(input.year, input.title, input.doi || runId, input.doi || input.paperKey || "");
+    const shortSuffix = String(input.doi || input.paperKey || selected.sha256 || "")
+      .replace(/^(?:doi:|openalex:|s2:|pmid:|pmcid:|arxiv:)/i, "")
+      .replace(/^10\.\d{4,9}\//i, "")
+      .replace(/[^A-Za-z0-9_-]+/g, "")
+      .slice(-8);
+    const desiredFilename = shortSuffix && !fileStem.endsWith(`-${shortSuffix}`)
+      ? `${fileStem}-${shortSuffix}.pdf`
+      : `${fileStem}.pdf`;
+
+    let savedPdfPath;
+    if (resolve(dirname(selected.fullPath)) === resolve(destDir) && basename(selected.fullPath) === desiredFilename) {
+      savedPdfPath = selected.fullPath;
+    } else {
+      savedPdfPath = uniqueDestination(destDir, desiredFilename, shortSuffix || runId);
+      copyFileSync(selected.fullPath, savedPdfPath, fsConstants.COPYFILE_EXCL);
+    }
+    copyFileSync(savedPdfPath, join(outDir, "paper.pdf"));
+
+    const identityStatus = selected.identity?.status === "matched" ? "matched" : "needs_review";
+    const acq = {
+      schema_version: "1.0",
+      retrieved_at: new Date().toISOString(),
+      status: "file_obtained",
+      claimed_from_browser: true,
+      claimed_source_path: selected.fullPath,
+      saved_pdf_path: savedPdfPath,
+      saved_dir: destDir,
+      file: "paper.pdf",
+      sha256: selected.sha256,
+      format_checks: selected.checks,
+      identity: { ...(selected.identity || {}), status: identityStatus },
+      identity_status: identityStatus,
+      requested_identity: { doi: cleanDoi || null, title: cleanTitle || null },
+      read: false
+    };
+    writeJsonSafe(join(outDir, "acquisition.json"), acq);
+
+    const key = input.paperKey || (cleanDoi ? `doi:${cleanDoi.toLowerCase()}` : null);
+    linkSavedPdf(key, acq);
+
+    const panelState = await getFullPanelState();
+    return {
+      text: `📥 已成功认领浏览器刚下载的 PDF 并归档至：\`${savedPdfPath}\`\n- 首屏身份核验: \`${identityStatus}\`（原文件：\`${selected.name}\`）`,
+      structured: {
+        ...panelState,
+        lastDownload: {
+          runId,
+          outDir,
+          pdfPath: savedPdfPath,
+          savedDir: destDir,
+          claimedFrom: selected.fullPath,
+          identity_status: identityStatus,
+          acquisition: acq
+        }
+      }
+    };
+  }
+
+
+  async function startOrRunDoc2mdJob(input = {}) {
+    const mode = ["research", "slides", "book"].includes(input.mode) ? input.mode : "research";
+    const ocrEngine = ["mineru", "local_fast", "existing_raw"].includes(input.ocrEngine)
+      ? input.ocrEngine
+      : "mineru";
+
+    let pdfPath = input.pdfPath ? String(input.pdfPath).trim() : "";
+    let siPdfPath = input.siPdfPath ? String(input.siPdfPath).trim() : "";
+    let pptxPath = input.pptxPath ? String(input.pptxPath).trim() : "";
+    const rawDirectory = input.existingRawDir?.trim();
+    const existingRawDir = rawDirectory ? resolveWorkspacePath(rawDirectory) : null;
+
+    if (pdfPath) {
+      const info = inspectLocalDocumentFile(pdfPath);
+      if (!info || info.isDirectory) throw new Error(`未找到有效的主文档文件: ${pdfPath}`);
+      if (info.ext === ".pptx" && !pptxPath) {
+        pptxPath = info.path;
+        pdfPath = info.siblingPdfPath || "";
+      } else {
+        pdfPath = info.path;
+        if (mode === "slides" && !pptxPath && info.siblingPptxPath) {
+          pptxPath = info.siblingPptxPath;
+        }
+        if (mode === "research" && !siPdfPath && info.siblingSiPdfPath && input.autoDetectSi !== false) {
+          siPdfPath = info.siblingSiPdfPath;
+        }
+      }
+    }
+    if (pptxPath) {
+      const pInfo = inspectLocalDocumentFile(pptxPath);
+      if (!pInfo || pInfo.isDirectory) throw new Error(`未找到有效的 PPTX 课件文件: ${pptxPath}`);
+      pptxPath = pInfo.path;
+      if (!pdfPath && pInfo.siblingPdfPath) {
+        pdfPath = pInfo.siblingPdfPath;
+      }
+    }
+    if (siPdfPath) {
+      const sInfo = inspectLocalDocumentFile(siPdfPath);
+      if (!sInfo || sInfo.isDirectory) throw new Error(`未找到有效的补充材料 (SI) PDF 文件: ${siPdfPath}`);
+      siPdfPath = sInfo.path;
+    }
+
+    if (ocrEngine === "existing_raw") {
+      if (!existingRawDir) throw new Error("选择「复用已有 OCR 目录」时，请提供 existingRawDir 路径。");
+      assertReadablePath(existingRawDir);
+      if (!existsSync(existingRawDir)) throw new Error(`指定的 OCR 目录不存在: ${existingRawDir}`);
+    } else if (!pdfPath && !(mode === "slides" && pptxPath)) {
+      throw new Error("请先选择或提供要解析的本地 PDF（或课件 PPTX）文件路径。");
+    }
+
+    const baseSaveDir = ensureSaveDir(input.saveDir, "resolvedDoc2mdDir");
+    const primarySource = pdfPath || pptxPath || existingRawDir;
+    const fallbackStem = basename(primarySource, extname(primarySource)) || "document";
+    const metadata = input.metadata && typeof input.metadata === "object" ? input.metadata : {};
+
+    const maxSafeStemLen = Math.max(24, Math.min(84, Math.floor((236 - baseSaveDir.length - 16) / 2)));
+    let folderStem = input.outputFolderName ? sanitizeDoc2mdTitle(input.outputFolderName, maxSafeStemLen) : "";
+    if (!folderStem) {
+      if (mode === "research") {
+        folderStem = sanitizeDoc2mdTitle(formatZoteroBasenameJs(metadata, fallbackStem), maxSafeStemLen);
+      } else if (mode === "slides") {
+        folderStem = `${sanitizeDoc2mdTitle(metadata.title || fallbackStem, Math.max(20, maxSafeStemLen - 6))}-课件笔记`;
+      } else {
+        folderStem = `${sanitizeDoc2mdTitle(metadata.title || fallbackStem, Math.max(20, maxSafeStemLen - 5))}-知识库`;
+      }
+    }
+
+    const jobId = makeRunId(`doc2md-${mode}`);
+    let outDir = join(baseSaveDir, folderStem);
+    let priorJobToSeedStateFrom = null;
+    if (existsSync(outDir)) {
+      const recentJobs = listRecentDoc2mdJobs(50);
+      const matchingPriorJob = recentJobs.find((pj) => pj?.outDir && resolve(pj.outDir) === resolve(outDir)) || null;
+      const isSameSource = Boolean(
+        matchingPriorJob &&
+          ((pdfPath && matchingPriorJob.input?.pdfPath && resolve(matchingPriorJob.input.pdfPath) === resolve(pdfPath)) ||
+            (pptxPath && matchingPriorJob.input?.pptxPath && resolve(matchingPriorJob.input.pptxPath) === resolve(pptxPath)) ||
+            (existingRawDir &&
+              matchingPriorJob.input?.existingRawDir &&
+              resolve(matchingPriorJob.input.existingRawDir) === existingRawDir))
+      );
+      if (matchingPriorJob && (isSameSource || Boolean(input.outputFolderName))) {
+        priorJobToSeedStateFrom = matchingPriorJob;
+      } else if (!input.outputFolderName) {
+        outDir = uniqueDestination(baseSaveDir, folderStem, input.paperKey || metadata.doi || jobId);
+        folderStem = basename(outDir);
+      }
+    }
+    const siOutDir = mode === "research" && siPdfPath ? `${outDir} - SI` : null;
+
+    if (priorJobToSeedStateFrom) {
+      try {
+        const prevJobDir = resolveDoc2mdJobDir(priorJobToSeedStateFrom.jobId, false);
+        const nextJobDir = resolveDoc2mdJobDir(jobId, false);
+        for (const stateSub of ["state-main", "state-si"]) {
+          for (const stateFile of [".build-ownership.json", "build-report.json"]) {
+            const prevFile = join(prevJobDir, stateSub, stateFile);
+            if (existsSync(prevFile)) {
+              const nextStateSubDir = join(nextJobDir, stateSub);
+              mkdirSync(nextStateSubDir, { recursive: true });
+              copyFileSync(prevFile, join(nextStateSubDir, stateFile));
+            }
           }
         }
+      } catch {}
+    }
+
+    const displayTitle = metadata.title || fallbackStem;
+    saveDoc2mdJob(jobId, {
+      jobId,
+      mode,
+      ocrEngine,
+      title: displayTitle,
+      status: "running",
+      phase: "preflight",
+      phaseLabel: "🚀 正在预检源文件与初始化解析任务...",
+      createdAt: new Date().toISOString(),
+      outDir,
+      siOutDir,
+      saveDir: baseSaveDir,
+      input: {
+        mode,
+        ocrEngine,
+        pdfPath: pdfPath || null,
+        siPdfPath: siPdfPath || null,
+        pptxPath: pptxPath || null,
+        existingRawDir,
+        chaptersJsonPath: input.chaptersJsonPath ? resolveWorkspacePath(input.chaptersJsonPath) : null,
+        language: input.language || (mode === "research" ? "en" : "ch"),
+        autoRepairs: input.autoRepairs !== false,
+        keepTableImages: input.keepTableImages !== false,
+        agentIndex: Boolean(input.agentIndex),
+        readingOrder: input.readingOrder || "source",
+        chunkSize: Number(input.chunkSize) || 96,
+        bookSplitOnly: Boolean(input.bookSplitOnly),
+        saveDir: baseSaveDir,
+        outputFolderName: folderStem,
+        paperKey: input.paperKey || null,
+        zoteroItemKey: input.zoteroItemKey || null,
+        metadata
       },
-      execute: async (input) => {
-        const runId = makeRunId("epmc");
-        const outDir = join(RUNS_DIR, runId);
-        const args = ["epmc"];
-        if (input.query && String(input.query).trim()) args.push(String(input.query).trim());
-        if (input.id && String(input.id).trim()) args.push("--id", String(input.id).trim());
-        const fetchMode = input.fetchMode || "none";
-        args.push(
-          "--limit",
-          String(input.limit || 10),
-          "--sort",
-          input.sort || "relevance",
-          "--fetch",
-          fetchMode,
-          "--out",
-          outDir
+      progress: {
+        totalFiles: siPdfPath ? 2 : 1,
+        doneFiles: 0,
+        extractedPages: 0,
+        totalPages: 0,
+        canResume: false
+      },
+      stats: null,
+      error: null
+    });
+
+    const job = await launchDoc2mdJob(jobId, { background: input.async });
+    const panelState = await getFullPanelState();
+    if (input.async) {
+      return {
+        text:
+          job.status === "completed"
+            ? `✅ 文档《${job.title}》已完成解析并存入：\`${job.outDir}\`\n- 主 Markdown: \`${job.stats?.primaryMarkdownPath || job.outDir}\`\n- 提取高清图: ${job.stats?.totalImageCount || 0} 张 · 公式: ${job.stats?.formulaCount || 0} 处 (KaTeX校验: ${job.stats?.mathPassed ? "通过" : "含告警"})`
+            : `⏳ 已启动文档解析任务 \`${jobId}\`（${job.phaseLabel}），目标目录：\`${job.outDir}\`。`,
+        structured: {
+          ...panelState,
+          activeDoc2mdJob: job
+        }
+      };
+    }
+
+    return {
+      text:
+        job.status === "ocr_completed"
+          ? `✅ 教材《${job.title}》已完成切片与云端 OCR（预生成章节表：\`${job.chaptersDraftPath}\`）。可核对章节表后执行装配。`
+          : `✅ 文档《${job.title}》已完成 Markdown 解析与 KaTeX 校验！\n- 输出目录: \`${job.outDir}\`${job.siOutDir ? `\n- 补充材料 (SI) 目录: \`${job.siOutDir}\`` : ""}\n- 主文档: \`${job.stats?.primaryMarkdownPath || job.outDir}\`\n- 提取高清图片: ${job.stats?.totalImageCount || 0} 张 · 公式: ${job.stats?.formulaCount || 0} 处 (KaTeX校验: ${job.stats?.mathPassed ? "通过" : "存在告警"})`,
+      structured: {
+        ...panelState,
+        activeDoc2mdJob: job
+      }
+    };
+  }
+
+  async function manageDoc2mdAction(input = {}) {
+    const act = input.action || "status";
+    if (act === "doctor") {
+      const scriptsDir = resolveDoc2mdScriptsDir();
+      const res = await runPython(join(scriptsDir, "doctor.py"), ["--json"], 20000);
+      const panelState = await getFullPanelState();
+      return {
+        text: `文档解析环境自检 (${res.parsed?.status || "unknown"})：\n${(res.parsed?.checks || []).map((c) => `- [${c.status}] ${c.name}: ${c.detail}`).join("\n")}`,
+        structured: {
+          ...panelState,
+          doc2mdDoctor: res.parsed
+        }
+      };
+    }
+    if (act === "status") {
+      const job = input.jobId ? loadDoc2mdJob(input.jobId) : listRecentDoc2mdJobs(1)[0] || null;
+      const panelState = await getFullPanelState();
+      return {
+        text: job ? `解析任务 \`${job.jobId}\` 状态：${job.phaseLabel || job.status}` : "当前暂无文档解析任务。",
+        structured: {
+          ...panelState,
+          activeDoc2mdJob: job
+        }
+      };
+    }
+    if (act === "resume" || act === "rebuild") {
+      if (!input.jobId) throw new Error(`操作 ${act} 需要提供 jobId。`);
+      const cur = loadDoc2mdJob(input.jobId);
+      if (isDoc2mdJobActive(cur.jobId)) {
+        const panelState = await getFullPanelState();
+        return {
+          text: `任务 \`${cur.jobId}\` 正在后台运行中：${cur.phaseLabel}`,
+          structured: { ...panelState, activeDoc2mdJob: cur }
+        };
+      }
+      const job = await launchDoc2mdJob(cur.jobId, {
+        background: input.async,
+        rebuildOnly: act === "rebuild",
+        chaptersJsonPath: input.chaptersJsonPath || null,
+        repairsJsonPath: input.repairsJsonPath || null
+      });
+      const panelState = await getFullPanelState();
+      if (input.async) {
+        return {
+          text: `🔄 已启动${act === "rebuild" ? "重新装配与校验" : "断点续传"}任务 \`${cur.jobId}\`（${job.phaseLabel}）。`,
+          structured: { ...panelState, activeDoc2mdJob: job }
+        };
+      }
+      return {
+        text: `✅ 任务 \`${job.jobId}\` 已完成：${job.phaseLabel}\n- 输出目录：\`${job.outDir}\``,
+        structured: { ...panelState, activeDoc2mdJob: job }
+      };
+    }
+    if (act === "validate") {
+      await prepareDocumentRuntime();
+      const job = input.jobId ? loadDoc2mdJob(input.jobId) : null;
+      const targetOut = input.outDir ? resolveWorkspacePath(input.outDir) : job?.outDir;
+      if (!targetOut || !existsSync(targetOut)) {
+        throw new Error("未找到要校验的知识库输出目录。");
+      }
+      assertReadablePath(targetOut);
+      const scriptsDir = resolveDoc2mdScriptsDir();
+      const isTempValDir = !job;
+      const jobDir = job ? resolveDoc2mdJobDir(job.jobId, true) : mkdtempSync(join(DOC2MD_JOBS_DIR, ".val-"));
+      try {
+        const siOutDir = job?.siOutDir && existsSync(job.siOutDir) ? resolve(job.siOutDir) : null;
+        const resourceRoot = siOutDir ? dirname(targetOut) : null;
+        const mainReports = await runStandaloneDoc2mdValidators(
+          targetOut,
+          jobDir,
+          join(scriptsDir, "validate_output.py"),
+          join(scriptsDir, "extract_formulas.py"),
+          join(scriptsDir, "validate_math.cjs"),
+          resourceRoot,
+          ""
         );
-        if (input.yearFrom) args.push("--year-from", String(input.yearFrom));
-        if (input.yearTo) args.push("--year-to", String(input.yearTo));
-        if (input.hasSuppl) args.push("--has-suppl");
-        if (input.openAccess) args.push("--open-access");
-        if (input.hasData) args.push("--has-data");
-        if (input.preprints) args.push("--preprints");
-        if (input.hasFulltext) args.push("--has-fulltext");
-
-        await runSearchBundle(args, outDir, "Europe PMC query failed", { ranks: true, timeoutMs: 240000 });
-
-        // Only copy extracted SI supplementary files (never copy fulltext.xml into user's save directory)
-        let exportedSaveDir = null;
-        if (fetchMode !== "none") {
-          const supplSrcDir = join(outDir, "supplementary");
-          const hasSuppl = existsSync(supplSrcDir) && statSync(supplSrcDir).isDirectory();
-          if (hasSuppl) {
-            const baseSaveDir = ensureSaveDir(input.saveDir);
-            const papers = readJsonSafe(join(outDir, "papers.json"), []);
-            const firstPaper = papers[0] || {};
-            const folderName = `${makeSafeFileStem(firstPaper.year, firstPaper.title, input.id || input.query || runId)}_EPMC`;
-            exportedSaveDir = uniqueDestination(baseSaveDir, folderName);
-            mkdirSync(exportedSaveDir, { recursive: true });
-            const rootReal = realpathSync(supplSrcDir);
-            const copySupplTree = (src, dst) => {
-              if (!isWithin(rootReal, realpathSync(src))) throw new Error("补充材料中存在越界文件链接，已停止保存。");
-              assertReadablePath(src);
-              mkdirSync(dst, { recursive: true });
-              for (const entry of readdirSync(src, { withFileTypes: true })) {
-                const from = join(src, entry.name);
-                const to = join(dst, entry.name);
-                if (entry.isSymbolicLink()) throw new Error("补充材料中存在文件链接，已停止保存。");
-                if (entry.isDirectory()) copySupplTree(from, to);
-                else if (entry.isFile()) {
-                  assertReadablePath(from);
-                  copyFileSync(from, to, fsConstants.COPYFILE_EXCL);
-                } else throw new Error("补充材料中存在不支持的文件类型，已停止保存。");
-              }
-            };
-            copySupplTree(supplSrcDir, join(exportedSaveDir, "supplementary"));
-            const copiedSupplFiles = [];
-            const collectSupplFiles = (dir) => {
-              for (const entry of readdirSync(dir, { withFileTypes: true })) {
-                const full = join(dir, entry.name);
-                if (entry.isDirectory()) collectSupplFiles(full);
-                else if (entry.isFile()) copiedSupplFiles.push(full);
-              }
-            };
-            collectSupplFiles(join(exportedSaveDir, "supplementary"));
-            const firstKey = firstPaper.paper_key || (firstPaper.title || firstPaper.identifiers ? computePaperKey(firstPaper) : null);
-            updateStateTransaction((exportState) => {
-              exportState.runExports = { ...(exportState.runExports || {}), [runId]: exportedSaveDir };
-              if (firstKey) {
-                const prevEv = exportState.evidenceMap[firstKey] || {};
-                exportState.evidenceMap[firstKey] = {
-                  ...prevEv,
-                  epmc_saved_dir: join(exportedSaveDir, "supplementary"),
-                  epmc_suppl_files: copiedSupplFiles,
-                  updatedAt: new Date().toISOString()
-                };
+        let siReports = null;
+        if (siOutDir) {
+          siReports = await runStandaloneDoc2mdValidators(
+            siOutDir,
+            jobDir,
+            join(scriptsDir, "validate_output.py"),
+            join(scriptsDir, "extract_formulas.py"),
+            join(scriptsDir, "validate_math.cjs"),
+            dirname(targetOut),
+            "si-"
+          );
+        }
+        const stats = collectDoc2mdOutputStats(
+          targetOut,
+          siOutDir,
+          null,
+          jobDir,
+          null,
+          {
+            ...mainReports,
+            ...(siReports
+              ? {
+                  siValidateOutputPath: siReports.validateOutputPath,
+                  siFormulasPath: siReports.formulasPath,
+                  siMathReportPath: siReports.mathReportPath
+                }
+              : {})
+          }
+        );
+        let updatedJob = job;
+        if (job) {
+          updatedJob = saveDoc2mdJob(job.jobId, { ...job, stats });
+        }
+        const panelState = await getFullPanelState();
+        return {
+          text: `🔍 校验完成（\`${targetOut}\`）：Markdown ${stats.markdownCount} 份 · 图片 ${stats.totalImageCount} 张 · 公式 ${stats.formulaCount} 处（结构校验: ${stats.outputValidationPassed ? "通过" : "未通过"} · KaTeX: ${stats.mathPassed ? "100% 通过" : `${stats.mathErrors} 处报错`}）`,
+          structured: { ...panelState, activeDoc2mdJob: updatedJob, validationStats: stats }
+        };
+      } finally {
+        if (isTempValDir && existsSync(jobDir)) {
+          rmSync(jobDir, { recursive: true, force: true });
+        }
+      }
+    }
+    if (act === "preview") {
+      const job = input.jobId ? loadDoc2mdJob(input.jobId) : null;
+      const targetOut = input.outDir || job?.outDir;
+      if (!targetOut) throw new Error("请提供要预览的知识库目录 (outDir) 或任务 ID (jobId)。");
+      const prev = await startKatexPreviewServer(targetOut, input.port || 8766, input.openInBrowser !== false);
+      const panelState = await getFullPanelState();
+      return {
+        text: `🌐 KaTeX 本地渲染预览服务已就绪：[${prev.url}](${prev.url})（目录：\`${prev.outDir}\`）`,
+        structured: { ...panelState, previewServer: prev, activeDoc2mdJob: job ? loadDoc2mdJob(job.jobId) : null }
+      };
+    }
+    if (act === "stop_preview") {
+      const job = input.jobId ? loadDoc2mdJob(input.jobId) : null;
+      const targetOut = input.outDir || job?.outDir || null;
+      if (job && !targetOut) throw new Error("此任务没有可停止预览的输出目录。");
+      const count = stopKatexPreviewServer(targetOut);
+      const panelState = await getFullPanelState();
+      return {
+        text: `⏹ 已停止 ${count} 个本地 KaTeX 预览服务。`,
+        structured: { ...panelState, stoppedPreviews: count }
+      };
+    }
+    if (act === "delete") {
+      if (!input.jobId) throw new Error("删除解析任务需要提供 jobId。");
+      const jobDir = resolveDoc2mdJobDir(input.jobId, true);
+      withDoc2mdJobLock(input.jobId, () => {
+        if (isDoc2mdJobActive(input.jobId)) {
+          throw new SanmuError("解析任务正在运行，完成后才能删除记录。", {
+            kind: ERROR_CODES.JOB_ACTIVE,
+            retryable: true
+          });
+        }
+        rmSync(jobDir, { recursive: true, force: true });
+      });
+      const panelState = await getFullPanelState();
+      return {
+        text: `🗑 已移除解析任务记录 \`${input.jobId}\`（已产出的知识库 Markdown 文件保持不变）。`,
+        structured: { ...panelState, deletedDoc2mdJobId: input.jobId }
+      };
+    }
+    if (act === "clear_all") {
+      let count = 0;
+      if (existsSync(DOC2MD_JOBS_DIR)) {
+        for (const d of readdirSync(DOC2MD_JOBS_DIR, { withFileTypes: true })) {
+          if (!d.isDirectory() || d.name.startsWith(".")) continue;
+          try {
+            withDoc2mdJobLock(d.name, () => {
+              if (!isDoc2mdJobActive(d.name)) {
+                rmSync(join(DOC2MD_JOBS_DIR, d.name), { recursive: true, force: true });
+                count++;
               }
             });
+          } catch {}
+        }
+      }
+      const panelState = await getFullPanelState();
+      return {
+        text: `🧹 已清空 ${count} 条历史解析任务记录（已产出的知识库 Markdown 文件保持不变）。`,
+        structured: { ...panelState, clearedDoc2mdCount: count }
+      };
+    }
+    throw new Error(`未知的 manage_doc2md 操作: ${act}`);
+  }
+  return { claimBrowserPdf, manageDoc2mdAction, startOrRunDoc2mdJob };
+})();
+
+// === module: src/mcp/tools/core-tools.mjs ===
+const __mod_src_mcp_tools_core_tools = (() => {
+  const { ensureSaveDir, savePanelConfig } = __mod_src_mcp_config;
+  const { completeRun, getFullPanelState } = __mod_src_mcp_panel_state;
+  const { makeRunId, pythonFailure, runPython, runSearchBundle } = __mod_src_mcp_python_runner;
+  const { summarizeRunForModel } = __mod_src_mcp_runs;
+  const { PAPER_SEARCH_PY, RUNS_DIR, ensureBrowserPanel, resolveEnvPath, workspaceRoot } = __mod_src_mcp_runtime_context;
+  const { loadState, pruneRunLineage, recordMainRunNavigation, updateStateTransaction } = __mod_src_mcp_state;
+  const { assertReadablePath, copyTextToSystemClipboard, isAbsolutePath, isWithin, openFileInSystem, resolveRunDir, resolveWorkspacePath } = __mod_src_mcp_storage;
+  const { invalidateZoteroProbeCache, probeLocalZotero } = __mod_src_mcp_zotero;
+  const { CHANNEL_BY_FIELD } = __mod_src_shared_contracts;
+  const CORE_TOOLS = [
+    {
+      name: "open_panel",
+      description:
+        "打开「三木文献检索 (Sanmu Paper Search)」工作台，查看检索、关系图谱、收藏篮、API 配置和文档解析。支持原生侧栏；终端宿主返回本机浏览器工作台链接。",
+      visibility: ["model", "app"],
+      inputSchema: {
+        $schema: "http://json-schema.org/draft-07/schema#",
+        type: "object",
+        properties: {
+          runId: {
+            type: "string",
+            description: "可选。指定要在面板中打开展示的历史运行批次 ID。"
           }
         }
-
-        const { text, structured } = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
+      },
+      execute: async (input) => {
+        const panelState = await getFullPanelState(input?.runId);
+        const nativeHarness = process.env.SANMU_HOST === "dsh";
+        const portableHost = resolveEnvPath(process.env.SANMU_HOST) && !["zcode", "dsh"].includes(process.env.SANMU_HOST);
+        const panel = portableHost && process.env.SANMU_PANEL_WORKER !== "1" ? await ensureBrowserPanel() : null;
         return {
-          text: text +
-            (exportedSaveDir ? `\n\n✅ SI 补充材料包已自动保存至目录：\`${exportedSaveDir}\`` : ""),
-          structured: { ...structured, exportedSaveDir }
+          text: panel
+            ? `三木科研工作台已就绪，请在本机浏览器打开：${panel.url}\n${panelState.activeRun ? summarizeRunForModel(panelState.activeRun) : "可使用完整检索、关系图谱、收藏篮、API 配置和文档解析功能。"}`
+            : panelState.activeRun
+              ? summarizeRunForModel(panelState.activeRun)
+              : nativeHarness ? "三木文献检索已就绪。点击当前对话标题栏的「三木文献检索」，或从右侧栏的添加页打开工作台。"
+                : "三木文献检索工作台已就绪。可选择文献源、配置 API 或直接发起检索。",
+          structured: { ...panelState, ...(nativeHarness ? { nativePanel: { kind: "sanmu-paper-search", title: "三木文献检索" } } : {}), ...(panel ? { panelUrl: panel.url } : {}) }
         };
       }
     },
     {
-      name: "search_exa",
+      name: "doctor_status",
       description:
-        "使用 Exa 进行自然语言语义学术补搜（固定 category: publication），适合用一段话描述实验现象、反应机理或性能指标来寻找相关论文。需配置 EXA_API_KEY。",
+        "运行三木文献检索环境与 API 凭证自检（doctor），检查 OpenAlex、Semantic Scholar、Crossref、Europe PMC、Exa、Serper 及本机 Zotero 状态，仅返回布尔配置状态与来源通道，不泄露密钥值。",
       visibility: ["model", "app"],
       inputSchema: {
         $schema: "http://json-schema.org/draft-07/schema#",
         type: "object",
+        properties: {}
+      },
+      execute: async () => {
+        const pyRes = await runPython(PAPER_SEARCH_PY, ["doctor"]);
+        if (pyRes.exitCode !== 0 || pyRes.parsed?.status === "failed") throw new Error(pythonFailure(pyRes, "Python 环境自检失败"));
+        const zoteroProbe = await probeLocalZotero([]);
+        const panelState = await getFullPanelState();
+        const summary = {
+          doctor: pyRes.parsed,
+          channels: panelState.configStatus,
+          zoteroOnline: zoteroProbe.zoteroOnline,
+          settings: panelState.settings
+        };
+        return {
+          text: `环境自检完成：Python 支持=${Boolean(pyRes.parsed?.python_supported)}，Zotero 本地在线=${zoteroProbe.zoteroOnline}。\n凭证通道状态：${JSON.stringify(panelState.configStatus, null, 2)}`,
+          structured: { ...panelState, doctorReport: summary }
+        };
+      }
+    },
+    {
+      name: "copy_clipboard",
+      description: "将文本写入本机系统剪贴板（供面板 UI 在沙箱受限环境下直接复制参考文献、DOI 或文件内容）。",
+      visibility: ["app"],
+      inputSchema: {
+        $schema: "http://json-schema.org/draft-07/schema#",
+        type: "object",
         properties: {
-          query: { type: "string", description: "自然语言检索描述" },
-          type: { type: "string", enum: ["auto", "lite"], default: "auto" },
-          limit: { type: "integer", minimum: 1, maximum: 20, default: 5 },
-          yearFrom: { type: "integer" },
-          yearTo: { type: "integer" },
-          textChars: { type: "integer", minimum: 0, maximum: 10000, default: 3000 }
+          text: { type: "string", description: "要复制到系统剪贴板的文本内容" }
         },
-        required: ["query"]
+        required: ["text"]
       },
       execute: async (input) => {
-        const runId = makeRunId("exa");
-        const outDir = join(RUNS_DIR, runId);
-        const args = [
-          "exa",
-          String(input.query).trim(),
-          "--type",
-          input.type || "auto",
-          "--limit",
-          String(input.limit || 5),
-          "--text-chars",
-          String(input.textChars ?? 3000),
-          "--out",
-          outDir
-        ];
-        if (input.yearFrom) args.push("--year-from", String(input.yearFrom));
-        if (input.yearTo) args.push("--year-to", String(input.yearTo));
-
-        await runSearchBundle(args, outDir, "Exa search failed", { ranks: true });
-        return completeRun(runId);
-      }
-    },
-    {
-      name: "search_serper",
-      description:
-        "使用 Serper 接口执行 Google Scholar（学术）、Patents（专利）、Search（网页）或 Webpage（页面正文提取）补搜。需配置 SERPER_API_KEY。",
-      visibility: ["model", "app"],
-      inputSchema: {
-        $schema: "http://json-schema.org/draft-07/schema#",
-        type: "object",
-        properties: {
-          query: { type: "string", description: "检索词（webpage 模式下可为空并传 url）" },
-          type: {
-            type: "string",
-            enum: [
-              "scholar",
-              "patents",
-              "search",
-              "webpage"
-            ],
-            default: "scholar"
-          },
-          url: { type: "string", description: "当 type 为 webpage 时的目标公开网页 URL" },
-          params: {
-            type: "object",
-            description: "路由专用参数。支持共享 CLI 对当前学术/专利/网页 type 允许的参数。不要与 query/url/year/page 重复。",
-            properties: {
-              gl: { type: "string" }, hl: { type: "string" },
-              sortBy: { type: "string", enum: ["mostRelevant", "newest", "highestRating", "lowestRating"] },
-              topicId: { type: "string" }, nextPageToken: { type: "string" }
-            }
-          },
-          limit: { type: "integer", minimum: 1, maximum: 20, default: 10 },
-          page: { type: "integer", minimum: 1, maximum: 100 },
-          pages: { type: "integer", minimum: 1, maximum: 3, default: 1 },
-          yearFrom: { type: "integer", description: "仅 scholar 模式支持" },
-          yearTo: { type: "integer", description: "仅 scholar 模式支持" }
-        }
-      },
-      execute: async (input) => {
-        const mode = input.type || "scholar";
-        const runId = makeRunId(`serper-${mode}`);
-        const outDir = join(RUNS_DIR, runId);
-        const args = ["serper"];
-        if (input.query && String(input.query).trim()) args.push(String(input.query).trim());
-        args.push(
-          "--type",
-          mode,
-          "--limit",
-          String(input.limit || 10),
-          "--pages",
-          String(input.pages || 1),
-          "--out",
-          outDir
-        );
-        if (input.url && String(input.url).trim()) args.push("--url", String(input.url).trim());
-        if (input.params) args.push("--params", JSON.stringify(input.params));
-        if (input.page) args.push("--page", String(input.page));
-        if (mode === "scholar" && input.yearFrom) args.push("--year-from", String(input.yearFrom));
-        if (mode === "scholar" && input.yearTo) args.push("--year-to", String(input.yearTo));
-
-        await runSearchBundle(args, outDir, "Serper search failed");
-        return completeRun(runId);
-      }
-    },
-    {
-      name: "lookup_venue_rank",
-      description:
-        "调用 easyScholar 接口查询学术期刊或会议的等级分区（中科院升级版分区、TOP标记、JCR Q1-Q4、SCI 影响因子、5年IF、CCF A-C、EI、CSSCI、北大核心及中科院预警名单），或为当前检索批次自动补全期刊分区。需配置 EASYSCHOLAR_SECRET_KEY。",
-      visibility: ["model", "app"],
-      inputSchema: {
-        $schema: "http://json-schema.org/draft-07/schema#",
-        type: "object",
-        properties: {
-          venues: {
-            type: "array",
-            items: { type: "string" },
-            description: "要查询的期刊或会议名称列表（如 ['Advanced Materials', 'ACS Catalysis', 'CVPR']）"
-          },
-          runId: {
-            type: "string",
-            description: "可选。传入历史批次 ID，自动为该批次内所有论文补全期刊等级与分区"
-          },
-          preserveActiveRun: {
-            type: "boolean",
-            description: "设为 true 时仅更新缓存和卡片分区徽章，不切换当前主检索结果视图"
-          }
-        }
-      },
-      execute: async (input) => {
-        const initialState = loadState();
-        const targetRun = input?.runId || (!input?.venues?.length ? initialState.lastRunId : null);
-        const venuesList = Array.isArray(input?.venues)
-          ? input.venues.map((v) => String(v || "").trim()).filter(Boolean)
-          : [];
-        if (!venuesList.length && !targetRun) {
-          throw new Error("请提供至少一个期刊/会议名称（venues）或指定要补全分区的批次 ID（runId）。");
-        }
-        const runId = makeRunId("rank");
-        const outDir = join(RUNS_DIR, runId);
-        const args = ["rank", ...venuesList.slice(0, 20)];
-        let sourceHash = null;
-        if (targetRun) {
-          const dir = resolveRunDir(targetRun);
-          const path = join(dir, "papers.json");
-          // A venues-only lookup with no papers has no writeback target.
-          if (readJsonSafe(path, [])?.length) {
-            const manifest = readJsonSafe(join(dir, "manifest.json"), null);
-            sourceHash = verifiedRunHash(path, runFileEntry(manifest, "papers.json"));
-          }
-          args.push("--run", dir);
-        }
-        args.push("--out", outDir);
-        await runSearchBundle(args, outDir, "easyScholar rank lookup failed", { timeoutMs: 90000 });
-
-        // If targetRun was enriched, also update its papers.json in place so activeRun reflects the new venue_rank immediately
-        if (targetRun) {
-          const enrichedPapers = readJsonSafe(join(outDir, "papers.json"), []);
-          if (Array.isArray(enrichedPapers) && enrichedPapers.length > 0) {
-            replaceRunFile(resolveRunDir(targetRun), "papers.json", enrichedPapers, sourceHash);
-          }
-        }
-        const preserve = input?.preserveActiveRun !== undefined ? Boolean(input.preserveActiveRun) : Boolean(targetRun);
-        // Rank enrichment refreshes the target in place. It has no sub-run payload.
-        commitRunNavigation(runId, preserve);
-        const panelState = await getFullPanelState(preserve ? null : runId);
-        const rankResults = readJsonSafe(join(outDir, "results.json"), []);
-        const lines = ["### 🏆 easyScholar 期刊/会议等级查询结果："];
-        for (const r of Array.isArray(rankResults) ? rankResults : []) {
-          if (r?.found && r?.venue_rank) {
-            lines.push(`- **${r.venue}**：${(r.venue_rank.badges || []).join(" · ")} — ${r.venue_rank.summary || ""}`);
-          } else if (r?.venue) {
-            lines.push(`- **${r.venue}**：未匹配到等级记录${r.error ? ` (${r.error})` : ""}`);
-          }
-        }
-        if (targetRun) {
-          lines.push(`- 已同步更新批次 \`${targetRun}\` 及本地期刊等级缓存。`);
+        const ok = copyTextToSystemClipboard(input?.text || "");
+        if (!ok) {
+          throw new Error("系统剪贴板写入失败，请手动选中文本按 Ctrl+C 复制。");
         }
         return {
-          text: lines.join("\n"),
-          structured: { ...panelState, venueRanks: rankResults }
+          text: "已复制到系统剪贴板。",
+          structured: { copied: true }
+        };
+      }
+    },
+    {
+      name: "save_config",
+      description:
+        "在插件私有数据区保存或更新 API 凭证（OpenAlex、Semantic Scholar、Exa、Serper、Polite Pool 邮箱）及默认保存/导出路径配置，保存后无需重启立即生效。",
+      visibility: ["app"],
+      inputSchema: {
+        $schema: "http://json-schema.org/draft-07/schema#",
+        type: "object",
+        properties: {
+          ...Object.fromEntries(Array.from(CHANNEL_BY_FIELD.keys(), field => [field, { type: "string" }])),
+          zoteroUrl: { type: "string" },
+          exportSubdir: { type: "string" },
+          doc2mdSubdir: { type: "string" },
+          defaultSources: { type: "array", items: { type: "string" } },
+          defaultLimit: { type: "integer", minimum: 1, maximum: 20 },
+          clearKeys: { type: "array", items: { type: "string" } }
+        }
+      },
+      execute: async (input) => {
+        savePanelConfig(input || {});
+        invalidateZoteroProbeCache();
+        const panelState = await getFullPanelState();
+        return {
+          text: "配置已更新并立即生效。",
+          structured: panelState
+        };
+      }
+    },
+    {
+      name: "manage_runs",
+      description:
+        "管理与操作历史检索批次：支持切换查看指定批次（load）、删除指定历史记录（delete）、一键清空全部历史记录（clear_all）、多批次合并去重（merge）以及前后批次增量对比（diff）。",
+      visibility: ["model", "app"],
+      inputSchema: {
+        $schema: "http://json-schema.org/draft-07/schema#",
+        type: "object",
+        properties: {
+          operation: {
+            type: "string",
+            enum: ["load", "delete", "clear_all", "merge", "diff"],
+            default: "load"
+          },
+          runId: { type: "string", description: "当 operation=load / delete 时的批次 ID" },
+          runIds: {
+            type: "array",
+            items: { type: "string" },
+            description: "当 operation=merge 或批量 delete 时传入多个批次 ID"
+          },
+          beforeRunId: { type: "string", description: "当 operation=diff 时的旧批次 ID" },
+          afterRunId: { type: "string", description: "当 operation=diff 时的新批次 ID" },
+          zoteroJsonPath: { type: "string", description: "可选。merge 时附带的本地 Zotero 导出 JSON 路径" }
+        },
+        required: ["operation"]
+      },
+      execute: async (input) => {
+        const op = input.operation || "load";
+        if (op === "load") {
+          if (input.runId) {
+            resolveRunDir(input.runId);
+            updateStateTransaction((state) => {
+              recordMainRunNavigation(state, input.runId);
+            });
+          } else {
+            loadState();
+          }
+          const panelState = await getFullPanelState(input.runId);
+          return {
+            text: panelState.activeRun ? summarizeRunForModel(panelState.activeRun) : "未找到指定批次。",
+            structured: panelState
+          };
+        }
+        if (op === "delete") {
+          const targets = [...new Set([
+            ...(input.runId ? [input.runId] : []),
+            ...(Array.isArray(input.runIds) ? input.runIds : [])
+          ])];
+          if (!targets.length) throw new Error("请指定要删除的批次 ID。");
+          const directories = targets.map((id) => resolveRunDir(id, false));
+          let deletedCount = 0;
+          for (const dir of directories) {
+            if (existsSync(dir)) {
+              rmSync(dir, { recursive: true, force: true });
+              deletedCount++;
+            }
+          }
+          updateStateTransaction((state) => {
+            state.runNavHistory = (state.runNavHistory || []).filter((id) => !targets.includes(id));
+            pruneRunLineage(state, targets);
+            if (state.lastRunId && targets.includes(state.lastRunId)) {
+              state.lastRunId = state.runNavHistory.at(-1) ?? null;
+            }
+          });
+          const panelState = await getFullPanelState();
+          return {
+            text: `已删除 ${deletedCount} 条历史记录。`,
+            structured: { ...panelState, deletedCount }
+          };
+        }
+        if (op === "clear_all") {
+          let deletedCount = 0;
+          if (existsSync(RUNS_DIR)) {
+            for (const entry of readdirSync(RUNS_DIR, { withFileTypes: true })) {
+              if (entry.isDirectory()) {
+                rmSync(join(RUNS_DIR, entry.name), { recursive: true, force: true });
+                deletedCount++;
+              }
+            }
+          }
+          updateStateTransaction((state) => {
+            state.lastRunId = null;
+            state.runNavHistory = [];
+            state.runLineage = {};
+          });
+          const panelState = await getFullPanelState();
+          return {
+            text: `已清空全部 ${deletedCount} 条搜索历史记录（收藏篮中的文献已保留）。`,
+            structured: { ...panelState, deletedCount }
+          };
+        }
+        if (op === "merge") {
+          const ids = [...new Set(input.runIds || [])].map((id) => resolveRunDir(id));
+          if (ids.length < 1) throw new Error("请至少选择一条记录进行合并");
+          const runId = makeRunId("merged");
+          const outDir = join(RUNS_DIR, runId);
+          const args = ["merge", ...ids, "--out", outDir];
+          if (input.zoteroJsonPath) args.push("--zotero", resolveWorkspacePath(input.zoteroJsonPath));
+          await runSearchBundle(args, outDir, "Merge failed");
+          return completeRun(runId);
+        }
+        if (op === "diff") {
+          if (!input.beforeRunId || !input.afterRunId) {
+            throw new Error("请选择两条历史记录进行对比");
+          }
+          const runId = makeRunId("diff");
+          const outDir = join(RUNS_DIR, runId);
+          const args = [
+            "diff",
+            resolveRunDir(input.beforeRunId),
+            resolveRunDir(input.afterRunId),
+            "--out",
+            outDir
+          ];
+          await runSearchBundle(args, outDir, "Diff failed");
+          return completeRun(runId);
+        }
+        throw new Error(`Unsupported operation: ${op}`);
+      }
+    },
+    {
+      name: "read_run_file",
+      description:
+        "读取或在本机默认程序/资源管理器中打开指定文件或保存目录。文本默认每次读取 12000 字符；长文件按返回的 nextOffset 继续读取，避免整篇内容占满上下文。",
+      visibility: ["model", "app"],
+      inputSchema: {
+        $schema: "http://json-schema.org/draft-07/schema#",
+        type: "object",
+        properties: {
+          runId: { type: "string" },
+          relativePath: { type: "string", description: "批次目录内的相对路径，或已保存的本地文件/文件夹路径" },
+          offset: { type: "integer", minimum: 0, default: 0, description: "文本起始字符偏移；续读使用上次返回的 nextOffset" },
+          maxChars: { type: "integer", minimum: 1, maximum: 120000, default: 12000, description: "本次最多读取的字符数，默认 12000" },
+          openInSystem: {
+            type: "boolean",
+            description: "是否直接用本机系统默认阅读器/资源管理器打开该文件或目录"
+          }
+        },
+        required: ["relativePath"]
+      },
+      execute: async (input) => {
+        let target;
+        const rawRel = String(input.relativePath || "").trim();
+        if (input.runId === "__custom_dir__") {
+          target = ensureSaveDir(rawRel);
+        } else if (isAbsolutePath(rawRel)) {
+          target = resolve(rawRel);
+        } else if (input.runId && input.runId !== "local") {
+          const runDir = resolveRunDir(input.runId);
+          target = rawRel === "." ? runDir : resolve(runDir, rawRel);
+          if (!isWithin(runDir, target) || (existsSync(target) && !isWithin(realpathSync(runDir), realpathSync(target)))) {
+            throw new Error("文件路径不能越出指定批次目录。");
+          }
+        } else {
+          target = resolve(workspaceRoot(), rawRel);
+          if (!isWithin(workspaceRoot(), target)) throw new Error("相对文件路径不能越出工作区；请提供明确的本地绝对路径。");
+        }
+
+        assertReadablePath(target);
+        if (!existsSync(target)) {
+          throw new Error(`未找到目标文件或目录: ${target}`);
+        }
+        if (input.openInSystem) {
+          const opened = openFileInSystem(target);
+          return {
+            text: opened ? `已在本机打开：\`${target}\`` : `无法自动打开，路径：\`${target}\``,
+            structured: {
+              runId: input.runId,
+              relativePath: input.relativePath,
+              fullPath: target,
+              openedInSystem: opened
+            }
+          };
+        }
+        const st = statSync(target);
+        if (st.isDirectory()) {
+          const entries = readdirSync(target);
+          return {
+            text: `文件夹 \`${target}\`（共 ${entries.length} 项）`,
+            structured: {
+              runId: input.runId,
+              relativePath: input.relativePath,
+              fullPath: target,
+              size: 0,
+              isText: true,
+              content: `目录路径: ${target}\n包含文件:\n${entries.map((e) => `- ${e}`).join("\n")}`
+            }
+          };
+        }
+        const ext = extname(target).toLowerCase();
+        const isText = [".json", ".md", ".xml", ".txt", ".csv", ".html", ".bib", ".ris"].includes(ext);
+        let content = "";
+        let truncated = false;
+        const offset = input.offset ?? 0;
+        let totalChars = 0;
+        let nextOffset = null;
+        if (isText) {
+          const raw = readFileSync(target, "utf8");
+          totalChars = raw.length;
+          content = raw.slice(offset, offset + (input.maxChars ?? 12000));
+          truncated = offset + content.length < totalChars;
+          if (truncated) nextOffset = offset + content.length;
+        } else {
+          content = `[文件: ${basename(target)}, 大小=${st.size.toLocaleString()} 字节]\n本地保存路径: ${target}\n可点击上方「🖥 用本机默认程序打开」直接查看此文件。`;
+        }
+        return {
+          text: (truncated || offset > 0 ? `文本范围 ${Math.min(offset, totalChars)}–${Math.min(offset + content.length, totalChars)} / ${totalChars} 字符；${truncated ? `续读请传 offset=${nextOffset}` : "已读至末尾"}。\n\n` : "") + content,
+          structured: {
+            runId: input.runId,
+            relativePath: input.relativePath,
+            fullPath: target,
+            size: st.size,
+            isText,
+            truncated,
+            offset,
+            totalChars,
+            nextOffset,
+            content
+          }
         };
       }
     }
   ];
-  return { SEARCH_TOOLS };
+  return { CORE_TOOLS };
 })();
 
 // === module: src/mcp/tools/extended-tools.mjs ===
@@ -6514,7 +7256,7 @@ const __mod_src_mcp_tools_extended_tools = (() => {
   const { makeRunId, replaceRunFile, runSearchBundle } = __mod_src_mcp_python_runner;
   const { findKnownPaperByAnyId } = __mod_src_mcp_runs;
   const { RUNS_DIR, workspaceRoot } = __mod_src_mcp_runtime_context;
-  const { loadState, updateStateTransaction } = __mod_src_mcp_state;
+  const { loadState, sanitizeLineageOrigin, updateStateTransaction } = __mod_src_mcp_state;
   const { assertReadablePath, isAbsolutePath, makeSafeFileStem, readJsonSafe, uniqueDestination } = __mod_src_mcp_storage;
   const EXTENDED_TOOLS = [
     {
@@ -6586,7 +7328,20 @@ const __mod_src_mcp_tools_extended_tools = (() => {
           country: { type: "string", description: "专利国家/地区代码，逗号分隔，如 CN,US,EP,WO,JP" },
           inventor: { type: "string", description: "专利发明人过滤" },
           assignee: { type: "string", description: "专利申请人/机构过滤" },
-          preserveActiveRun: { type: "boolean" }
+          preserveActiveRun: { type: "boolean" },
+          parentRunId: {
+            type: "string",
+            description: "可选。发起本次扩展查询的父批次 ID，用于持久化检索路径树"
+          },
+          originMeta: {
+            type: "object",
+            properties: {
+              label: { type: "string" },
+              title: { type: "string" },
+              provider: { type: "string" }
+            },
+            additionalProperties: false
+          }
         }
       },
       execute: async (input) => {
@@ -6625,7 +7380,10 @@ const __mod_src_mcp_tools_extended_tools = (() => {
 
         await runSearchBundle(args, outDir, `AI4Scholar (${mode}) failed`, { ranks: true });
 
-        const result = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun || mode === "credits" });
+        const origin = input?.parentRunId
+          ? sanitizeLineageOrigin({ parentId: input.parentRunId, ...(input.originMeta || {}) })
+          : null;
+        const result = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun || mode === "credits", origin });
         if (result.structured.subRun) {
           result.structured.creditsBalance = result.structured.subRun.run?.credits_balance || null;
         }
@@ -7169,1097 +7927,591 @@ const __mod_src_mcp_tools_extended_tools = (() => {
   return { EXTENDED_TOOLS };
 })();
 
-// === module: src/mcp/actions.mjs ===
-const __mod_src_mcp_actions = (() => {
+// === module: src/mcp/tools/search-tools.mjs ===
+const __mod_src_mcp_tools_search_tools = (() => {
   const { ensureSaveDir } = __mod_src_mcp_config;
-  const { formatZoteroBasenameJs, inspectLocalDocumentFile, sanitizeDoc2mdTitle } = __mod_src_mcp_doc2md_files;
-  const { activeDoc2mdJobs, collectDoc2mdOutputStats, listRecentDoc2mdJobs, loadDoc2mdJob, resolveDoc2mdJobDir, runStandaloneDoc2mdValidators, saveDoc2mdJob, startKatexPreviewServer, stopKatexPreviewServer } = __mod_src_mcp_doc2md_jobs;
-  const { launchDoc2mdJob } = __mod_src_mcp_doc2md_runner;
-  const { getFullPanelState } = __mod_src_mcp_panel_state;
-  const { inspectPdfBufferNode, linkSavedPdf } = __mod_src_mcp_pdf_store;
-  const { makeRunId, runPython } = __mod_src_mcp_python_runner;
-  const { DOC2MD_JOBS_DIR, FETCH_PDF_PY, RUNS_DIR, prepareDocumentRuntime, resolveDoc2mdScriptsDir, resolveEnvPath } = __mod_src_mcp_runtime_context;
-  const { assertReadablePath, makeSafeFileStem, resolveWorkspacePath, uniqueDestination, writeJsonSafe } = __mod_src_mcp_storage;
-  async function claimBrowserPdf(input = {}) {
-    const cleanDoi = input.doi ? String(input.doi).trim() : "";
-    const cleanTitle = input.title ? String(input.title).trim() : "";
-    const destDir = ensureSaveDir(input.saveDir);
-    const customDownloadDir = resolveEnvPath(process.env.SANMU_BROWSER_DOWNLOAD_DIR);
-    const scanDirs = [
-      ...(customDownloadDir ? [resolve(customDownloadDir)] : [join(homedir(), "Downloads")]),
-      destDir
-    ];
-
-    const nowMs = Date.now();
-    const maxAgeMs = 30 * 60 * 1000;
-    const seenPaths = new Set();
-    const rawCandidates = [];
-
-    for (const dir of scanDirs) {
-      try {
-        if (!existsSync(dir) || !statSync(dir).isDirectory()) continue;
-        for (const entry of readdirSync(dir, { withFileTypes: true })) {
-          if (!entry.isFile() || extname(entry.name).toLowerCase() !== ".pdf") continue;
-          const fullPath = resolve(dir, entry.name);
-          if (seenPaths.has(fullPath)) continue;
-          seenPaths.add(fullPath);
-          const st = statSync(fullPath);
-          if (nowMs - st.mtimeMs <= maxAgeMs && st.size > 0 && st.size <= 120 * 1024 * 1024) {
-            rawCandidates.push({ fullPath, name: entry.name, mtimeMs: st.mtimeMs, size: st.size });
-          }
-        }
-      } catch {
-        // Ignore inaccessible directories
-      }
-    }
-
-    rawCandidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
-    const candidates = rawCandidates.slice(0, 10);
-    if (candidates.length === 0) {
-      throw new Error(
-        "未在系统下载目录 (Downloads) 或保存目录中发现最近 30 分钟内新下载的 PDF 文件。请先在浏览器中下载 PDF，完成后再点击「📥 认领浏览器刚下载的 PDF」。"
-      );
-    }
-
-    let selected = null;
-    const validCandidates = [];
-
-    for (const cand of candidates) {
-      let buf;
-      try {
-        buf = readFileSync(cand.fullPath);
-      } catch {
-        continue;
-      }
-      const nodeChecks = inspectPdfBufferNode(buf);
-      if (!nodeChecks) continue;
-
-      const sha256 = createHash("sha256").update(buf).digest("hex");
-      const pyArgs = ["--check-local", cand.fullPath];
-      if (cleanDoi) pyArgs.push("--doi", cleanDoi);
-      if (cleanTitle) pyArgs.push("--title", cleanTitle);
-      const pyRes = await runPython(FETCH_PDF_PY, pyArgs, 25000);
-      const pyIdentity = pyRes.exitCode === 0 ? pyRes.parsed?.identity : null;
-      // PDF metadata and later-page streams are not evidence about the first page.
-      const identity = { ...(pyIdentity || {}), status: pyIdentity?.status === "matched" ? "matched" : "needs_review" };
-
-      const enrichedCand = {
-        ...cand,
-        sha256,
-        checks: pyRes.parsed?.format_checks || nodeChecks,
-        identity,
-        hasConflictingDoi: Boolean(pyIdentity?.has_conflicting_doi)
-      };
-      validCandidates.push(enrichedCand);
-
-      if (identity.status === "matched") {
-        selected = enrichedCand;
-        break;
-      }
-    }
-
-    if (!selected) {
-      const recent3MinValid = validCandidates.filter(
-        (c) => nowMs - c.mtimeMs <= 3 * 60 * 1000 && !c.hasConflictingDoi
-      );
-      if (recent3MinValid.length === 1) {
-        selected = {
-          ...recent3MinValid[0],
-          identity: {
-            ...(recent3MinValid[0].identity || {}),
-            status: "needs_review",
-            reason: "claimed_unique_recent_download"
-          }
-        };
-      }
-    }
-
-    if (!selected) {
-      throw new Error(
-        `已扫描最近 30 分钟内的 ${candidates.length} 个候选 PDF 文件，但未找到首屏匹配目标论文 DOI/标题的 PDF（且无最近 3 分钟内唯一新下载的无冲突 PDF）。请确认已在浏览器中完成目标文献下载。`
-      );
-    }
-
-    const runId = makeRunId("claim-pdf");
-    const outDir = join(RUNS_DIR, runId);
-    mkdirSync(outDir, { recursive: true });
-
-    const fileStem = makeSafeFileStem(input.year, input.title, input.doi || runId, input.doi || input.paperKey || "");
-    const shortSuffix = String(input.doi || input.paperKey || selected.sha256 || "")
-      .replace(/^(?:doi:|openalex:|s2:|pmid:|pmcid:|arxiv:)/i, "")
-      .replace(/^10\.\d{4,9}\//i, "")
-      .replace(/[^A-Za-z0-9_-]+/g, "")
-      .slice(-8);
-    const desiredFilename = shortSuffix && !fileStem.endsWith(`-${shortSuffix}`)
-      ? `${fileStem}-${shortSuffix}.pdf`
-      : `${fileStem}.pdf`;
-
-    let savedPdfPath;
-    if (resolve(dirname(selected.fullPath)) === resolve(destDir) && basename(selected.fullPath) === desiredFilename) {
-      savedPdfPath = selected.fullPath;
-    } else {
-      savedPdfPath = uniqueDestination(destDir, desiredFilename, shortSuffix || runId);
-      copyFileSync(selected.fullPath, savedPdfPath, fsConstants.COPYFILE_EXCL);
-    }
-    copyFileSync(savedPdfPath, join(outDir, "paper.pdf"));
-
-    const identityStatus = selected.identity?.status === "matched" ? "matched" : "needs_review";
-    const acq = {
-      schema_version: "1.0",
-      retrieved_at: new Date().toISOString(),
-      status: "file_obtained",
-      claimed_from_browser: true,
-      claimed_source_path: selected.fullPath,
-      saved_pdf_path: savedPdfPath,
-      saved_dir: destDir,
-      file: "paper.pdf",
-      sha256: selected.sha256,
-      format_checks: selected.checks,
-      identity: { ...(selected.identity || {}), status: identityStatus },
-      identity_status: identityStatus,
-      requested_identity: { doi: cleanDoi || null, title: cleanTitle || null },
-      read: false
-    };
-    writeJsonSafe(join(outDir, "acquisition.json"), acq);
-
-    const key = input.paperKey || (cleanDoi ? `doi:${cleanDoi.toLowerCase()}` : null);
-    linkSavedPdf(key, acq);
-
-    const panelState = await getFullPanelState();
-    return {
-      text: `📥 已成功认领浏览器刚下载的 PDF 并归档至：\`${savedPdfPath}\`\n- 首屏身份核验: \`${identityStatus}\`（原文件：\`${selected.name}\`）`,
-      structured: {
-        ...panelState,
-        lastDownload: {
-          runId,
-          outDir,
-          pdfPath: savedPdfPath,
-          savedDir: destDir,
-          claimedFrom: selected.fullPath,
-          identity_status: identityStatus,
-          acquisition: acq
-        }
-      }
-    };
-  }
-
-
-  async function startOrRunDoc2mdJob(input = {}) {
-    const mode = ["research", "slides", "book"].includes(input.mode) ? input.mode : "research";
-    const ocrEngine = ["mineru", "local_fast", "existing_raw"].includes(input.ocrEngine)
-      ? input.ocrEngine
-      : "mineru";
-
-    let pdfPath = input.pdfPath ? String(input.pdfPath).trim() : "";
-    let siPdfPath = input.siPdfPath ? String(input.siPdfPath).trim() : "";
-    let pptxPath = input.pptxPath ? String(input.pptxPath).trim() : "";
-    const rawDirectory = input.existingRawDir?.trim();
-    const existingRawDir = rawDirectory ? resolveWorkspacePath(rawDirectory) : null;
-
-    if (pdfPath) {
-      const info = inspectLocalDocumentFile(pdfPath);
-      if (!info || info.isDirectory) throw new Error(`未找到有效的主文档文件: ${pdfPath}`);
-      if (info.ext === ".pptx" && !pptxPath) {
-        pptxPath = info.path;
-        pdfPath = info.siblingPdfPath || "";
-      } else {
-        pdfPath = info.path;
-        if (mode === "slides" && !pptxPath && info.siblingPptxPath) {
-          pptxPath = info.siblingPptxPath;
-        }
-        if (mode === "research" && !siPdfPath && info.siblingSiPdfPath && input.autoDetectSi !== false) {
-          siPdfPath = info.siblingSiPdfPath;
-        }
-      }
-    }
-    if (pptxPath) {
-      const pInfo = inspectLocalDocumentFile(pptxPath);
-      if (!pInfo || pInfo.isDirectory) throw new Error(`未找到有效的 PPTX 课件文件: ${pptxPath}`);
-      pptxPath = pInfo.path;
-      if (!pdfPath && pInfo.siblingPdfPath) {
-        pdfPath = pInfo.siblingPdfPath;
-      }
-    }
-    if (siPdfPath) {
-      const sInfo = inspectLocalDocumentFile(siPdfPath);
-      if (!sInfo || sInfo.isDirectory) throw new Error(`未找到有效的补充材料 (SI) PDF 文件: ${siPdfPath}`);
-      siPdfPath = sInfo.path;
-    }
-
-    if (ocrEngine === "existing_raw") {
-      if (!existingRawDir) throw new Error("选择「复用已有 OCR 目录」时，请提供 existingRawDir 路径。");
-      assertReadablePath(existingRawDir);
-      if (!existsSync(existingRawDir)) throw new Error(`指定的 OCR 目录不存在: ${existingRawDir}`);
-    } else if (!pdfPath && !(mode === "slides" && pptxPath)) {
-      throw new Error("请先选择或提供要解析的本地 PDF（或课件 PPTX）文件路径。");
-    }
-
-    const baseSaveDir = ensureSaveDir(input.saveDir, "resolvedDoc2mdDir");
-    const primarySource = pdfPath || pptxPath || existingRawDir;
-    const fallbackStem = basename(primarySource, extname(primarySource)) || "document";
-    const metadata = input.metadata && typeof input.metadata === "object" ? input.metadata : {};
-
-    const maxSafeStemLen = Math.max(24, Math.min(84, Math.floor((236 - baseSaveDir.length - 16) / 2)));
-    let folderStem = input.outputFolderName ? sanitizeDoc2mdTitle(input.outputFolderName, maxSafeStemLen) : "";
-    if (!folderStem) {
-      if (mode === "research") {
-        folderStem = sanitizeDoc2mdTitle(formatZoteroBasenameJs(metadata, fallbackStem), maxSafeStemLen);
-      } else if (mode === "slides") {
-        folderStem = `${sanitizeDoc2mdTitle(metadata.title || fallbackStem, Math.max(20, maxSafeStemLen - 6))}-课件笔记`;
-      } else {
-        folderStem = `${sanitizeDoc2mdTitle(metadata.title || fallbackStem, Math.max(20, maxSafeStemLen - 5))}-知识库`;
-      }
-    }
-
-    const jobId = makeRunId(`doc2md-${mode}`);
-    let outDir = join(baseSaveDir, folderStem);
-    let priorJobToSeedStateFrom = null;
-    if (existsSync(outDir)) {
-      const recentJobs = listRecentDoc2mdJobs(50);
-      const matchingPriorJob = recentJobs.find((pj) => pj?.outDir && resolve(pj.outDir) === resolve(outDir)) || null;
-      const isSameSource = Boolean(
-        matchingPriorJob &&
-          ((pdfPath && matchingPriorJob.input?.pdfPath && resolve(matchingPriorJob.input.pdfPath) === resolve(pdfPath)) ||
-            (pptxPath && matchingPriorJob.input?.pptxPath && resolve(matchingPriorJob.input.pptxPath) === resolve(pptxPath)) ||
-            (existingRawDir &&
-              matchingPriorJob.input?.existingRawDir &&
-              resolve(matchingPriorJob.input.existingRawDir) === existingRawDir))
-      );
-      if (matchingPriorJob && (isSameSource || Boolean(input.outputFolderName))) {
-        priorJobToSeedStateFrom = matchingPriorJob;
-      } else if (!input.outputFolderName) {
-        outDir = uniqueDestination(baseSaveDir, folderStem, input.paperKey || metadata.doi || jobId);
-        folderStem = basename(outDir);
-      }
-    }
-    const siOutDir = mode === "research" && siPdfPath ? `${outDir} - SI` : null;
-
-    if (priorJobToSeedStateFrom) {
-      try {
-        const prevJobDir = resolveDoc2mdJobDir(priorJobToSeedStateFrom.jobId, false);
-        const nextJobDir = resolveDoc2mdJobDir(jobId, false);
-        for (const stateSub of ["state-main", "state-si"]) {
-          for (const stateFile of [".build-ownership.json", "build-report.json"]) {
-            const prevFile = join(prevJobDir, stateSub, stateFile);
-            if (existsSync(prevFile)) {
-              const nextStateSubDir = join(nextJobDir, stateSub);
-              mkdirSync(nextStateSubDir, { recursive: true });
-              copyFileSync(prevFile, join(nextStateSubDir, stateFile));
-            }
-          }
-        }
-      } catch {}
-    }
-
-    const displayTitle = metadata.title || fallbackStem;
-    saveDoc2mdJob(jobId, {
-      jobId,
-      mode,
-      ocrEngine,
-      title: displayTitle,
-      status: "running",
-      phase: "preflight",
-      phaseLabel: "🚀 正在预检源文件与初始化解析任务...",
-      createdAt: new Date().toISOString(),
-      outDir,
-      siOutDir,
-      saveDir: baseSaveDir,
-      input: {
-        mode,
-        ocrEngine,
-        pdfPath: pdfPath || null,
-        siPdfPath: siPdfPath || null,
-        pptxPath: pptxPath || null,
-        existingRawDir,
-        chaptersJsonPath: input.chaptersJsonPath ? resolveWorkspacePath(input.chaptersJsonPath) : null,
-        language: input.language || (mode === "research" ? "en" : "ch"),
-        autoRepairs: input.autoRepairs !== false,
-        keepTableImages: input.keepTableImages !== false,
-        agentIndex: Boolean(input.agentIndex),
-        readingOrder: input.readingOrder || "source",
-        chunkSize: Number(input.chunkSize) || 96,
-        bookSplitOnly: Boolean(input.bookSplitOnly),
-        saveDir: baseSaveDir,
-        outputFolderName: folderStem,
-        paperKey: input.paperKey || null,
-        zoteroItemKey: input.zoteroItemKey || null,
-        metadata
-      },
-      progress: {
-        totalFiles: siPdfPath ? 2 : 1,
-        doneFiles: 0,
-        extractedPages: 0,
-        totalPages: 0,
-        canResume: false
-      },
-      stats: null,
-      error: null
-    });
-
-    const job = await launchDoc2mdJob(jobId, { background: input.async });
-    const panelState = await getFullPanelState();
-    if (input.async) {
-      return {
-        text:
-          job.status === "completed"
-            ? `✅ 文档《${job.title}》已完成解析并存入：\`${job.outDir}\`\n- 主 Markdown: \`${job.stats?.primaryMarkdownPath || job.outDir}\`\n- 提取高清图: ${job.stats?.totalImageCount || 0} 张 · 公式: ${job.stats?.formulaCount || 0} 处 (KaTeX校验: ${job.stats?.mathPassed ? "通过" : "含告警"})`
-            : `⏳ 已启动文档解析任务 \`${jobId}\`（${job.phaseLabel}），目标目录：\`${job.outDir}\`。`,
-        structured: {
-          ...panelState,
-          activeDoc2mdJob: job
-        }
-      };
-    }
-
-    return {
-      text:
-        job.status === "ocr_completed"
-          ? `✅ 教材《${job.title}》已完成切片与云端 OCR（预生成章节表：\`${job.chaptersDraftPath}\`）。可核对章节表后执行装配。`
-          : `✅ 文档《${job.title}》已完成 Markdown 解析与 KaTeX 校验！\n- 输出目录: \`${job.outDir}\`${job.siOutDir ? `\n- 补充材料 (SI) 目录: \`${job.siOutDir}\`` : ""}\n- 主文档: \`${job.stats?.primaryMarkdownPath || job.outDir}\`\n- 提取高清图片: ${job.stats?.totalImageCount || 0} 张 · 公式: ${job.stats?.formulaCount || 0} 处 (KaTeX校验: ${job.stats?.mathPassed ? "通过" : "存在告警"})`,
-      structured: {
-        ...panelState,
-        activeDoc2mdJob: job
-      }
-    };
-  }
-
-  async function manageDoc2mdAction(input = {}) {
-    const act = input.action || "status";
-    if (act === "doctor") {
-      const scriptsDir = resolveDoc2mdScriptsDir();
-      const res = await runPython(join(scriptsDir, "doctor.py"), ["--json"], 20000);
-      const panelState = await getFullPanelState();
-      return {
-        text: `文档解析环境自检 (${res.parsed?.status || "unknown"})：\n${(res.parsed?.checks || []).map((c) => `- [${c.status}] ${c.name}: ${c.detail}`).join("\n")}`,
-        structured: {
-          ...panelState,
-          doc2mdDoctor: res.parsed
-        }
-      };
-    }
-    if (act === "status") {
-      const job = input.jobId ? loadDoc2mdJob(input.jobId) : listRecentDoc2mdJobs(1)[0] || null;
-      const panelState = await getFullPanelState();
-      return {
-        text: job ? `解析任务 \`${job.jobId}\` 状态：${job.phaseLabel || job.status}` : "当前暂无文档解析任务。",
-        structured: {
-          ...panelState,
-          activeDoc2mdJob: job
-        }
-      };
-    }
-    if (act === "resume" || act === "rebuild") {
-      if (!input.jobId) throw new Error(`操作 ${act} 需要提供 jobId。`);
-      const cur = loadDoc2mdJob(input.jobId);
-      if (activeDoc2mdJobs.has(cur.jobId)) {
-        const panelState = await getFullPanelState();
-        return {
-          text: `任务 \`${cur.jobId}\` 正在后台运行中：${cur.phaseLabel}`,
-          structured: { ...panelState, activeDoc2mdJob: cur }
-        };
-      }
-      const job = await launchDoc2mdJob(cur.jobId, {
-        background: input.async,
-        rebuildOnly: act === "rebuild",
-        chaptersJsonPath: input.chaptersJsonPath || null,
-        repairsJsonPath: input.repairsJsonPath || null
-      });
-      const panelState = await getFullPanelState();
-      if (input.async) {
-        return {
-          text: `🔄 已启动${act === "rebuild" ? "重新装配与校验" : "断点续传"}任务 \`${cur.jobId}\`（${job.phaseLabel}）。`,
-          structured: { ...panelState, activeDoc2mdJob: job }
-        };
-      }
-      return {
-        text: `✅ 任务 \`${job.jobId}\` 已完成：${job.phaseLabel}\n- 输出目录：\`${job.outDir}\``,
-        structured: { ...panelState, activeDoc2mdJob: job }
-      };
-    }
-    if (act === "validate") {
-      await prepareDocumentRuntime();
-      const job = input.jobId ? loadDoc2mdJob(input.jobId) : null;
-      const targetOut = input.outDir ? resolveWorkspacePath(input.outDir) : job?.outDir;
-      if (!targetOut || !existsSync(targetOut)) {
-        throw new Error("未找到要校验的知识库输出目录。");
-      }
-      assertReadablePath(targetOut);
-      const scriptsDir = resolveDoc2mdScriptsDir();
-      const isTempValDir = !job;
-      const jobDir = job ? resolveDoc2mdJobDir(job.jobId, true) : mkdtempSync(join(DOC2MD_JOBS_DIR, ".val-"));
-      try {
-        const siOutDir = job?.siOutDir && existsSync(job.siOutDir) ? resolve(job.siOutDir) : null;
-        const resourceRoot = siOutDir ? dirname(targetOut) : null;
-        const mainReports = await runStandaloneDoc2mdValidators(
-          targetOut,
-          jobDir,
-          join(scriptsDir, "validate_output.py"),
-          join(scriptsDir, "extract_formulas.py"),
-          join(scriptsDir, "validate_math.cjs"),
-          resourceRoot,
-          ""
-        );
-        let siReports = null;
-        if (siOutDir) {
-          siReports = await runStandaloneDoc2mdValidators(
-            siOutDir,
-            jobDir,
-            join(scriptsDir, "validate_output.py"),
-            join(scriptsDir, "extract_formulas.py"),
-            join(scriptsDir, "validate_math.cjs"),
-            dirname(targetOut),
-            "si-"
-          );
-        }
-        const stats = collectDoc2mdOutputStats(
-          targetOut,
-          siOutDir,
-          null,
-          jobDir,
-          null,
-          {
-            ...mainReports,
-            ...(siReports
-              ? {
-                  siValidateOutputPath: siReports.validateOutputPath,
-                  siFormulasPath: siReports.formulasPath,
-                  siMathReportPath: siReports.mathReportPath
-                }
-              : {})
-          }
-        );
-        let updatedJob = job;
-        if (job) {
-          updatedJob = saveDoc2mdJob(job.jobId, { ...job, stats });
-        }
-        const panelState = await getFullPanelState();
-        return {
-          text: `🔍 校验完成（\`${targetOut}\`）：Markdown ${stats.markdownCount} 份 · 图片 ${stats.totalImageCount} 张 · 公式 ${stats.formulaCount} 处（结构校验: ${stats.outputValidationPassed ? "通过" : "未通过"} · KaTeX: ${stats.mathPassed ? "100% 通过" : `${stats.mathErrors} 处报错`}）`,
-          structured: { ...panelState, activeDoc2mdJob: updatedJob, validationStats: stats }
-        };
-      } finally {
-        if (isTempValDir && existsSync(jobDir)) {
-          rmSync(jobDir, { recursive: true, force: true });
-        }
-      }
-    }
-    if (act === "preview") {
-      const job = input.jobId ? loadDoc2mdJob(input.jobId) : null;
-      const targetOut = input.outDir || job?.outDir;
-      if (!targetOut) throw new Error("请提供要预览的知识库目录 (outDir) 或任务 ID (jobId)。");
-      const prev = await startKatexPreviewServer(targetOut, input.port || 8766, input.openInBrowser !== false);
-      const panelState = await getFullPanelState();
-      return {
-        text: `🌐 KaTeX 本地渲染预览服务已就绪：[${prev.url}](${prev.url})（目录：\`${prev.outDir}\`）`,
-        structured: { ...panelState, previewServer: prev, activeDoc2mdJob: job ? loadDoc2mdJob(job.jobId) : null }
-      };
-    }
-    if (act === "stop_preview") {
-      const job = input.jobId ? loadDoc2mdJob(input.jobId) : null;
-      const targetOut = input.outDir || job?.outDir || null;
-      if (job && !targetOut) throw new Error("此任务没有可停止预览的输出目录。");
-      const count = stopKatexPreviewServer(targetOut);
-      const panelState = await getFullPanelState();
-      return {
-        text: `⏹ 已停止 ${count} 个本地 KaTeX 预览服务。`,
-        structured: { ...panelState, stoppedPreviews: count }
-      };
-    }
-    if (act === "delete") {
-      if (!input.jobId) throw new Error("删除解析任务需要提供 jobId。");
-      const jobDir = resolveDoc2mdJobDir(input.jobId, true);
-      if (activeDoc2mdJobs.has(input.jobId)) throw new Error("解析任务正在运行，完成后才能删除记录。");
-      rmSync(jobDir, { recursive: true, force: true });
-      const panelState = await getFullPanelState();
-      return {
-        text: `🗑 已移除解析任务记录 \`${input.jobId}\`（已产出的知识库 Markdown 文件保持不变）。`,
-        structured: { ...panelState, deletedDoc2mdJobId: input.jobId }
-      };
-    }
-    if (act === "clear_all") {
-      let count = 0;
-      if (existsSync(DOC2MD_JOBS_DIR)) {
-        for (const d of readdirSync(DOC2MD_JOBS_DIR, { withFileTypes: true })) {
-          if (d.isDirectory() && !activeDoc2mdJobs.has(d.name)) {
-            rmSync(join(DOC2MD_JOBS_DIR, d.name), { recursive: true, force: true });
-            count++;
-          }
-        }
-      }
-      const panelState = await getFullPanelState();
-      return {
-        text: `🧹 已清空 ${count} 条历史解析任务记录（已产出的知识库 Markdown 文件保持不变）。`,
-        structured: { ...panelState, clearedDoc2mdCount: count }
-      };
-    }
-    throw new Error(`未知的 manage_doc2md 操作: ${act}`);
-  }
-  return { claimBrowserPdf, manageDoc2mdAction, startOrRunDoc2mdJob };
-})();
-
-// === module: src/mcp/tools/core-tools.mjs ===
-const __mod_src_mcp_tools_core_tools = (() => {
-  const { ensureSaveDir, savePanelConfig } = __mod_src_mcp_config;
   const { completeRun, getFullPanelState } = __mod_src_mcp_panel_state;
-  const { makeRunId, pythonFailure, runPython, runSearchBundle } = __mod_src_mcp_python_runner;
-  const { summarizeRunForModel } = __mod_src_mcp_runs;
-  const { PAPER_SEARCH_PY, RUNS_DIR, ensureBrowserPanel, resolveEnvPath, workspaceRoot } = __mod_src_mcp_runtime_context;
-  const { loadState, recordMainRunNavigation, updateStateTransaction } = __mod_src_mcp_state;
-  const { assertReadablePath, copyTextToSystemClipboard, isAbsolutePath, isWithin, openFileInSystem, resolveRunDir, resolveWorkspacePath } = __mod_src_mcp_storage;
-  const { invalidateZoteroProbeCache, probeLocalZotero } = __mod_src_mcp_zotero;
-  const { CHANNEL_BY_FIELD } = __mod_src_shared_contracts;
-  const CORE_TOOLS = [
+  const { computePaperKey, pickCompatibleSources } = __mod_src_mcp_paper_identity;
+  const { makeRunId, replaceRunFile, runFileEntry, runSearchBundle, verifiedRunHash } = __mod_src_mcp_python_runner;
+  const { commitRunNavigation, resolveBestSeedForRelated } = __mod_src_mcp_runs;
+  const { RUNS_DIR } = __mod_src_mcp_runtime_context;
+  const { loadState, sanitizeLineageOrigin, updateStateTransaction } = __mod_src_mcp_state;
+  const { assertReadablePath, isWithin, makeSafeFileStem, readJsonSafe, resolveRunDir, uniqueDestination } = __mod_src_mcp_storage;
+  const SEARCH_TOOLS = [
     {
-      name: "open_panel",
+      name: "search_papers",
       description:
-        "打开「三木文献检索 (Sanmu Paper Search)」工作台，查看检索、关系图谱、收藏篮、API 配置和文档解析。支持原生侧栏；终端宿主返回本机浏览器工作台链接。",
+        "执行多源学术主题检索（支持 openalex、semantic-scholar、crossref 自由组合、年份范围过滤与单源候选预算 1..20），自动合并去重、核对 Zotero 本地库并同步到侧边栏面板。",
       visibility: ["model", "app"],
       inputSchema: {
         $schema: "http://json-schema.org/draft-07/schema#",
         type: "object",
         properties: {
-          runId: {
-            type: "string",
-            description: "可选。指定要在面板中打开展示的历史运行批次 ID。"
-          }
-        }
-      },
-      execute: async (input) => {
-        const panelState = await getFullPanelState(input?.runId);
-        const nativeHarness = process.env.SANMU_HOST === "dsh";
-        const portableHost = resolveEnvPath(process.env.SANMU_HOST) && !["zcode", "dsh"].includes(process.env.SANMU_HOST);
-        const panel = portableHost && process.env.SANMU_PANEL_WORKER !== "1" ? await ensureBrowserPanel() : null;
-        return {
-          text: panel
-            ? `三木科研工作台已就绪，请在本机浏览器打开：${panel.url}\n${panelState.activeRun ? summarizeRunForModel(panelState.activeRun) : "可使用完整检索、关系图谱、收藏篮、API 配置和文档解析功能。"}`
-            : panelState.activeRun
-              ? summarizeRunForModel(panelState.activeRun)
-              : nativeHarness ? "三木文献检索已就绪。点击当前对话标题栏的「三木文献检索」，或从右侧栏的添加页打开工作台。"
-                : "三木文献检索工作台已就绪。可选择文献源、配置 API 或直接发起检索。",
-          structured: { ...panelState, ...(nativeHarness ? { nativePanel: { kind: "sanmu-paper-search", title: "三木文献检索" } } : {}), ...(panel ? { panelUrl: panel.url } : {}) }
-        };
-      }
-    },
-    {
-      name: "doctor_status",
-      description:
-        "运行三木文献检索环境与 API 凭证自检（doctor），检查 OpenAlex、Semantic Scholar、Crossref、Europe PMC、Exa、Serper 及本机 Zotero 状态，仅返回布尔配置状态与来源通道，不泄露密钥值。",
-      visibility: ["model", "app"],
-      inputSchema: {
-        $schema: "http://json-schema.org/draft-07/schema#",
-        type: "object",
-        properties: {}
-      },
-      execute: async () => {
-        const pyRes = await runPython(PAPER_SEARCH_PY, ["doctor"]);
-        if (pyRes.exitCode !== 0 || pyRes.parsed?.status === "failed") throw new Error(pythonFailure(pyRes, "Python 环境自检失败"));
-        const zoteroProbe = await probeLocalZotero([]);
-        const panelState = await getFullPanelState();
-        const summary = {
-          doctor: pyRes.parsed,
-          channels: panelState.configStatus,
-          zoteroOnline: zoteroProbe.zoteroOnline,
-          settings: panelState.settings
-        };
-        return {
-          text: `环境自检完成：Python 支持=${Boolean(pyRes.parsed?.python_supported)}，Zotero 本地在线=${zoteroProbe.zoteroOnline}。\n凭证通道状态：${JSON.stringify(panelState.configStatus, null, 2)}`,
-          structured: { ...panelState, doctorReport: summary }
-        };
-      }
-    },
-    {
-      name: "copy_clipboard",
-      description: "将文本写入本机系统剪贴板（供面板 UI 在沙箱受限环境下直接复制参考文献、DOI 或文件内容）。",
-      visibility: ["app"],
-      inputSchema: {
-        $schema: "http://json-schema.org/draft-07/schema#",
-        type: "object",
-        properties: {
-          text: { type: "string", description: "要复制到系统剪贴板的文本内容" }
-        },
-        required: ["text"]
-      },
-      execute: async (input) => {
-        const ok = copyTextToSystemClipboard(input?.text || "");
-        if (!ok) {
-          throw new Error("系统剪贴板写入失败，请手动选中文本按 Ctrl+C 复制。");
-        }
-        return {
-          text: "已复制到系统剪贴板。",
-          structured: { copied: true }
-        };
-      }
-    },
-    {
-      name: "save_config",
-      description:
-        "在插件私有数据区保存或更新 API 凭证（OpenAlex、Semantic Scholar、Exa、Serper、Polite Pool 邮箱）及默认保存/导出路径配置，保存后无需重启立即生效。",
-      visibility: ["app"],
-      inputSchema: {
-        $schema: "http://json-schema.org/draft-07/schema#",
-        type: "object",
-        properties: {
-          ...Object.fromEntries(Array.from(CHANNEL_BY_FIELD.keys(), field => [field, { type: "string" }])),
-          zoteroUrl: { type: "string" },
-          exportSubdir: { type: "string" },
-          doc2mdSubdir: { type: "string" },
-          defaultSources: { type: "array", items: { type: "string" } },
-          defaultLimit: { type: "integer", minimum: 1, maximum: 20 },
-          clearKeys: { type: "array", items: { type: "string" } }
-        }
-      },
-      execute: async (input) => {
-        savePanelConfig(input || {});
-        invalidateZoteroProbeCache();
-        const panelState = await getFullPanelState();
-        return {
-          text: "配置已更新并立即生效。",
-          structured: panelState
-        };
-      }
-    },
-    {
-      name: "manage_runs",
-      description:
-        "管理与操作历史检索批次：支持切换查看指定批次（load）、删除指定历史记录（delete）、一键清空全部历史记录（clear_all）、多批次合并去重（merge）以及前后批次增量对比（diff）。",
-      visibility: ["model", "app"],
-      inputSchema: {
-        $schema: "http://json-schema.org/draft-07/schema#",
-        type: "object",
-        properties: {
-          operation: {
-            type: "string",
-            enum: ["load", "delete", "clear_all", "merge", "diff"],
-            default: "load"
-          },
-          runId: { type: "string", description: "当 operation=load / delete 时的批次 ID" },
-          runIds: {
+          query: { type: "string", description: "英文学术检索词（建议保留化学式、反应名与核心术语）" },
+          sources: {
             type: "array",
-            items: { type: "string" },
-            description: "当 operation=merge 或批量 delete 时传入多个批次 ID"
+            items: { type: "string", enum: ["openalex", "semantic-scholar", "crossref"] },
+            description: "选择的文献源列表，默认 ['openalex', 'semantic-scholar', 'crossref']"
           },
-          beforeRunId: { type: "string", description: "当 operation=diff 时的旧批次 ID" },
-          afterRunId: { type: "string", description: "当 operation=diff 时的新批次 ID" },
-          zoteroJsonPath: { type: "string", description: "可选。merge 时附带的本地 Zotero 导出 JSON 路径" }
-        },
-        required: ["operation"]
-      },
-      execute: async (input) => {
-        const op = input.operation || "load";
-        if (op === "load") {
-          if (input.runId) {
-            resolveRunDir(input.runId);
-            updateStateTransaction((state) => {
-              recordMainRunNavigation(state, input.runId);
-            });
-          } else {
-            loadState();
-          }
-          const panelState = await getFullPanelState(input.runId);
-          return {
-            text: panelState.activeRun ? summarizeRunForModel(panelState.activeRun) : "未找到指定批次。",
-            structured: panelState
-          };
-        }
-        if (op === "delete") {
-          const targets = [...new Set([
-            ...(input.runId ? [input.runId] : []),
-            ...(Array.isArray(input.runIds) ? input.runIds : [])
-          ])];
-          if (!targets.length) throw new Error("请指定要删除的批次 ID。");
-          const directories = targets.map((id) => resolveRunDir(id, false));
-          let deletedCount = 0;
-          for (const dir of directories) {
-            if (existsSync(dir)) {
-              rmSync(dir, { recursive: true, force: true });
-              deletedCount++;
-            }
-          }
-          updateStateTransaction((state) => {
-            state.runNavHistory = (state.runNavHistory || []).filter((id) => !targets.includes(id));
-            if (state.lastRunId && targets.includes(state.lastRunId)) {
-              state.lastRunId = state.runNavHistory.at(-1) ?? null;
-            }
-          });
-          const panelState = await getFullPanelState();
-          return {
-            text: `已删除 ${deletedCount} 条历史记录。`,
-            structured: { ...panelState, deletedCount }
-          };
-        }
-        if (op === "clear_all") {
-          let deletedCount = 0;
-          if (existsSync(RUNS_DIR)) {
-            for (const entry of readdirSync(RUNS_DIR, { withFileTypes: true })) {
-              if (entry.isDirectory()) {
-                rmSync(join(RUNS_DIR, entry.name), { recursive: true, force: true });
-                deletedCount++;
-              }
-            }
-          }
-          updateStateTransaction((state) => {
-            state.lastRunId = null;
-            state.runNavHistory = [];
-          });
-          const panelState = await getFullPanelState();
-          return {
-            text: `已清空全部 ${deletedCount} 条搜索历史记录（收藏篮中的文献已保留）。`,
-            structured: { ...panelState, deletedCount }
-          };
-        }
-        if (op === "merge") {
-          const ids = [...new Set(input.runIds || [])].map((id) => resolveRunDir(id));
-          if (ids.length < 1) throw new Error("请至少选择一条记录进行合并");
-          const runId = makeRunId("merged");
-          const outDir = join(RUNS_DIR, runId);
-          const args = ["merge", ...ids, "--out", outDir];
-          if (input.zoteroJsonPath) args.push("--zotero", resolveWorkspacePath(input.zoteroJsonPath));
-          await runSearchBundle(args, outDir, "Merge failed");
-          return completeRun(runId);
-        }
-        if (op === "diff") {
-          if (!input.beforeRunId || !input.afterRunId) {
-            throw new Error("请选择两条历史记录进行对比");
-          }
-          const runId = makeRunId("diff");
-          const outDir = join(RUNS_DIR, runId);
-          const args = [
-            "diff",
-            resolveRunDir(input.beforeRunId),
-            resolveRunDir(input.afterRunId),
-            "--out",
-            outDir
-          ];
-          await runSearchBundle(args, outDir, "Diff failed");
-          return completeRun(runId);
-        }
-        throw new Error(`Unsupported operation: ${op}`);
-      }
-    },
-    {
-      name: "read_run_file",
-      description:
-        "读取或在本机默认程序/资源管理器中打开指定文件或保存目录。文本默认每次读取 12000 字符；长文件按返回的 nextOffset 继续读取，避免整篇内容占满上下文。",
-      visibility: ["model", "app"],
-      inputSchema: {
-        $schema: "http://json-schema.org/draft-07/schema#",
-        type: "object",
-        properties: {
-          runId: { type: "string" },
-          relativePath: { type: "string", description: "批次目录内的相对路径，或已保存的本地文件/文件夹路径" },
-          offset: { type: "integer", minimum: 0, default: 0, description: "文本起始字符偏移；续读使用上次返回的 nextOffset" },
-          maxChars: { type: "integer", minimum: 1, maximum: 120000, default: 12000, description: "本次最多读取的字符数，默认 12000" },
-          openInSystem: {
-            type: "boolean",
-            description: "是否直接用本机系统默认阅读器/资源管理器打开该文件或目录"
+          limit: { type: "integer", minimum: 1, maximum: 20, default: 10 },
+          yearFrom: { type: "integer", description: "起始年份（如 2022）" },
+          yearTo: { type: "integer", description: "结束年份（如 2026）" },
+          sort: {
+            type: "string",
+            enum: ["relevance", "cited", "date"],
+            default: "relevance",
+            description: "可选。上游召回排序方式：relevance（默认相关性）、cited（历史高被引优先）、date（最新发表优先）"
           }
         },
-        required: ["relativePath"]
+        required: ["query"]
       },
       execute: async (input) => {
-        let target;
-        const rawRel = String(input.relativePath || "").trim();
-        if (input.runId === "__custom_dir__") {
-          target = ensureSaveDir(rawRel);
-        } else if (isAbsolutePath(rawRel)) {
-          target = resolve(rawRel);
-        } else if (input.runId && input.runId !== "local") {
-          const runDir = resolveRunDir(input.runId);
-          target = rawRel === "." ? runDir : resolve(runDir, rawRel);
-          if (!isWithin(runDir, target) || (existsSync(target) && !isWithin(realpathSync(runDir), realpathSync(target)))) {
-            throw new Error("文件路径不能越出指定批次目录。");
-          }
-        } else {
-          target = resolve(workspaceRoot(), rawRel);
-          if (!isWithin(workspaceRoot(), target)) throw new Error("相对文件路径不能越出工作区；请提供明确的本地绝对路径。");
+        const runId = makeRunId("search");
+        const outDir = join(RUNS_DIR, runId);
+        const srcs =
+          Array.isArray(input.sources) && input.sources.length
+            ? input.sources.join(",")
+            : "openalex,semantic-scholar,crossref";
+        const args = [
+          "search",
+          String(input.query).trim(),
+          "--sources",
+          srcs,
+          "--limit",
+          String(input.limit || 10),
+          "--out",
+          outDir
+        ];
+        if (input.yearFrom) args.push("--year-from", String(input.yearFrom));
+        if (input.yearTo) args.push("--year-to", String(input.yearTo));
+        if (input.sort && ["relevance", "cited", "date"].includes(input.sort) && input.sort !== "relevance") {
+          args.push("--sort", input.sort);
         }
 
-        assertReadablePath(target);
-        if (!existsSync(target)) {
-          throw new Error(`未找到目标文件或目录: ${target}`);
-        }
-        if (input.openInSystem) {
-          const opened = openFileInSystem(target);
-          return {
-            text: opened ? `已在本机打开：\`${target}\`` : `无法自动打开，路径：\`${target}\``,
-            structured: {
-              runId: input.runId,
-              relativePath: input.relativePath,
-              fullPath: target,
-              openedInSystem: opened
-            }
-          };
-        }
-        const st = statSync(target);
-        if (st.isDirectory()) {
-          const entries = readdirSync(target);
-          return {
-            text: `文件夹 \`${target}\`（共 ${entries.length} 项）`,
-            structured: {
-              runId: input.runId,
-              relativePath: input.relativePath,
-              fullPath: target,
-              size: 0,
-              isText: true,
-              content: `目录路径: ${target}\n包含文件:\n${entries.map((e) => `- ${e}`).join("\n")}`
-            }
-          };
-        }
-        const ext = extname(target).toLowerCase();
-        const isText = [".json", ".md", ".xml", ".txt", ".csv", ".html", ".bib", ".ris"].includes(ext);
-        let content = "";
-        let truncated = false;
-        const offset = input.offset ?? 0;
-        let totalChars = 0;
-        let nextOffset = null;
-        if (isText) {
-          const raw = readFileSync(target, "utf8");
-          totalChars = raw.length;
-          content = raw.slice(offset, offset + (input.maxChars ?? 12000));
-          truncated = offset + content.length < totalChars;
-          if (truncated) nextOffset = offset + content.length;
-        } else {
-          content = `[文件: ${basename(target)}, 大小=${st.size.toLocaleString()} 字节]\n本地保存路径: ${target}\n可点击上方「🖥 用本机默认程序打开」直接查看此文件。`;
-        }
-        return {
-          text: (truncated || offset > 0 ? `文本范围 ${Math.min(offset, totalChars)}–${Math.min(offset + content.length, totalChars)} / ${totalChars} 字符；${truncated ? `续读请传 offset=${nextOffset}` : "已读至末尾"}。\n\n` : "") + content,
-          structured: {
-            runId: input.runId,
-            relativePath: input.relativePath,
-            fullPath: target,
-            size: st.size,
-            isText,
-            truncated,
-            offset,
-            totalChars,
-            nextOffset,
-            content
-          }
-        };
-      }
-    }
-  ];
-  return { CORE_TOOLS };
-})();
-
-// === module: src/mcp/tools/doc2md-tools.mjs ===
-const __mod_src_mcp_tools_doc2md_tools = (() => {
-  const { manageDoc2mdAction, startOrRunDoc2mdJob } = __mod_src_mcp_actions;
-  const { listZoteroPdfItems, pickSystemPath } = __mod_src_mcp_doc2md_files;
-  const { getFullPanelState } = __mod_src_mcp_panel_state;
-  const DOC2MD_TOOLS = [
-    {
-      name: "pick_system_path",
-      description:
-        "调起本机系统原生文件或文件夹选择对话框（供侧栏「📝 文档解析」直接从文件管理器挑选本地 PDF / PPTX / JSON 文件或选择 Markdown 输出保存目录，并自动探测同目录关联的 SI PDF 或 PPTX）。",
-      visibility: ["app"],
-      inputSchema: {
-        $schema: "http://json-schema.org/draft-07/schema#",
-        type: "object",
-        properties: {
-          mode: {
-            type: "string",
-            enum: ["file", "files", "folder"],
-            default: "file",
-            description: "选择模式：file（单选文件）、files（多选文件）、folder（选择文件夹）"
-          },
-          filter: {
-            type: "string",
-            enum: ["pdf_pptx", "pdf", "pptx", "json", "all"],
-            default: "pdf_pptx",
-            description: "文件扩展名过滤器"
-          },
-          title: { type: "string", description: "系统选择窗口标题" },
-          initialDir: { type: "string", description: "可选。初始打开的目录路径" }
-        }
-      },
-      execute: async (input) => {
-        const picked = pickSystemPath(input || {});
-        return {
-          text: picked.canceled
-            ? "已取消文件/目录选择。"
-            : `已选择路径：\`${picked.path}\``,
-          structured: picked
-        };
+        await runSearchBundle(args, outDir, "Search failed", { ranks: true });
+        return completeRun(runId);
       }
     },
     {
-      name: "list_zotero_pdf_items",
+      name: "lookup_paper",
       description:
-        "从本机 Zotero 桌面端检索条目并提取已关联的本地 PDF 附件路径（自动区分主文 PDF 与补充材料 SI PDF）及完整题录元数据，供「📝 文档解析」直接点选 Zotero 文献转换 Markdown。",
+        "通过稳定标识符（DOI、openalex:W...、s2:...、pmid:...、pmcid:...、arxiv:...）精确核验单篇论文题录，支持可选期望标题核对（title_verified）。",
       visibility: ["model", "app"],
       inputSchema: {
         $schema: "http://json-schema.org/draft-07/schema#",
         type: "object",
         properties: {
-          collectionKey: { type: "string", description: "可选。Zotero 分类 Key（留空查询文库全部条目）" },
-          query: { type: "string", description: "可选。按标题、作者、年份或 DOI 搜索过滤" },
-          limit: { type: "integer", minimum: 1, maximum: 50, default: 20 },
-          onlyWithPdf: {
+          id: { type: "string", description: "论文稳定标识符，如 10.1002/adma.202313513 或 arxiv:2401.00001" },
+          title: { type: "string", description: "可选。期望匹配的完整论文标题，用于核验是否张冠李戴" },
+          sources: {
+            type: "array",
+            items: { type: "string", enum: ["openalex", "semantic-scholar", "crossref"] }
+          },
+          preserveActiveRun: {
             type: "boolean",
-            default: true,
-            description: "是否仅返回带有本地可用 PDF 附件的 Zotero 条目（默认 true）"
+            description: "可选。设为 true 时保持当前主检索结果页不跳转，将本次结果作为子结果返回"
           }
-        }
+        },
+        required: ["id"]
       },
       execute: async (input) => {
-        const zotRes = await listZoteroPdfItems(input || {});
-        const panelState = await getFullPanelState();
-        const itemLines = (zotRes.items || []).map(
-          (it, idx) =>
-            `${idx + 1}. [${it.itemKey}] **${it.title}** (${it.year || "n.d."})${it.doi ? ` | DOI: \`${it.doi}\`` : ""}\n   - 主文 PDF: ${it.mainPdfPath ? `\`${it.mainPdfPath}\`` : "无"}${it.siPdfPath ? `\n   - 补充材料 SI PDF: \`${it.siPdfPath}\`` : ""}`
-        );
-        return {
-          text: zotRes.zoteroOnline
-            ? `📚 已从本机 Zotero 读取到 ${zotRes.items.length} 条含本地 PDF 的文献条目：\n\n${itemLines.join("\n")}`
-            : zotRes.message || "本机 Zotero 未在线。",
-          structured: {
-            ...panelState,
-            zoteroPdfList: zotRes
-          }
-        };
+        const cleanId = String(input.id).trim();
+        const runId = makeRunId("lookup");
+        const outDir = join(RUNS_DIR, runId);
+        const srcs =
+          Array.isArray(input.sources) && input.sources.length
+            ? input.sources.join(",")
+            : pickCompatibleSources(cleanId, true).join(",");
+        const args = ["lookup", cleanId, "--sources", srcs, "--out", outDir];
+        if (input.title && String(input.title).trim()) {
+          args.push("--title", String(input.title).trim());
+        }
+        await runSearchBundle(args, outDir, "Lookup failed", { ranks: true });
+        return completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
       }
     },
     {
-      name: "run_doc2md",
+      name: "explore_related",
       description:
-        "调用 sanmu-doc2md 将本地 PDF、补充材料（SI PDF）、PPTX 课件或长篇教材转换为保留 LaTeX 公式、高清原图和页码溯源的 Obsidian 兼容 Markdown 知识库（支持 MinerU 云端高精度 OCR、本地原生极速提取与复用已有 OCR 结果，自动执行结构与 KaTeX 公式校验）。",
+        "从种子论文出发扩展引文网络：支持查询参考文献（references，向前溯源）、施引文献（citations，向后追踪最新工作）或相似推荐（recommendations，横向拓展）。",
       visibility: ["model", "app"],
       inputSchema: {
         $schema: "http://json-schema.org/draft-07/schema#",
         type: "object",
         properties: {
-          mode: {
+          id: { type: "string", description: "种子论文标识符（如 DOI、openalex:W...、s2:...）" },
+          relation: {
             type: "string",
-            enum: ["research", "slides", "book"],
-            default: "research",
-            description: "解析模式：research（科研论文+SI双链入库）、slides（PPTX/PDF 课件转讲义笔记）、book（长篇教材切片与按章拆分）"
+            enum: ["references", "citations", "recommendations"],
+            default: "references"
           },
-          ocrEngine: {
-            type: "string",
-            enum: ["mineru", "local_fast", "existing_raw"],
-            default: "mineru",
-            description: "解析引擎：mineru（MinerU 云端公式/图表高精度 OCR，推荐）、local_fast（PyMuPDF/PPTX 本地原生文字与内嵌图直提，免 Token）、existing_raw（复用已有 raw/ OCR 目录直接装配）"
+          sources: {
+            type: "array",
+            items: { type: "string", enum: ["openalex", "semantic-scholar"] }
           },
-          pdfPath: { type: "string", description: "主文档 PDF 本地路径（或工作区相对路径）" },
-          siPdfPath: {
-            type: "string",
-            description: "可选。补充材料 (SI) PDF 本地路径（research 模式下自动建立主文与 SI 双向 [[WikiLink]] 及独立 supplemental: 图表命名空间）"
-          },
-          pptxPath: {
-            type: "string",
-            description: "可选。课件模式 (slides) 下的源 PPTX 文件路径（用于自动校对替换 OCR 错字并提取未裁剪内嵌原图）"
-          },
-          existingRawDir: {
-            type: "string",
-            description: "可选。当 ocrEngine=existing_raw 时，指定已有的 MinerU OCR raw 目录路径"
-          },
-          chaptersJsonPath: {
-            type: "string",
-            description: "可选。教材模式 (book) 下的 chapters.json 章节定义文件路径（未传时自动从 PDF 书签目录或分片边界生成）"
-          },
-          language: {
-            type: "string",
-            enum: ["en", "ch"],
-            description: "OCR 识别语言声明：en（英文论文默认）或 ch（中文课件/教材默认）"
-          },
-          autoRepairs: {
+          limit: { type: "integer", minimum: 1, maximum: 20, default: 10 },
+          preserveActiveRun: {
             type: "boolean",
-            default: true,
-            description: "是否自动缝合高置信度的同页多面板碎图（默认 true）"
+            description: "可选。设为 true 时在当前论文卡片内联展开关联文献，不顶掉当前主检索结果列表"
           },
-          keepTableImages: {
-            type: "boolean",
-            default: true,
-            description: "是否同时保留复杂表格/化学环结构的原版裁图以便核对（默认 true）"
-          },
-          agentIndex: {
-            type: "boolean",
-            default: false,
-            description: "是否额外生成供 Agent 分层检索用的 agent/ 索引与原页映射（--agent-index）"
-          },
-          readingOrder: {
+          parentRunId: {
             type: "string",
-            enum: ["source", "geometry"],
-            default: "source",
-            description: "双栏/页面阅读顺序：source（保持 OCR 物理流顺序，默认）或 geometry（几何重排）"
+            description: "可选。发起本次引文扩展的父批次 ID，用于持久化检索路径树"
           },
-          chunkSize: {
-            type: "integer",
-            minimum: 10,
-            maximum: 200,
-            default: 96,
-            description: "教材模式 (book) 下的单次切片页数上限（默认 96 页）"
+          originMeta: {
+            type: "object",
+            properties: {
+              label: { type: "string" },
+              title: { type: "string" },
+              provider: { type: "string" }
+            },
+            additionalProperties: false
+          }
+        },
+        required: ["id"]
+      },
+      execute: async (input) => {
+        const state = loadState();
+        const rawId = String(input.id).trim();
+        const { resolvedId } = resolveBestSeedForRelated(rawId, state);
+        const cleanId = resolvedId || rawId;
+        const rel = input.relation || "references";
+        const runId = makeRunId(`rel-${rel}`);
+        const outDir = join(RUNS_DIR, runId);
+        const srcs =
+          Array.isArray(input.sources) && input.sources.length
+            ? input.sources.join(",")
+            : pickCompatibleSources(cleanId, false).join(",");
+        const args = [
+          "related",
+          cleanId,
+          "--relation",
+          rel,
+          "--sources",
+          srcs,
+          "--limit",
+          String(input.limit || 10),
+          "--out",
+          outDir
+        ];
+        await runSearchBundle(args, outDir, "Related exploration failed", { ranks: true });
+        const origin = input.parentRunId
+          ? sanitizeLineageOrigin({ parentId: input.parentRunId, ...(input.originMeta || {}) })
+          : null;
+        return completeRun(runId, { preserveActiveRun: input.preserveActiveRun, origin });
+      }
+    },
+    {
+      name: "search_author",
+      description:
+        "学者消歧与作品追踪：支持 (1) 按姓名搜候选学者；(2) 通过 --from-paper 从种子论文直接锚定同名学者的稳定 ID；(3) 按已核准的 authorId 获取该学者的代表作。",
+      visibility: ["model", "app"],
+      inputSchema: {
+        $schema: "http://json-schema.org/draft-07/schema#",
+        type: "object",
+        properties: {
+          provider: {
+            type: "string",
+            enum: ["openalex", "semantic-scholar"],
+            default: "openalex"
           },
-          bookSplitOnly: {
+          query: { type: "string", description: "学者姓名（可选，配合 fromPaper 时作为姓名过滤）" },
+          authorId: { type: "string", description: "已核准的稳定学者 ID（如 OpenAlex 的 A... 或 S2 数字 ID）" },
+          fromPaper: { type: "string", description: "种子论文 DOI 或稳定 ID，从该论文作者列表直接锚定学者 ID" },
+          topic: {
+            type: "string",
+            description: "可选。课题关键词过滤（如 photocatalytic / single atom），用于同名学者消歧并筛选特定课题方向代表作"
+          },
+          sort: {
+            type: "string",
+            enum: ["cited", "date"],
+            description: "可选。拉取学者代表作时的排序方式：cited（高被引优先）或 date（最新发表优先）"
+          },
+          yearFrom: { type: "integer" },
+          yearTo: { type: "integer" },
+          limit: { type: "integer", minimum: 1, maximum: 20, default: 10 },
+          preserveActiveRun: {
             type: "boolean",
-            default: false,
-            description: "教材模式 (book) 下是否仅执行切片与云端 OCR 并预生成章节草稿，留待核对章节表后再装配"
+            description: "可选。设为 true 时在当前论文卡片内联展开学者代表作，不顶掉当前主检索结果列表"
           },
-          autoDetectSi: {
-            type: "boolean",
-            default: true,
-            description: "是否自动检测同目录下的 -SI.pdf 补充材料文件（默认 true）"
+          parentRunId: {
+            type: "string",
+            description: "可选。发起本次学者追踪的父批次 ID，用于持久化检索路径树"
+          },
+          originMeta: {
+            type: "object",
+            properties: {
+              label: { type: "string" },
+              title: { type: "string" },
+              provider: { type: "string" }
+            },
+            additionalProperties: false
+          }
+        },
+        required: ["provider"]
+      },
+      execute: async (input) => {
+        const runId = makeRunId("author");
+        const outDir = join(RUNS_DIR, runId);
+        const args = ["author"];
+        const hasAuthorId = Boolean(input.authorId && String(input.authorId).trim());
+        const hasFromPaper = Boolean(!hasAuthorId && input.fromPaper && String(input.fromPaper).trim());
+        if (!hasAuthorId && input.query && String(input.query).trim()) {
+          args.push(String(input.query).trim());
+        }
+        args.push("--provider", input.provider || "openalex", "--limit", String(input.limit || 10), "--out", outDir);
+        if (hasAuthorId) {
+          const cleanAid = String(input.authorId).trim().replace(/^https?:\/\/openalex\.org\//i, "");
+          args.push("--author-id", cleanAid);
+        } else if (hasFromPaper) {
+          args.push("--from-paper", String(input.fromPaper).trim());
+        }
+        if (input.topic && String(input.topic).trim()) {
+          args.push("--topic", String(input.topic).trim());
+        }
+        if (input.sort && ["cited", "date"].includes(input.sort)) {
+          args.push("--sort", input.sort);
+        }
+        if (input.yearFrom && (hasAuthorId || hasFromPaper)) args.push("--year-from", String(input.yearFrom));
+        if (input.yearTo && (hasAuthorId || hasFromPaper)) args.push("--year-to", String(input.yearTo));
+
+        // Never retry a confirmed S2 author ID as an OpenAlex name search.
+        await runSearchBundle(args, outDir, "Author query failed", { ranks: true });
+        const origin = input.parentRunId
+          ? sanitizeLineageOrigin({
+              parentId: input.parentRunId,
+              label: "学者",
+              provider: input.provider || "openalex",
+              ...(input.originMeta || {})
+            })
+          : null;
+        const { text, structured } = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun, origin });
+        const targetBundle = structured.subRun || structured.activeRun;
+        const candidates = targetBundle?.run?.author_candidates || [];
+        return {
+          text: text +
+            (candidates.length
+              ? `\n\n#### 学者候选列表（共 ${candidates.length} 人）：\n` +
+                candidates
+                  .map(
+                    (c, i) =>
+                      `${i + 1}. **${c.name}** (\`${c.provider}:${c.author_id}\`) — 机构: ${(c.affiliations || []).join("; ") || "未注明"} | 作品数: ${c.works_count ?? "n/a"} | 被引: ${c.cited_by_count ?? "n/a"}`
+                  )
+                  .join("\n")
+              : ""),
+          structured
+        };
+      }
+    },
+    {
+      name: "search_epmc",
+      description:
+        "调用 Europe PMC 公开接口检索论文、预印本、撤稿/勘误记录，或按需下载补充材料（SI PDF 及高清原图压缩包）到指定保存目录。无需 API Key。",
+      visibility: ["model", "app"],
+      inputSchema: {
+        $schema: "http://json-schema.org/draft-07/schema#",
+        type: "object",
+        properties: {
+          query: { type: "string", description: "检索词，或 DOI / PMID / PMCID" },
+          id: { type: "string", description: "可选。显式指定 DOI、PMID 或 PMCID（如 PMC12710600）" },
+          limit: { type: "integer", minimum: 1, maximum: 20, default: 10 },
+          yearFrom: { type: "integer" },
+          yearTo: { type: "integer" },
+          sort: { type: "string", enum: ["relevance", "cited", "date"], default: "relevance" },
+          hasSuppl: { type: "boolean", description: "仅筛选含有补充材料 (SI) 的论文" },
+          openAccess: { type: "boolean", description: "仅筛选开放获取论文" },
+          hasData: { type: "boolean", description: "仅筛选含关联数据集的论文" },
+          preprints: { type: "boolean", description: "仅筛选预印本" },
+          hasFulltext: { type: "boolean", description: "仅筛选 Europe PMC 收录全文的论文" },
+          fetchMode: {
+            type: "string",
+            enum: ["none", "all", "xml", "suppl"],
+            default: "none",
+            description: "是否按需拉取补充材料包 (none/suppl/all/xml，默认 none)"
           },
           saveDir: {
             type: "string",
-            description: "可选。解析产出的 Markdown 知识库存放父目录（支持工作区相对路径或任意本地绝对路径，默认保存到配置的文档解析目录）"
+            description: "可选。当下载 SI 补充材料包时，同步保存到的目标文件夹路径（支持工作区相对路径或本地绝对路径）"
           },
-          outputFolderName: {
-            type: "string",
-            description: "可选。自定义输出子文件夹名称（未传时按『第一作者 等 - 年份 - 标题』自动生成）"
-          },
-          paperKey: {
-            type: "string",
-            description: "可选。关联的检索/收藏篮论文键值，解析完成后自动绑定 Markdown 路径并更新阅读状态"
-          },
-          zoteroItemKey: {
-            type: "string",
-            description: "可选。关联的本机 Zotero 条目 Key"
-          },
-          metadata: {
-            type: "object",
-            description: "可选。关联的论文或 Zotero 题录元数据（title, authors, year, date, doi, journal, publication_title, abstract, url, zotero_item_uri）"
-          },
-          async: {
+          preserveActiveRun: {
             type: "boolean",
-            description: "可选。设为 true 时在后台异步执行并立即返回任务 ID 供面板轮询进度"
+            description: "可选。设为 true 时保持当前主检索结果不跳转，仅在详情页按需抓取 SI 补充材料包"
           }
         }
       },
       execute: async (input) => {
-        return await startOrRunDoc2mdJob(input || {});
+        const runId = makeRunId("epmc");
+        const outDir = join(RUNS_DIR, runId);
+        const args = ["epmc"];
+        if (input.query && String(input.query).trim()) args.push(String(input.query).trim());
+        if (input.id && String(input.id).trim()) args.push("--id", String(input.id).trim());
+        const fetchMode = input.fetchMode || "none";
+        args.push(
+          "--limit",
+          String(input.limit || 10),
+          "--sort",
+          input.sort || "relevance",
+          "--fetch",
+          fetchMode,
+          "--out",
+          outDir
+        );
+        if (input.yearFrom) args.push("--year-from", String(input.yearFrom));
+        if (input.yearTo) args.push("--year-to", String(input.yearTo));
+        if (input.hasSuppl) args.push("--has-suppl");
+        if (input.openAccess) args.push("--open-access");
+        if (input.hasData) args.push("--has-data");
+        if (input.preprints) args.push("--preprints");
+        if (input.hasFulltext) args.push("--has-fulltext");
+
+        await runSearchBundle(args, outDir, "Europe PMC query failed", { ranks: true, timeoutMs: 240000 });
+
+        // Only copy extracted SI supplementary files (never copy fulltext.xml into user's save directory)
+        let exportedSaveDir = null;
+        if (fetchMode !== "none") {
+          const supplSrcDir = join(outDir, "supplementary");
+          const hasSuppl = existsSync(supplSrcDir) && statSync(supplSrcDir).isDirectory();
+          if (hasSuppl) {
+            const baseSaveDir = ensureSaveDir(input.saveDir);
+            const papers = readJsonSafe(join(outDir, "papers.json"), []);
+            const firstPaper = papers[0] || {};
+            const folderName = `${makeSafeFileStem(firstPaper.year, firstPaper.title, input.id || input.query || runId)}_EPMC`;
+            exportedSaveDir = uniqueDestination(baseSaveDir, folderName);
+            mkdirSync(exportedSaveDir, { recursive: true });
+            const rootReal = realpathSync(supplSrcDir);
+            const copySupplTree = (src, dst) => {
+              if (!isWithin(rootReal, realpathSync(src))) throw new Error("补充材料中存在越界文件链接，已停止保存。");
+              assertReadablePath(src);
+              mkdirSync(dst, { recursive: true });
+              for (const entry of readdirSync(src, { withFileTypes: true })) {
+                const from = join(src, entry.name);
+                const to = join(dst, entry.name);
+                if (entry.isSymbolicLink()) throw new Error("补充材料中存在文件链接，已停止保存。");
+                if (entry.isDirectory()) copySupplTree(from, to);
+                else if (entry.isFile()) {
+                  assertReadablePath(from);
+                  copyFileSync(from, to, fsConstants.COPYFILE_EXCL);
+                } else throw new Error("补充材料中存在不支持的文件类型，已停止保存。");
+              }
+            };
+            copySupplTree(supplSrcDir, join(exportedSaveDir, "supplementary"));
+            const copiedSupplFiles = [];
+            const collectSupplFiles = (dir) => {
+              for (const entry of readdirSync(dir, { withFileTypes: true })) {
+                const full = join(dir, entry.name);
+                if (entry.isDirectory()) collectSupplFiles(full);
+                else if (entry.isFile()) copiedSupplFiles.push(full);
+              }
+            };
+            collectSupplFiles(join(exportedSaveDir, "supplementary"));
+            const firstKey = firstPaper.paper_key || (firstPaper.title || firstPaper.identifiers ? computePaperKey(firstPaper) : null);
+            updateStateTransaction((exportState) => {
+              exportState.runExports = { ...(exportState.runExports || {}), [runId]: exportedSaveDir };
+              if (firstKey) {
+                const prevEv = exportState.evidenceMap[firstKey] || {};
+                exportState.evidenceMap[firstKey] = {
+                  ...prevEv,
+                  epmc_saved_dir: join(exportedSaveDir, "supplementary"),
+                  epmc_suppl_files: copiedSupplFiles,
+                  updatedAt: new Date().toISOString()
+                };
+              }
+            });
+          }
+        }
+
+        const { text, structured } = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
+        return {
+          text: text +
+            (exportedSaveDir ? `\n\n✅ SI 补充材料包已自动保存至目录：\`${exportedSaveDir}\`` : ""),
+          structured: { ...structured, exportedSaveDir }
+        };
       }
     },
     {
-      name: "manage_doc2md",
+      name: "search_exa",
       description:
-        "管理文档解析任务与后续操作：支持查询进度 (status)、MinerU 断点续传 (resume，绝不重复新建批次)、修改章节表/修复表后重新装配 (rebuild)、独立执行结构与 KaTeX 公式校验 (validate)、启动/停止本地 KaTeX 渲染预览服务 (preview / stop_preview)、删除任务记录 (delete / clear_all) 及环境自检 (doctor)。",
+        "使用 Exa 进行自然语言语义学术补搜（固定 category: publication），适合用一段话描述实验现象、反应机理或性能指标来寻找相关论文。需配置 EXA_API_KEY。",
       visibility: ["model", "app"],
       inputSchema: {
         $schema: "http://json-schema.org/draft-07/schema#",
         type: "object",
         properties: {
-          action: {
+          query: { type: "string", description: "自然语言检索描述" },
+          type: { type: "string", enum: ["auto", "lite"], default: "auto" },
+          limit: { type: "integer", minimum: 1, maximum: 20, default: 5 },
+          yearFrom: { type: "integer" },
+          yearTo: { type: "integer" },
+          textChars: { type: "integer", minimum: 0, maximum: 10000, default: 3000 }
+        },
+        required: ["query"]
+      },
+      execute: async (input) => {
+        const runId = makeRunId("exa");
+        const outDir = join(RUNS_DIR, runId);
+        const args = [
+          "exa",
+          String(input.query).trim(),
+          "--type",
+          input.type || "auto",
+          "--limit",
+          String(input.limit || 5),
+          "--text-chars",
+          String(input.textChars ?? 3000),
+          "--out",
+          outDir
+        ];
+        if (input.yearFrom) args.push("--year-from", String(input.yearFrom));
+        if (input.yearTo) args.push("--year-to", String(input.yearTo));
+
+        await runSearchBundle(args, outDir, "Exa search failed", { ranks: true });
+        return completeRun(runId);
+      }
+    },
+    {
+      name: "search_serper",
+      description:
+        "使用 Serper 接口执行 Google Scholar（学术）、Patents（专利）、Search（网页）或 Webpage（页面正文提取）补搜。需配置 SERPER_API_KEY。",
+      visibility: ["model", "app"],
+      inputSchema: {
+        $schema: "http://json-schema.org/draft-07/schema#",
+        type: "object",
+        properties: {
+          query: { type: "string", description: "检索词（webpage 模式下可为空并传 url）" },
+          type: {
             type: "string",
-            enum: ["status", "resume", "rebuild", "validate", "preview", "stop_preview", "delete", "clear_all", "doctor"],
-            default: "status"
+            enum: [
+              "scholar",
+              "patents",
+              "search",
+              "webpage"
+            ],
+            default: "scholar"
           },
-          jobId: { type: "string", description: "目标文档解析任务 ID" },
-          outDir: { type: "string", description: "可选。当 action=validate / preview / stop_preview 时直接指定的知识库输出目录" },
-          chaptersJsonPath: { type: "string", description: "可选。当 action=rebuild 时传入修订后的 chapters.json 路径" },
-          repairsJsonPath: { type: "string", description: "可选。当 action=rebuild 时传入回源核对后的 repairs.json 路径" },
-          port: { type: "integer", minimum: 1024, maximum: 65535, description: "可选。KaTeX 预览服务端口（默认 8766）" },
-          openInBrowser: { type: "boolean", description: "启动预览服务时是否自动在系统默认浏览器中打开（默认 true）" },
-          async: { type: "boolean", description: "可选。resume / rebuild 是否在后台异步运行" }
+          url: { type: "string", description: "当 type 为 webpage 时的目标公开网页 URL" },
+          params: {
+            type: "object",
+            description: "路由专用参数。支持共享 CLI 对当前学术/专利/网页 type 允许的参数。不要与 query/url/year/page 重复。",
+            properties: {
+              gl: { type: "string" }, hl: { type: "string" },
+              sortBy: { type: "string", enum: ["mostRelevant", "newest", "highestRating", "lowestRating"] },
+              topicId: { type: "string" }, nextPageToken: { type: "string" }
+            }
+          },
+          limit: { type: "integer", minimum: 1, maximum: 20, default: 10 },
+          page: { type: "integer", minimum: 1, maximum: 100 },
+          pages: { type: "integer", minimum: 1, maximum: 3, default: 1 },
+          yearFrom: { type: "integer", description: "仅 scholar 模式支持" },
+          yearTo: { type: "integer", description: "仅 scholar 模式支持" }
         }
       },
       execute: async (input) => {
-        return await manageDoc2mdAction(input || {});
+        const mode = input.type || "scholar";
+        const runId = makeRunId(`serper-${mode}`);
+        const outDir = join(RUNS_DIR, runId);
+        const args = ["serper"];
+        if (input.query && String(input.query).trim()) args.push(String(input.query).trim());
+        args.push(
+          "--type",
+          mode,
+          "--limit",
+          String(input.limit || 10),
+          "--pages",
+          String(input.pages || 1),
+          "--out",
+          outDir
+        );
+        if (input.url && String(input.url).trim()) args.push("--url", String(input.url).trim());
+        if (input.params) args.push("--params", JSON.stringify(input.params));
+        if (input.page) args.push("--page", String(input.page));
+        if (mode === "scholar" && input.yearFrom) args.push("--year-from", String(input.yearFrom));
+        if (mode === "scholar" && input.yearTo) args.push("--year-to", String(input.yearTo));
+
+        await runSearchBundle(args, outDir, "Serper search failed");
+        return completeRun(runId);
+      }
+    },
+    {
+      name: "lookup_venue_rank",
+      description:
+        "调用 easyScholar 接口查询学术期刊或会议的等级分区（中科院升级版分区、TOP标记、JCR Q1-Q4、SCI 影响因子、5年IF、CCF A-C、EI、CSSCI、北大核心及中科院预警名单），或为当前检索批次自动补全期刊分区。需配置 EASYSCHOLAR_SECRET_KEY。",
+      visibility: ["model", "app"],
+      inputSchema: {
+        $schema: "http://json-schema.org/draft-07/schema#",
+        type: "object",
+        properties: {
+          venues: {
+            type: "array",
+            items: { type: "string" },
+            description: "要查询的期刊或会议名称列表（如 ['Advanced Materials', 'ACS Catalysis', 'CVPR']）"
+          },
+          runId: {
+            type: "string",
+            description: "可选。传入历史批次 ID，自动为该批次内所有论文补全期刊等级与分区"
+          },
+          preserveActiveRun: {
+            type: "boolean",
+            description: "设为 true 时仅更新缓存和卡片分区徽章，不切换当前主检索结果视图"
+          }
+        }
+      },
+      execute: async (input) => {
+        const initialState = loadState();
+        const targetRun = input?.runId || (!input?.venues?.length ? initialState.lastRunId : null);
+        const venuesList = Array.isArray(input?.venues)
+          ? input.venues.map((v) => String(v || "").trim()).filter(Boolean)
+          : [];
+        if (!venuesList.length && !targetRun) {
+          throw new Error("请提供至少一个期刊/会议名称（venues）或指定要补全分区的批次 ID（runId）。");
+        }
+        const runId = makeRunId("rank");
+        const outDir = join(RUNS_DIR, runId);
+        const args = ["rank", ...venuesList.slice(0, 20)];
+        let sourceHash = null;
+        if (targetRun) {
+          const dir = resolveRunDir(targetRun);
+          const path = join(dir, "papers.json");
+          // A venues-only lookup with no papers has no writeback target.
+          if (readJsonSafe(path, [])?.length) {
+            const manifest = readJsonSafe(join(dir, "manifest.json"), null);
+            sourceHash = verifiedRunHash(path, runFileEntry(manifest, "papers.json"));
+          }
+          args.push("--run", dir);
+        }
+        args.push("--out", outDir);
+        await runSearchBundle(args, outDir, "easyScholar rank lookup failed", { timeoutMs: 90000 });
+
+        // If targetRun was enriched, also update its papers.json in place so activeRun reflects the new venue_rank immediately
+        if (targetRun) {
+          const enrichedPapers = readJsonSafe(join(outDir, "papers.json"), []);
+          if (Array.isArray(enrichedPapers) && enrichedPapers.length > 0) {
+            replaceRunFile(resolveRunDir(targetRun), "papers.json", enrichedPapers, sourceHash);
+          }
+        }
+        const preserve = input?.preserveActiveRun !== undefined ? Boolean(input.preserveActiveRun) : Boolean(targetRun);
+        // Rank enrichment refreshes the target in place. It has no sub-run payload.
+        commitRunNavigation(runId, preserve);
+        const panelState = await getFullPanelState(preserve ? null : runId);
+        const rankResults = readJsonSafe(join(outDir, "results.json"), []);
+        const lines = ["### 🏆 easyScholar 期刊/会议等级查询结果："];
+        for (const r of Array.isArray(rankResults) ? rankResults : []) {
+          if (r?.found && r?.venue_rank) {
+            lines.push(`- **${r.venue}**：${(r.venue_rank.badges || []).join(" · ")} — ${r.venue_rank.summary || ""}`);
+          } else if (r?.venue) {
+            lines.push(`- **${r.venue}**：未匹配到等级记录${r.error ? ` (${r.error})` : ""}`);
+          }
+        }
+        if (targetRun) {
+          lines.push(`- 已同步更新批次 \`${targetRun}\` 及本地期刊等级缓存。`);
+        }
+        return {
+          text: lines.join("\n"),
+          structured: { ...panelState, venueRanks: rankResults }
+        };
       }
     }
   ];
-  return { DOC2MD_TOOLS };
+  return { SEARCH_TOOLS };
 })();
 
 // === module: src/mcp/tools/basket-tools.mjs ===
@@ -8694,6 +8946,226 @@ const __mod_src_mcp_tools_basket_tools = (() => {
     }
   ];
   return { BASKET_TOOLS };
+})();
+
+// === module: src/mcp/tools/doc2md-tools.mjs ===
+const __mod_src_mcp_tools_doc2md_tools = (() => {
+  const { manageDoc2mdAction, startOrRunDoc2mdJob } = __mod_src_mcp_actions;
+  const { listZoteroPdfItems, pickSystemPath } = __mod_src_mcp_doc2md_files;
+  const { getFullPanelState } = __mod_src_mcp_panel_state;
+  const DOC2MD_TOOLS = [
+    {
+      name: "pick_system_path",
+      description:
+        "调起本机系统原生文件或文件夹选择对话框（供侧栏「📝 文档解析」直接从文件管理器挑选本地 PDF / PPTX / JSON 文件或选择 Markdown 输出保存目录，并自动探测同目录关联的 SI PDF 或 PPTX）。",
+      visibility: ["app"],
+      inputSchema: {
+        $schema: "http://json-schema.org/draft-07/schema#",
+        type: "object",
+        properties: {
+          mode: {
+            type: "string",
+            enum: ["file", "files", "folder"],
+            default: "file",
+            description: "选择模式：file（单选文件）、files（多选文件）、folder（选择文件夹）"
+          },
+          filter: {
+            type: "string",
+            enum: ["pdf_pptx", "pdf", "pptx", "json", "all"],
+            default: "pdf_pptx",
+            description: "文件扩展名过滤器"
+          },
+          title: { type: "string", description: "系统选择窗口标题" },
+          initialDir: { type: "string", description: "可选。初始打开的目录路径" }
+        }
+      },
+      execute: async (input) => {
+        const picked = pickSystemPath(input || {});
+        return {
+          text: picked.canceled
+            ? "已取消文件/目录选择。"
+            : `已选择路径：\`${picked.path}\``,
+          structured: picked
+        };
+      }
+    },
+    {
+      name: "list_zotero_pdf_items",
+      description:
+        "从本机 Zotero 桌面端检索条目并提取已关联的本地 PDF 附件路径（自动区分主文 PDF 与补充材料 SI PDF）及完整题录元数据，供「📝 文档解析」直接点选 Zotero 文献转换 Markdown。",
+      visibility: ["model", "app"],
+      inputSchema: {
+        $schema: "http://json-schema.org/draft-07/schema#",
+        type: "object",
+        properties: {
+          collectionKey: { type: "string", description: "可选。Zotero 分类 Key（留空查询文库全部条目）" },
+          query: { type: "string", description: "可选。按标题、作者、年份或 DOI 搜索过滤" },
+          limit: { type: "integer", minimum: 1, maximum: 50, default: 20 },
+          onlyWithPdf: {
+            type: "boolean",
+            default: true,
+            description: "是否仅返回带有本地可用 PDF 附件的 Zotero 条目（默认 true）"
+          }
+        }
+      },
+      execute: async (input) => {
+        const zotRes = await listZoteroPdfItems(input || {});
+        const panelState = await getFullPanelState();
+        const itemLines = (zotRes.items || []).map(
+          (it, idx) =>
+            `${idx + 1}. [${it.itemKey}] **${it.title}** (${it.year || "n.d."})${it.doi ? ` | DOI: \`${it.doi}\`` : ""}\n   - 主文 PDF: ${it.mainPdfPath ? `\`${it.mainPdfPath}\`` : "无"}${it.siPdfPath ? `\n   - 补充材料 SI PDF: \`${it.siPdfPath}\`` : ""}`
+        );
+        return {
+          text: zotRes.zoteroOnline
+            ? `📚 已从本机 Zotero 读取到 ${zotRes.items.length} 条含本地 PDF 的文献条目：\n\n${itemLines.join("\n")}`
+            : zotRes.message || "本机 Zotero 未在线。",
+          structured: {
+            ...panelState,
+            zoteroPdfList: zotRes
+          }
+        };
+      }
+    },
+    {
+      name: "run_doc2md",
+      description:
+        "调用 sanmu-doc2md 将本地 PDF、补充材料（SI PDF）、PPTX 课件或长篇教材转换为保留 LaTeX 公式、高清原图和页码溯源的 Obsidian 兼容 Markdown 知识库（支持 MinerU 云端高精度 OCR、本地原生极速提取与复用已有 OCR 结果，自动执行结构与 KaTeX 公式校验）。",
+      visibility: ["model", "app"],
+      inputSchema: {
+        $schema: "http://json-schema.org/draft-07/schema#",
+        type: "object",
+        properties: {
+          mode: {
+            type: "string",
+            enum: ["research", "slides", "book"],
+            default: "research",
+            description: "解析模式：research（科研论文+SI双链入库）、slides（PPTX/PDF 课件转讲义笔记）、book（长篇教材切片与按章拆分）"
+          },
+          ocrEngine: {
+            type: "string",
+            enum: ["mineru", "local_fast", "existing_raw"],
+            default: "mineru",
+            description: "解析引擎：mineru（MinerU 云端公式/图表高精度 OCR，推荐）、local_fast（PyMuPDF/PPTX 本地原生文字与内嵌图直提，免 Token）、existing_raw（复用已有 raw/ OCR 目录直接装配）"
+          },
+          pdfPath: { type: "string", description: "主文档 PDF 本地路径（或工作区相对路径）" },
+          siPdfPath: {
+            type: "string",
+            description: "可选。补充材料 (SI) PDF 本地路径（research 模式下自动建立主文与 SI 双向 [[WikiLink]] 及独立 supplemental: 图表命名空间）"
+          },
+          pptxPath: {
+            type: "string",
+            description: "可选。课件模式 (slides) 下的源 PPTX 文件路径（用于自动校对替换 OCR 错字并提取未裁剪内嵌原图）"
+          },
+          existingRawDir: {
+            type: "string",
+            description: "可选。当 ocrEngine=existing_raw 时，指定已有的 MinerU OCR raw 目录路径"
+          },
+          chaptersJsonPath: {
+            type: "string",
+            description: "可选。教材模式 (book) 下的 chapters.json 章节定义文件路径（未传时自动从 PDF 书签目录或分片边界生成）"
+          },
+          language: {
+            type: "string",
+            enum: ["en", "ch"],
+            description: "OCR 识别语言声明：en（英文论文默认）或 ch（中文课件/教材默认）"
+          },
+          autoRepairs: {
+            type: "boolean",
+            default: true,
+            description: "是否自动缝合高置信度的同页多面板碎图（默认 true）"
+          },
+          keepTableImages: {
+            type: "boolean",
+            default: true,
+            description: "是否同时保留复杂表格/化学环结构的原版裁图以便核对（默认 true）"
+          },
+          agentIndex: {
+            type: "boolean",
+            default: false,
+            description: "是否额外生成供 Agent 分层检索用的 agent/ 索引与原页映射（--agent-index）"
+          },
+          readingOrder: {
+            type: "string",
+            enum: ["source", "geometry"],
+            default: "source",
+            description: "双栏/页面阅读顺序：source（保持 OCR 物理流顺序，默认）或 geometry（几何重排）"
+          },
+          chunkSize: {
+            type: "integer",
+            minimum: 10,
+            maximum: 200,
+            default: 96,
+            description: "教材模式 (book) 下的单次切片页数上限（默认 96 页）"
+          },
+          bookSplitOnly: {
+            type: "boolean",
+            default: false,
+            description: "教材模式 (book) 下是否仅执行切片与云端 OCR 并预生成章节草稿，留待核对章节表后再装配"
+          },
+          autoDetectSi: {
+            type: "boolean",
+            default: true,
+            description: "是否自动检测同目录下的 -SI.pdf 补充材料文件（默认 true）"
+          },
+          saveDir: {
+            type: "string",
+            description: "可选。解析产出的 Markdown 知识库存放父目录（支持工作区相对路径或任意本地绝对路径，默认保存到配置的文档解析目录）"
+          },
+          outputFolderName: {
+            type: "string",
+            description: "可选。自定义输出子文件夹名称（未传时按『第一作者 等 - 年份 - 标题』自动生成）"
+          },
+          paperKey: {
+            type: "string",
+            description: "可选。关联的检索/收藏篮论文键值，解析完成后自动绑定 Markdown 路径并更新阅读状态"
+          },
+          zoteroItemKey: {
+            type: "string",
+            description: "可选。关联的本机 Zotero 条目 Key"
+          },
+          metadata: {
+            type: "object",
+            description: "可选。关联的论文或 Zotero 题录元数据（title, authors, year, date, doi, journal, publication_title, abstract, url, zotero_item_uri）"
+          },
+          async: {
+            type: "boolean",
+            description: "可选。设为 true 时在后台异步执行并立即返回任务 ID 供面板轮询进度"
+          }
+        }
+      },
+      execute: async (input) => {
+        return await startOrRunDoc2mdJob(input || {});
+      }
+    },
+    {
+      name: "manage_doc2md",
+      description:
+        "管理文档解析任务与后续操作：支持查询进度 (status)、MinerU 断点续传 (resume，绝不重复新建批次)、修改章节表/修复表后重新装配 (rebuild)、独立执行结构与 KaTeX 公式校验 (validate)、启动/停止本地 KaTeX 渲染预览服务 (preview / stop_preview)、删除任务记录 (delete / clear_all) 及环境自检 (doctor)。",
+      visibility: ["model", "app"],
+      inputSchema: {
+        $schema: "http://json-schema.org/draft-07/schema#",
+        type: "object",
+        properties: {
+          action: {
+            type: "string",
+            enum: ["status", "resume", "rebuild", "validate", "preview", "stop_preview", "delete", "clear_all", "doctor"],
+            default: "status"
+          },
+          jobId: { type: "string", description: "目标文档解析任务 ID" },
+          outDir: { type: "string", description: "可选。当 action=validate / preview / stop_preview 时直接指定的知识库输出目录" },
+          chaptersJsonPath: { type: "string", description: "可选。当 action=rebuild 时传入修订后的 chapters.json 路径" },
+          repairsJsonPath: { type: "string", description: "可选。当 action=rebuild 时传入回源核对后的 repairs.json 路径" },
+          port: { type: "integer", minimum: 1024, maximum: 65535, description: "可选。KaTeX 预览服务端口（默认 8766）" },
+          openInBrowser: { type: "boolean", description: "启动预览服务时是否自动在系统默认浏览器中打开（默认 true）" },
+          async: { type: "boolean", description: "可选。resume / rebuild 是否在后台异步运行" }
+        }
+      },
+      execute: async (input) => {
+        return await manageDoc2mdAction(input || {});
+      }
+    }
+  ];
+  return { DOC2MD_TOOLS };
 })();
 
 // === module: src/mcp/tools/registry.mjs ===

@@ -171,7 +171,17 @@ def assemble_mcp(root: Path = ROOT) -> bytes:
                 queue.append(dep)
 
     try:
-        ordered = list(TopologicalSorter(graph).static_order())
+        sorter = TopologicalSorter(graph)
+        sorter.prepare()
+        ordered: list[Path] = []
+        while sorter.is_active():
+            ready = sorted(
+                sorter.get_ready(),
+                key=lambda p: p.relative_to(root.resolve()).as_posix(),
+            )
+            for node in ready:
+                ordered.append(node)
+                sorter.done(node)
     except CycleError as error:
         cycle = " -> ".join(
             p.relative_to(root.resolve()).as_posix() for p in error.args[1]

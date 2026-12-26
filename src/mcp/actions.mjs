@@ -4,13 +4,14 @@ import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { ensureSaveDir } from "./config.mjs";
 import { formatZoteroBasenameJs, inspectLocalDocumentFile, sanitizeDoc2mdTitle } from "./doc2md-files.mjs";
-import { activeDoc2mdJobs, collectDoc2mdOutputStats, listRecentDoc2mdJobs, loadDoc2mdJob, resolveDoc2mdJobDir, runStandaloneDoc2mdValidators, saveDoc2mdJob, startKatexPreviewServer, stopKatexPreviewServer } from "./doc2md-jobs.mjs";
+import { collectDoc2mdOutputStats, isDoc2mdJobActive, listRecentDoc2mdJobs, loadDoc2mdJob, resolveDoc2mdJobDir, runStandaloneDoc2mdValidators, saveDoc2mdJob, startKatexPreviewServer, stopKatexPreviewServer, withDoc2mdJobLock } from "./doc2md-jobs.mjs";
 import { launchDoc2mdJob } from "./doc2md-runner.mjs";
 import { getFullPanelState } from "./panel-state.mjs";
 import { inspectPdfBufferNode, linkSavedPdf } from "./pdf-store.mjs";
 import { makeRunId, runPython } from "./python-runner.mjs";
 import { DOC2MD_JOBS_DIR, FETCH_PDF_PY, RUNS_DIR, prepareDocumentRuntime, resolveDoc2mdScriptsDir, resolveEnvPath } from "./runtime-context.mjs";
 import { assertReadablePath, makeSafeFileStem, resolveWorkspacePath, uniqueDestination, writeJsonSafe } from "./storage.mjs";
+import { ERROR_CODES, SanmuError } from "../shared/errors.mjs";
 
 async function claimBrowserPdf(input = {}) {
   const cleanDoi = input.doi ? String(input.doi).trim() : "";
@@ -383,7 +384,7 @@ async function manageDoc2mdAction(input = {}) {
   if (act === "resume" || act === "rebuild") {
     if (!input.jobId) throw new Error(`操作 ${act} 需要提供 jobId。`);
     const cur = loadDoc2mdJob(input.jobId);
-    if (activeDoc2mdJobs.has(cur.jobId)) {
+    if (isDoc2mdJobActive(cur.jobId)) {
       const panelState = await getFullPanelState();
       return {
         text: `任务 \`${cur.jobId}\` 正在后台运行中：${cur.phaseLabel}`,
@@ -500,8 +501,15 @@ async function manageDoc2mdAction(input = {}) {
   if (act === "delete") {
     if (!input.jobId) throw new Error("删除解析任务需要提供 jobId。");
     const jobDir = resolveDoc2mdJobDir(input.jobId, true);
-    if (activeDoc2mdJobs.has(input.jobId)) throw new Error("解析任务正在运行，完成后才能删除记录。");
-    rmSync(jobDir, { recursive: true, force: true });
+    withDoc2mdJobLock(input.jobId, () => {
+      if (isDoc2mdJobActive(input.jobId)) {
+        throw new SanmuError("解析任务正在运行，完成后才能删除记录。", {
+          kind: ERROR_CODES.JOB_ACTIVE,
+          retryable: true
+        });
+      }
+      rmSync(jobDir, { recursive: true, force: true });
+    });
     const panelState = await getFullPanelState();
     return {
       text: `🗑 已移除解析任务记录 \`${input.jobId}\`（已产出的知识库 Markdown 文件保持不变）。`,
@@ -512,10 +520,15 @@ async function manageDoc2mdAction(input = {}) {
     let count = 0;
     if (existsSync(DOC2MD_JOBS_DIR)) {
       for (const d of readdirSync(DOC2MD_JOBS_DIR, { withFileTypes: true })) {
-        if (d.isDirectory() && !activeDoc2mdJobs.has(d.name)) {
-          rmSync(join(DOC2MD_JOBS_DIR, d.name), { recursive: true, force: true });
-          count++;
-        }
+        if (!d.isDirectory() || d.name.startsWith(".")) continue;
+        try {
+          withDoc2mdJobLock(d.name, () => {
+            if (!isDoc2mdJobActive(d.name)) {
+              rmSync(join(DOC2MD_JOBS_DIR, d.name), { recursive: true, force: true });
+              count++;
+            }
+          });
+        } catch {}
       }
     }
     const panelState = await getFullPanelState();

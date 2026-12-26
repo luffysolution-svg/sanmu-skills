@@ -1,13 +1,165 @@
 import { spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
+import { hostname } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { getEffectiveConfig } from "./config.mjs";
 import { pythonFailure, runPython } from "./python-runner.mjs";
 import { DOC2MD_JOBS_DIR, prepareDocumentRuntime, resolveDoc2mdScriptsDir, resolveKatexNodeModules, resolvePythonRuntime } from "./runtime-context.mjs";
-import { assertReadablePath, isWithin, openFileInSystem, readJsonSafe, resolveWorkspacePath, writeJsonSafe } from "./storage.mjs";
+import { assertReadablePath, isProcessAlive, isWithin, openFileInSystem, readJsonSafe, resolveWorkspacePath, withFileLockSync, writeJsonSafe } from "./storage.mjs";
+import { ERROR_CODES, SanmuError } from "../shared/errors.mjs";
 
 const activeDoc2mdJobs = new Set();
 const activePreviewServers = new Map();
+const JOB_LEASE_FILE = ".job-lease.json";
+const JOB_LEASE_TTL_MS = 30000;
+const JOB_HEARTBEAT_MS = 5000;
+const PREVIEW_REGISTRY_PATH = join(DOC2MD_JOBS_DIR, ".preview-servers.json");
+
+function doc2mdJobLockTarget(jobId) {
+  return join(DOC2MD_JOBS_DIR, `.${basename(String(jobId))}.job`);
+}
+
+function withDoc2mdJobLock(jobId, fn) {
+  return withFileLockSync(doc2mdJobLockTarget(jobId), fn, 5000);
+}
+
+function readJobLease(jobDir) {
+  return readJsonSafe(join(jobDir, JOB_LEASE_FILE), null);
+}
+
+function isJobLeaseLive(lease, now = Date.now()) {
+  if (!lease || typeof lease !== "object") return false;
+  const localHost = hostname();
+  const sameHost = !lease.host || lease.host === localHost;
+  if (sameHost) {
+    if (!isProcessAlive(Number(lease.pid))) return false;
+    // A leftover lease from this same process without an active worker is dead.
+    if (Number(lease.pid) === process.pid) {
+      return activeDoc2mdJobs.has(lease.jobId);
+    }
+    return true;
+  }
+  const ttl = Number(lease.leaseMs) || JOB_LEASE_TTL_MS;
+  return Number.isFinite(Number(lease.heartbeatAt)) && now - Number(lease.heartbeatAt) < ttl;
+}
+
+function isDoc2mdJobActive(jobId) {
+  if (!jobId) return false;
+  if (activeDoc2mdJobs.has(jobId)) return true;
+  let jobDir;
+  try {
+    jobDir = resolveDoc2mdJobDir(jobId, true);
+  } catch {
+    return false;
+  }
+  return isJobLeaseLive(readJobLease(jobDir));
+}
+
+function acquireJobLease(jobId) {
+  const jobDir = resolveDoc2mdJobDir(jobId, false);
+  mkdirSync(jobDir, { recursive: true });
+  const leasePath = join(jobDir, JOB_LEASE_FILE);
+  const ownerToken = randomUUID();
+  const lease = {
+    jobId,
+    pid: process.pid,
+    host: hostname(),
+    ownerToken,
+    startedAt: Date.now(),
+    heartbeatAt: Date.now(),
+    leaseMs: JOB_LEASE_TTL_MS
+  };
+  withDoc2mdJobLock(jobId, () => {
+    const existing = readJobLease(jobDir);
+    if (isJobLeaseLive(existing)) {
+      throw new SanmuError(
+        `解析任务 \`${jobId}\` 正在进程 ${existing.pid} 中运行，请等待完成。`,
+        { kind: ERROR_CODES.JOB_ACTIVE, retryable: true }
+      );
+    }
+    writeJsonSafe(leasePath, lease);
+  });
+  let released = false;
+  const heartbeat = setInterval(() => {
+    if (released) return;
+    try {
+      withDoc2mdJobLock(jobId, () => {
+        const cur = readJobLease(jobDir);
+        if (cur?.ownerToken === ownerToken) {
+          writeJsonSafe(leasePath, { ...cur, heartbeatAt: Date.now() });
+        }
+      });
+    } catch {}
+  }, JOB_HEARTBEAT_MS);
+  if (typeof heartbeat.unref === "function") heartbeat.unref();
+  const release = () => {
+    if (released) return;
+    released = true;
+    clearInterval(heartbeat);
+    try {
+      withDoc2mdJobLock(jobId, () => {
+        const cur = readJobLease(jobDir);
+        if (cur?.ownerToken === ownerToken) {
+          rmSync(leasePath, { force: true });
+        }
+      });
+    } catch {}
+  };
+  return { ownerToken, release };
+}
+
+function reconcileStaleDoc2mdJob(jobId, jobDir, meta) {
+  if (!meta || meta.status !== "running" || isDoc2mdJobActive(jobId)) return meta;
+  return withDoc2mdJobLock(jobId, () => {
+    const fresh = readJsonSafe(join(jobDir, "job-meta.json"), meta) || meta;
+    if (fresh.status !== "running" || isDoc2mdJobActive(jobId)) return fresh;
+    const leasePath = join(jobDir, JOB_LEASE_FILE);
+    if (existsSync(leasePath)) rmSync(leasePath, { force: true });
+    const liveProg = readDoc2mdLiveProgress(jobDir, fresh.progress || {});
+    return saveDoc2mdJob(jobId, {
+      ...fresh,
+      status: "failed",
+      phase: "interrupted",
+      phaseLabel: "⚠ 解析进程意外中断，已保留断点，可点击「断点续传」恢复",
+      progress: { ...liveProg, canResume: true },
+      error: "解析任务进程异常退出或连接中断，已保留断点数据，可点击「断点续传」或「重新装配」恢复。"
+    });
+  });
+}
+
+function readPreviewRegistry() {
+  const raw = readJsonSafe(PREVIEW_REGISTRY_PATH, {});
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+}
+
+function updatePreviewRegistry(mutator) {
+  return withFileLockSync(PREVIEW_REGISTRY_PATH, () => {
+    const reg = readPreviewRegistry();
+    const localHost = hostname();
+    // Prune dead local entries automatically.
+    for (const [key, entry] of Object.entries(reg)) {
+      if (!entry || (entry.host === localHost && !isProcessAlive(Number(entry.pid)))) {
+        delete reg[key];
+      }
+    }
+    mutator(reg);
+    writeJsonSafe(PREVIEW_REGISTRY_PATH, reg);
+    return reg;
+  });
+}
+
+function findLivePreview(resolvedOut) {
+  const local = activePreviewServers.get(resolvedOut);
+  if (local && local.child && local.child.exitCode === null) {
+    return { url: local.url, port: local.port, pid: local.child.pid, inProcess: true };
+  }
+  const entry = readPreviewRegistry()[resolvedOut];
+  if (entry && (!entry.host || entry.host === hostname()) && isProcessAlive(Number(entry.pid))) {
+    return { url: entry.url, port: entry.port, pid: Number(entry.pid), inProcess: false };
+  }
+  return null;
+}
 
 function resolveDoc2mdJobDir(jobId, mustExist = true) {
   if (typeof jobId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(jobId)) {
@@ -59,15 +211,15 @@ function readDoc2mdLiveProgress(jobDir, baseProgress = {}) {
 
 function loadDoc2mdJob(jobId) {
   const jobDir = resolveDoc2mdJobDir(jobId, true);
-  const meta = readJsonSafe(join(jobDir, "job-meta.json"), null);
-  if (!meta) throw new Error(`解析任务元数据损坏或不存在: ${jobId}`);
+  const rawMeta = readJsonSafe(join(jobDir, "job-meta.json"), null);
+  if (!rawMeta) throw new SanmuError(`解析任务元数据损坏或不存在: ${jobId}`, { kind: ERROR_CODES.CORRUPT_DATA });
+  const meta = reconcileStaleDoc2mdJob(jobId, jobDir, rawMeta);
   const progress = readDoc2mdLiveProgress(jobDir, meta.progress || {});
-  const previewEntry = meta.outDir ? activePreviewServers.get(resolveWorkspacePath(meta.outDir)) : null;
-  const previewAlive = Boolean(previewEntry && previewEntry.child && previewEntry.child.exitCode === null);
+  const preview = meta.outDir ? findLivePreview(resolveWorkspacePath(meta.outDir)) : null;
   return {
     ...meta,
     progress,
-    previewUrl: previewAlive ? previewEntry.url : null
+    previewUrl: preview ? preview.url : null
   };
 }
 
@@ -558,8 +710,8 @@ async function startKatexPreviewServer(outDir, requestedPort = 8766, openInBrows
   if (!existsSync(resolvedOut) || !statSync(resolvedOut).isDirectory()) {
     throw new Error(`预览目录不存在: ${resolvedOut}`);
   }
-  const existing = activePreviewServers.get(resolvedOut);
-  if (existing && existing.child && existing.child.exitCode === null) {
+  const existing = findLivePreview(resolvedOut);
+  if (existing) {
     if (openInBrowser && !process.env.SANMU_TEST_NO_BROWSER) {
       openFileInSystem(existing.url);
     }
@@ -572,10 +724,16 @@ async function startKatexPreviewServer(outDir, requestedPort = 8766, openInBrows
   const { childEnv } = getEffectiveConfig();
   const pyRt = resolvePythonRuntime();
   if (!pyRt.supported) {
-    throw new Error("未检测到 Python 3.10+ 运行环境，无法启动本地 KaTeX 预览服务。");
+    throw new SanmuError("未检测到 Python 3.10+ 运行环境，无法启动本地 KaTeX 预览服务。", {
+      kind: ERROR_CODES.DEPENDENCY_MISSING
+    });
   }
 
-  const usedPorts = new Set([...activePreviewServers.values()].map((v) => v.port));
+  const registry = readPreviewRegistry();
+  const usedPorts = new Set([
+    ...[...activePreviewServers.values()].map((v) => v.port),
+    ...Object.values(registry).filter((v) => v && isProcessAlive(Number(v.pid))).map((v) => Number(v.port))
+  ]);
   let port = Number(requestedPort) || 8766;
   while (usedPorts.has(port)) port++;
 
@@ -601,17 +759,28 @@ async function startKatexPreviewServer(outDir, requestedPort = 8766, openInBrows
   }
 
   const url = `http://127.0.0.1:${port}/`;
+  const startedAt = new Date().toISOString();
   activePreviewServers.set(resolvedOut, {
     child,
     port,
     url,
     outDir: resolvedOut,
-    startedAt: new Date().toISOString()
+    startedAt
   });
+  try {
+    updatePreviewRegistry((reg) => {
+      reg[resolvedOut] = { outDir: resolvedOut, port, url, pid: child.pid, host: hostname(), startedAt };
+    });
+  } catch {}
   child.on("close", () => {
     if (activePreviewServers.get(resolvedOut)?.child === child) {
       activePreviewServers.delete(resolvedOut);
     }
+    try {
+      updatePreviewRegistry((reg) => {
+        if (reg[resolvedOut]?.pid === child.pid) delete reg[resolvedOut];
+      });
+    } catch {}
   });
 
   if (openInBrowser && !process.env.SANMU_TEST_NO_BROWSER) {
@@ -623,16 +792,33 @@ async function startKatexPreviewServer(outDir, requestedPort = 8766, openInBrows
 function stopKatexPreviewServer(outDir = null) {
   const target = outDir ? resolveWorkspacePath(outDir) : null;
   let stopped = 0;
+  const stoppedKeys = new Set();
   for (const [key, entry] of [...activePreviewServers.entries()]) {
     if (!target || key === target) {
       try {
         entry.child.kill();
       } catch {}
       activePreviewServers.delete(key);
+      stoppedKeys.add(key);
       stopped++;
     }
   }
+  try {
+    const localHost = hostname();
+    updatePreviewRegistry((reg) => {
+      for (const [key, entry] of Object.entries(reg)) {
+        if (target && key !== target) continue;
+        if (!stoppedKeys.has(key) && (!entry.host || entry.host === localHost) && isProcessAlive(Number(entry.pid))) {
+          try {
+            process.kill(Number(entry.pid));
+            stopped++;
+          } catch {}
+        }
+        delete reg[key];
+      }
+    });
+  } catch {}
   return stopped;
 }
 
-export { activeDoc2mdJobs, assertResearchBuildSucceeded, autoGenerateBookChapters, buildLocalNativeRaw, collectDoc2mdOutputStats, listRecentDoc2mdJobs, loadDoc2mdJob, readDoc2mdLiveProgress, resolveDoc2mdJobDir, runDoc2mdPythonWithProgress, runStandaloneDoc2mdValidators, saveDoc2mdJob, startKatexPreviewServer, stopKatexPreviewServer };
+export { acquireJobLease, activeDoc2mdJobs, assertResearchBuildSucceeded, autoGenerateBookChapters, buildLocalNativeRaw, collectDoc2mdOutputStats, isDoc2mdJobActive, listRecentDoc2mdJobs, loadDoc2mdJob, readDoc2mdLiveProgress, resolveDoc2mdJobDir, runDoc2mdPythonWithProgress, runStandaloneDoc2mdValidators, saveDoc2mdJob, startKatexPreviewServer, stopKatexPreviewServer, withDoc2mdJobLock };

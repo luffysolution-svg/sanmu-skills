@@ -41,7 +41,7 @@ function savePanelConfig(patch) {
         }
       }
     }
-    writeJsonSafe(CONFIG_PATH, next);
+    writeJsonSafe(CONFIG_PATH, next, { backup: true });
     return next;
   });
 }

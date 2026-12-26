@@ -6,7 +6,7 @@ import { computePaperKey } from "../paper-identity.mjs";
 import { makeRunId, replaceRunFile, runSearchBundle } from "../python-runner.mjs";
 import { findKnownPaperByAnyId } from "../runs.mjs";
 import { RUNS_DIR, workspaceRoot } from "../runtime-context.mjs";
-import { loadState, updateStateTransaction } from "../state.mjs";
+import { loadState, sanitizeLineageOrigin, updateStateTransaction } from "../state.mjs";
 import { assertReadablePath, isAbsolutePath, makeSafeFileStem, readJsonSafe, uniqueDestination } from "../storage.mjs";
 
 const EXTENDED_TOOLS = [
@@ -79,7 +79,20 @@ const EXTENDED_TOOLS = [
         country: { type: "string", description: "专利国家/地区代码，逗号分隔，如 CN,US,EP,WO,JP" },
         inventor: { type: "string", description: "专利发明人过滤" },
         assignee: { type: "string", description: "专利申请人/机构过滤" },
-        preserveActiveRun: { type: "boolean" }
+        preserveActiveRun: { type: "boolean" },
+        parentRunId: {
+          type: "string",
+          description: "可选。发起本次扩展查询的父批次 ID，用于持久化检索路径树"
+        },
+        originMeta: {
+          type: "object",
+          properties: {
+            label: { type: "string" },
+            title: { type: "string" },
+            provider: { type: "string" }
+          },
+          additionalProperties: false
+        }
       }
     },
     execute: async (input) => {
@@ -118,7 +131,10 @@ const EXTENDED_TOOLS = [
 
       await runSearchBundle(args, outDir, `AI4Scholar (${mode}) failed`, { ranks: true });
 
-      const result = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun || mode === "credits" });
+      const origin = input?.parentRunId
+        ? sanitizeLineageOrigin({ parentId: input.parentRunId, ...(input.originMeta || {}) })
+        : null;
+      const result = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun || mode === "credits", origin });
       if (result.structured.subRun) {
         result.structured.creditsBalance = result.structured.subRun.run?.credits_balance || null;
       }

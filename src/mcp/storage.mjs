@@ -1,7 +1,9 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { CONFIG_PATH, OFFICIAL_ZOTERO_KEYS_PATH, RUNS_DIR, STATE_PATH, ZOTERO_KEYS_PATH, workspaceRoot } from "./runtime-context.mjs";
+import { ERROR_CODES, SanmuError } from "../shared/errors.mjs";
 
 function readJsonSafe(filePath, fallback) {
   try {
@@ -28,7 +30,11 @@ function sleepSyncMs(ms) {
 function readLockOwner(lockPath) {
   try {
     const owner = JSON.parse(readFileSync(lockPath, "utf8"));
-    return { pid: Number(owner?.pid) || 0, time: Number(owner?.time) || 0 };
+    return {
+      pid: Number(owner?.pid) || 0,
+      host: typeof owner?.host === "string" ? owner.host : "",
+      time: Number(owner?.time) || 0
+    };
   } catch {
     return null;
   }
@@ -45,6 +51,16 @@ function isProcessAlive(pid) {
 }
 
 const fileLockDepth = new Map();
+const FOREIGN_LOCK_TTL_MS = 60000;
+
+function isLockOwnerDead(owner) {
+  if (!owner) return true;
+  const localHost = hostname();
+  if (owner.host && owner.host !== localHost) {
+    return owner.time > 0 && Date.now() - owner.time > FOREIGN_LOCK_TTL_MS;
+  }
+  return !isProcessAlive(owner.pid) || owner.pid === process.pid;
+}
 
 function withFileLockSync(targetFilePath, fn, timeoutMs = 5000) {
   const depth = fileLockDepth.get(targetFilePath) || 0;
@@ -62,7 +78,7 @@ function withFileLockSync(targetFilePath, fn, timeoutMs = 5000) {
   let acquired = false;
   while (!acquired) {
     try {
-      writeFileSync(lockPath, JSON.stringify({ pid: process.pid, time: Date.now() }), {
+      writeFileSync(lockPath, JSON.stringify({ pid: process.pid, host: hostname(), time: Date.now() }), {
         encoding: "utf8",
         mode: 0o600,
         flag: "wx"
@@ -74,13 +90,14 @@ function withFileLockSync(targetFilePath, fn, timeoutMs = 5000) {
         // Never steal a lock from a live process: doing so silently allows two
         // writers to apply stale snapshots. Only reclaim provably dead owners
         // (or an unreadable/leftover lock owned by this same pid).
-        if (!owner || !isProcessAlive(owner.pid) || owner.pid === process.pid) {
+        if (isLockOwnerDead(owner)) {
           rmSync(lockPath, { force: true });
           continue;
         }
         if (Date.now() >= deadline) {
-          throw new Error(
-            `插件状态正被进程 ${owner.pid} 写入，请稍后重试（未强行抢占锁）。`
+          throw new SanmuError(
+            `插件状态正被进程 ${owner.pid} 写入，请稍后重试（未强行抢占锁）。`,
+            { kind: ERROR_CODES.LOCK_BUSY, retryable: true }
           );
         }
         sleepSyncMs(10);
@@ -100,8 +117,13 @@ function withFileLockSync(targetFilePath, fn, timeoutMs = 5000) {
   }
 }
 
-function writeJsonSafe(filePath, data) {
+function writeJsonSafe(filePath, data, { backup = false } = {}) {
   mkdirSync(dirname(filePath), { recursive: true });
+  if (backup && existsSync(filePath)) {
+    try {
+      copyFileSync(filePath, `${filePath}.bak`);
+    } catch {}
+  }
   const tempPath = `${filePath}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   try {
     writeFileSync(tempPath, JSON.stringify(data, null, 2) + "\n", { encoding: "utf8", mode: 0o600, flag: "wx" });
@@ -117,10 +139,17 @@ function readStoredObject(filePath) {
   try {
     value = JSON.parse(readFileSync(filePath, "utf8"));
   } catch {
-    throw new Error(`无法读取插件数据 ${basename(filePath)}；已保留原文件，请修复 JSON 后重试。`);
+    const hasBackup = existsSync(`${filePath}.bak`);
+    throw new SanmuError(
+      `无法读取插件数据 ${basename(filePath)}；已保留原文件${hasBackup ? `（同目录存在备份 ${basename(filePath)}.bak）` : ""}，请修复 JSON 后重试。`,
+      { kind: ERROR_CODES.CORRUPT_DATA }
+    );
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(`插件数据 ${basename(filePath)} 必须为 JSON 对象；已保留原文件。`);
+    throw new SanmuError(
+      `插件数据 ${basename(filePath)} 必须为 JSON 对象；已保留原文件。`,
+      { kind: ERROR_CODES.CORRUPT_DATA }
+    );
   }
   return value;
 }
@@ -136,14 +165,14 @@ function isWithin(root, target) {
 
 function resolveRunDir(runId, mustExist = true) {
   if (typeof runId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(runId)) {
-    throw new Error("无效的批次 ID（只接受历史记录中的单个 ID）。");
+    throw new SanmuError("无效的批次 ID（只接受历史记录中的单个 ID）。", { kind: ERROR_CODES.VALIDATION_ERROR });
   }
   const target = join(RUNS_DIR, runId);
   if (mustExist && (!existsSync(target) || !statSync(target).isDirectory())) {
-    throw new Error(`未找到指定批次: ${runId}`);
+    throw new SanmuError(`未找到指定批次: ${runId}`, { kind: ERROR_CODES.NOT_FOUND });
   }
   if (existsSync(target) && !isWithin(realpathSync(RUNS_DIR), realpathSync(target))) {
-    throw new Error("批次路径越出插件历史目录。");
+    throw new SanmuError("批次路径越出插件历史目录。", { kind: ERROR_CODES.PERMISSION_DENIED });
   }
   return target;
 }
@@ -152,7 +181,11 @@ function assertReadablePath(target) {
   const actual = existsSync(target) ? realpathSync(target) : resolve(target);
   for (const privateFile of [CONFIG_PATH, STATE_PATH, ZOTERO_KEYS_PATH, OFFICIAL_ZOTERO_KEYS_PATH]) {
     const protectedPath = existsSync(privateFile) ? realpathSync(privateFile) : resolve(privateFile);
-    if (relative(protectedPath, actual) === "") throw new Error("插件私有配置、阅读状态与授权密钥文件不能通过文件工具读取或打开。");
+    if (relative(protectedPath, actual) === "") {
+      throw new SanmuError("插件私有配置、阅读状态与授权密钥文件不能通过文件工具读取或打开。", {
+        kind: ERROR_CODES.PERMISSION_DENIED
+      });
+    }
   }
 }
 
@@ -289,4 +322,4 @@ function copyTextToSystemClipboard(rawText) {
   return false;
 }
 
-export { assertReadablePath, copyTextToSystemClipboard, fileStatSignature, isAbsolutePath, isWithin, makeSafeFileStem, openFileInSystem, openZoteroUriInSystem, readJsonSafe, readStoredObject, resolveOutputDir, resolveRunDir, resolveWorkspacePath, uniqueDestination, withFileLockSync, writeJsonSafe };
+export { assertReadablePath, copyTextToSystemClipboard, fileStatSignature, isAbsolutePath, isProcessAlive, isWithin, makeSafeFileStem, openFileInSystem, openZoteroUriInSystem, readJsonSafe, readStoredObject, resolveOutputDir, resolveRunDir, resolveWorkspacePath, uniqueDestination, withFileLockSync, writeJsonSafe };

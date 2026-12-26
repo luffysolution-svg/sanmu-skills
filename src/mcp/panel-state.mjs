@@ -6,7 +6,7 @@ import { generateCitations } from "./paper-identity.mjs";
 import { createEnrichContext, enrichPapersList } from "./papers-enrichment.mjs";
 import { commitRunNavigation, listRecentRuns, loadRunBundle, summarizeRunForModel } from "./runs.mjs";
 import { RUNS_DIR } from "./runtime-context.mjs";
-import { legacyMainRun, loadState } from "./state.mjs";
+import { legacyMainRun, loadState, projectRunLineage } from "./state.mjs";
 import { readJsonSafe } from "./storage.mjs";
 import { probeLocalZotero } from "./zotero.mjs";
 
@@ -110,6 +110,10 @@ async function getFullPanelState(activeRunId = null) {
     };
   }
 
+  const liveRunIds = new Set(recentRuns.map((r) => r.runId));
+  if (activeBundle?.runId) liveRunIds.add(activeBundle.runId);
+  const runLineage = projectRunLineage(state, liveRunIds);
+
   return {
     configStatus: eff.status,
     settings: {
@@ -119,6 +123,7 @@ async function getFullPanelState(activeRunId = null) {
     activeRun: activeBundle,
     recentRuns,
     runNavHistory: navHistory.slice(-8),
+    runLineage,
     lastZoteroImport: state.lastZoteroImport || null,
     evidenceMap: slimEvidenceMap,
     zoteroImports: Object.keys(state.zoteroImports || {}),
@@ -130,8 +135,8 @@ async function getFullPanelState(activeRunId = null) {
 }
 
 
-async function completeRun(runId, { preserveActiveRun = false, updateState, papers } = {}) {
-  commitRunNavigation(runId, preserveActiveRun, updateState);
+async function completeRun(runId, { preserveActiveRun = false, updateState, papers, origin = null } = {}) {
+  commitRunNavigation(runId, preserveActiveRun, updateState, origin);
   const structured = await getFullPanelState(preserveActiveRun ? null : runId);
   if (preserveActiveRun) {
     const raw = papers ?? readJsonSafe(join(RUNS_DIR, runId, "papers.json"), []);

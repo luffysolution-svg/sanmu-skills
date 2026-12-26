@@ -6,7 +6,7 @@ import { computePaperKey, pickCompatibleSources } from "../paper-identity.mjs";
 import { makeRunId, replaceRunFile, runFileEntry, runSearchBundle, verifiedRunHash } from "../python-runner.mjs";
 import { commitRunNavigation, resolveBestSeedForRelated } from "../runs.mjs";
 import { RUNS_DIR } from "../runtime-context.mjs";
-import { loadState, updateStateTransaction } from "../state.mjs";
+import { loadState, sanitizeLineageOrigin, updateStateTransaction } from "../state.mjs";
 import { assertReadablePath, isWithin, makeSafeFileStem, readJsonSafe, resolveRunDir, uniqueDestination } from "../storage.mjs";
 
 const SEARCH_TOOLS = [
@@ -125,6 +125,19 @@ const SEARCH_TOOLS = [
         preserveActiveRun: {
           type: "boolean",
           description: "可选。设为 true 时在当前论文卡片内联展开关联文献，不顶掉当前主检索结果列表"
+        },
+        parentRunId: {
+          type: "string",
+          description: "可选。发起本次引文扩展的父批次 ID，用于持久化检索路径树"
+        },
+        originMeta: {
+          type: "object",
+          properties: {
+            label: { type: "string" },
+            title: { type: "string" },
+            provider: { type: "string" }
+          },
+          additionalProperties: false
         }
       },
       required: ["id"]
@@ -154,7 +167,10 @@ const SEARCH_TOOLS = [
         outDir
       ];
       await runSearchBundle(args, outDir, "Related exploration failed", { ranks: true });
-      return completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
+      const origin = input.parentRunId
+        ? sanitizeLineageOrigin({ parentId: input.parentRunId, ...(input.originMeta || {}) })
+        : null;
+      return completeRun(runId, { preserveActiveRun: input.preserveActiveRun, origin });
     }
   },
   {
@@ -189,6 +205,19 @@ const SEARCH_TOOLS = [
         preserveActiveRun: {
           type: "boolean",
           description: "可选。设为 true 时在当前论文卡片内联展开学者代表作，不顶掉当前主检索结果列表"
+        },
+        parentRunId: {
+          type: "string",
+          description: "可选。发起本次学者追踪的父批次 ID，用于持久化检索路径树"
+        },
+        originMeta: {
+          type: "object",
+          properties: {
+            label: { type: "string" },
+            title: { type: "string" },
+            provider: { type: "string" }
+          },
+          additionalProperties: false
         }
       },
       required: ["provider"]
@@ -220,7 +249,15 @@ const SEARCH_TOOLS = [
 
       // Never retry a confirmed S2 author ID as an OpenAlex name search.
       await runSearchBundle(args, outDir, "Author query failed", { ranks: true });
-      const { text, structured } = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
+      const origin = input.parentRunId
+        ? sanitizeLineageOrigin({
+            parentId: input.parentRunId,
+            label: "学者",
+            provider: input.provider || "openalex",
+            ...(input.originMeta || {})
+          })
+        : null;
+      const { text, structured } = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun, origin });
       const targetBundle = structured.subRun || structured.activeRun;
       const candidates = targetBundle?.run?.author_candidates || [];
       return {

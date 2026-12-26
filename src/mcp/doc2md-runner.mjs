@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { getEffectiveConfig, redactSecrets } from "./config.mjs";
 import { sanitizeDoc2mdTitle } from "./doc2md-files.mjs";
-import { activeDoc2mdJobs, assertResearchBuildSucceeded, autoGenerateBookChapters, buildLocalNativeRaw, collectDoc2mdOutputStats, loadDoc2mdJob, readDoc2mdLiveProgress, resolveDoc2mdJobDir, runDoc2mdPythonWithProgress, runStandaloneDoc2mdValidators, saveDoc2mdJob } from "./doc2md-jobs.mjs";
+import { acquireJobLease, activeDoc2mdJobs, assertResearchBuildSucceeded, autoGenerateBookChapters, buildLocalNativeRaw, collectDoc2mdOutputStats, loadDoc2mdJob, readDoc2mdLiveProgress, resolveDoc2mdJobDir, runDoc2mdPythonWithProgress, runStandaloneDoc2mdValidators, saveDoc2mdJob } from "./doc2md-jobs.mjs";
 import { computePaperKey, normalizeDoi } from "./paper-identity.mjs";
 import { pythonFailure, runPython } from "./python-runner.mjs";
 import { prepareDocumentRuntime, resolveDoc2mdScriptsDir } from "./runtime-context.mjs";
@@ -428,8 +428,12 @@ async function executeDoc2mdJob(jobId, options = {}) {
 
 
 async function launchDoc2mdJob(jobId, { background, ...options }) {
+  const lease = acquireJobLease(jobId);
   activeDoc2mdJobs.add(jobId);
-  const completion = executeDoc2mdJob(jobId, options).finally(() => activeDoc2mdJobs.delete(jobId));
+  const completion = executeDoc2mdJob(jobId, options).finally(() => {
+    activeDoc2mdJobs.delete(jobId);
+    lease.release();
+  });
   if (!background) return completion;
 
   // Surface immediate preflight errors. Once the grace period expires, the

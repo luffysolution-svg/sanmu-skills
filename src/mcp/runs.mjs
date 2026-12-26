@@ -2,8 +2,9 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, extname, join, resolve } from "node:path";
 import { computePaperKey, countNormalizedResults, normalizeAffiliationsList, normalizeGraphNodeId, samePaperIdentity } from "./paper-identity.mjs";
 import { createEnrichContext, enrichPapersList, normalizeRawResults } from "./papers-enrichment.mjs";
+import { recoverRunTransaction } from "./python-runner.mjs";
 import { RUNS_DIR } from "./runtime-context.mjs";
-import { legacyMainRun, loadState, recordMainRunNavigation, updateStateTransaction } from "./state.mjs";
+import { legacyMainRun, loadState, recordMainRunNavigation, recordRunLineage, updateStateTransaction } from "./state.mjs";
 import { fileStatSignature, isWithin, readJsonSafe, resolveRunDir } from "./storage.mjs";
 
 function formatRunHumanSummary(runJson, acqJson, paperCount, resultCount) {
@@ -206,6 +207,7 @@ function loadRunBundle(runIdOrPath, zoteroMatches = {}, sharedCtx = null) {
   if (!existsSync(runDir)) {
     throw new Error(`Run directory not found: ${runIdOrPath}`);
   }
+  recoverRunTransaction(runDir);
   const runId = basename(runDir);
   const rawRunJson = readJsonSafe(join(runDir, "run.json"), {});
   const papersRaw = readJsonSafe(join(runDir, "papers.json"), []);
@@ -239,6 +241,7 @@ function loadRunBundle(runIdOrPath, zoteroMatches = {}, sharedCtx = null) {
       const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
       const full = join(dir, entry.name);
       if (entry.isSymbolicLink()) continue;
+      if (entry.name === ".tx-journal.json" || entry.name.endsWith(".tx-next") || entry.name.endsWith(".lock")) continue;
       if (entry.isDirectory()) {
         walkFiles(full, rel);
       } else {
@@ -637,12 +640,13 @@ function resolveBestSeedForRelated(rawId, state) {
 }
 
 
-// Only a validated bundle can become the active run. OA evidence and navigation
-// commit together so another process cannot observe a partially applied update.
-function commitRunNavigation(runId, preserveActiveRun, updateState) {
+// Only a validated bundle can become the active run. OA evidence, lineage and
+// navigation commit together so another process cannot observe a partial update.
+function commitRunNavigation(runId, preserveActiveRun, updateState, origin = null) {
   updateStateTransaction(state => {
-    if (preserveActiveRun && state.lastRunId !== undefined && !updateState) return false;
+    if (preserveActiveRun && state.lastRunId !== undefined && !updateState && !origin) return false;
     updateState?.(state);
+    if (origin) recordRunLineage(state, runId, origin);
     if (!preserveActiveRun) recordMainRunNavigation(state, runId);
     else if (state.lastRunId === undefined) state.lastRunId = legacyMainRun(listRecentRuns(35), runId);
   });

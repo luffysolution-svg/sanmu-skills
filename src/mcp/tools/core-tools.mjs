@@ -5,7 +5,7 @@ import { completeRun, getFullPanelState } from "../panel-state.mjs";
 import { makeRunId, pythonFailure, runPython, runSearchBundle } from "../python-runner.mjs";
 import { summarizeRunForModel } from "../runs.mjs";
 import { PAPER_SEARCH_PY, RUNS_DIR, ensureBrowserPanel, resolveEnvPath, workspaceRoot } from "../runtime-context.mjs";
-import { loadState, recordMainRunNavigation, updateStateTransaction } from "../state.mjs";
+import { loadState, pruneRunLineage, recordMainRunNavigation, updateStateTransaction } from "../state.mjs";
 import { assertReadablePath, copyTextToSystemClipboard, isAbsolutePath, isWithin, openFileInSystem, resolveRunDir, resolveWorkspacePath } from "../storage.mjs";
 import { invalidateZoteroProbeCache, probeLocalZotero } from "../zotero.mjs";
 import { CHANNEL_BY_FIELD } from "../../shared/contracts.mjs";
@@ -179,6 +179,7 @@ const CORE_TOOLS = [
         }
         updateStateTransaction((state) => {
           state.runNavHistory = (state.runNavHistory || []).filter((id) => !targets.includes(id));
+          pruneRunLineage(state, targets);
           if (state.lastRunId && targets.includes(state.lastRunId)) {
             state.lastRunId = state.runNavHistory.at(-1) ?? null;
           }
@@ -202,6 +203,7 @@ const CORE_TOOLS = [
         updateStateTransaction((state) => {
           state.lastRunId = null;
           state.runNavHistory = [];
+          state.runLineage = {};
         });
         const panelState = await getFullPanelState();
         return {
