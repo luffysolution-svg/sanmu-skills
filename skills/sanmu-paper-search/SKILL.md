@@ -40,7 +40,9 @@ description: 从研究课题、种子论文或作者出发查找学术文献，�
 
 ## 运行检索
 
-完整插件安装（Claude Code、Codex、Pi、DeepSeek Harness）优先使用随包注册的 `sanmu` MCP 工具，调用 `open_panel` 可打开完整工作台。需要 CLI 时，包根目录的 `node scripts/sanmu.mjs search ...` 与下方 Python 命令等价，并共享工作台保存的 API 配置；包根可由本技能目录向上两级定位，先确认 `scripts/sanmu.mjs` 存在。`node scripts/sanmu.mjs doctor` 只检查环境，`setup` 在私有目录准备完整依赖。终端宿主的浏览器工作台会提供可复制的精读指令，请将其带回当前对话。
+完整插件优先使用当前宿主登记的 MCP 工具。按工具名和参数选择，勿拼接固定前缀。用户要交互筛选时调用 `open_panel`。ZCode 和 DeepSeek Harness 使用原生侧栏，终端宿主按工具返回的本机链接打开。用户只要检索结果时直接调用检索工具。查询超时或停止等待后，先核对历史批次，尤其避免重复计费。
+
+需要 CLI 时，确认本技能上两级目录存在 `scripts/sanmu.mjs`，从该包根运行 `node scripts/sanmu.mjs search ...`。它与下面的 Python 命令等价并读取工作台配置。单独安装时直接用技能内脚本。
 
 单独安装技能时，从本技能目录运行，路径里有空格要加引号。第一次使用或 CLI 有更新时，先看一下环境和帮助：
 

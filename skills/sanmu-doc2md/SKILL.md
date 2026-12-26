@@ -7,11 +7,13 @@ description: 把 PDF、PPTX 和扫描件整理成保留 LaTeX 公式、高清图
 
 把教材、课件、论文这类公式和图表密集的文档，转成人能读、Agent 能检索、以后还能维护的 Markdown。难点不在“转出来”，而在于转得对：公式语义不能变，图要完整，页码要能追回原文。所以整个流程都围绕两件事展开：尽量从源文件拿到最可靠的内容，拿不准的地方就回原页核对。
 
-下文命令都从本技能目录运行。
+Python 命令从本技能目录运行。CLI 从完整插件根目录运行。跨目录传入的源文件和输出目录用绝对路径。
 
 ## 首次使用
 
 通过完整插件安装时，优先使用随包 MCP 的 `run_doc2md`、`manage_doc2md`；首次解析会在私有数据目录准备 Python 依赖和 KaTeX。CLI 可从包根运行 `node scripts/sanmu.mjs doc2md <脚本名> ...`，例如 `doc2md build-research-document --help`；运行前确认本技能目录上两级确实存在 `scripts/sanmu.mjs`。`node scripts/sanmu.mjs setup` 可预先准备依赖，`doctor` 只检查；`SANMU_NO_AUTO_SETUP=1` 可关闭自动安装。OCR 凭证仍由用户在工作台配置。
+
+提交后保留工作区和 `jobId`。等待超时先用 `manage_doc2md` 的 `status` 核对原任务。已有可续传批次使用 `resume`，避免重复提交。只关闭当前预览时给 `stop_preview` 传入目标 `jobId` 或 `outDir`，无参数会关闭全部预览。
 
 单独安装技能时，脚本依赖和 OCR 凭证不会自动就位。第一次用（或命令报缺依赖时）先检查：
 
