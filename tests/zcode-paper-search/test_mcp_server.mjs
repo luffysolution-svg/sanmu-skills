@@ -434,11 +434,36 @@ test("MCP offline regressions", async (t) => {
     assert.equal(readFileSync(join(data, "state.json"), "utf8"), corrupt);
   });
 
+  await t.test("only a main run can populate empty navigation, including after reopening and deleting", async () => {
+    reset();
+    const credits = (await call("search_ai4scholar", { mode: "credits" })).structuredContent;
+    assert.ok(credits.subRun?.runId);
+    assert.equal(credits.activeRun, null);
+    assert.deepEqual(credits.runNavHistory, []);
+    const reopened = (await call("open_panel")).structuredContent;
+    assert.equal(reopened.activeRun, null);
+    assert.equal(reopened.recentRuns[0].runId, credits.subRun.runId);
+    const main = (await call("search_papers", { query: "main" })).structuredContent.activeRun;
+    const removed = await call("manage_runs", { operation: "delete", runId: main.runId });
+    assert.equal(removed.structuredContent.activeRun, null);
+    assert.equal((await call("open_panel")).structuredContent.activeRun, null);
+    const loaded = await call("manage_runs", { operation: "load", runId: credits.subRun.runId });
+    assert.equal(loaded.structuredContent.activeRun.runId, credits.subRun.runId);
+    reset();
+    makeRun("legacy");
+    const first = await call("search_ai4scholar", { mode: "credits" });
+    assert.equal(first.structuredContent.activeRun.runId, "legacy");
+    assert.equal((await call("open_panel")).structuredContent.activeRun.runId, "legacy");
+  });
+
   await t.test("failed Python bundles return MCP errors; partial results remain usable and secrets redacted", async () => {
     reset();
     const failed = await call("search_papers", { query: "fail" });
     expectError(failed, /fixture source failed/);
     assert.ok(failed.structuredContent.error.runId);
+    const panel = (await call("open_panel")).structuredContent;
+    assert.equal(panel.activeRun, null);
+    assert.deepEqual(panel.runNavHistory, []);
     assert.equal(JSON.stringify(failed).includes(env.USER_CONFIG_EXA_API_KEY), false);
     const partial = await call("search_papers", { query: "partial" });
     assert.equal(partial.isError, undefined);

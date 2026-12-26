@@ -461,7 +461,6 @@ function loadState() {
     ...(saved.evidenceMap || {})
   };
   return {
-    lastRunId: null,
     runNavHistory: [],
     lastZoteroImport: null,
     basket: [],
@@ -5815,12 +5814,18 @@ async function manageDoc2mdAction(input = {}) {
   throw new Error(`未知的 manage_doc2md 操作: ${act}`);
 }
 
+// Before explicit navigation existed, imported bundles had only a directory.
+// A saved null is different: the user has no current main run.
+function legacyMainRun(recentRuns, skipId) {
+  return recentRuns.find(run => run.runId !== skipId && !["failed", "error", "unknown"].includes(run.status))?.runId ?? null;
+}
+
 async function getFullPanelState(activeRunId = null) {
   const state = loadState();
   const eff = getEffectiveConfig();
   const enrichCtx = createEnrichContext(state, eff.settings.resolvedExportDir);
   const recentRuns = listRecentRuns(35);
-  const targetRunId = activeRunId || state.lastRunId || recentRuns[0]?.runId || null;
+  const targetRunId = activeRunId || (state.lastRunId === undefined ? legacyMainRun(recentRuns) : state.lastRunId);
 
   let activeBundle = null;
   let zoteroProbe = { zoteroOnline: false, collections: [], matches: {} };
@@ -5936,22 +5941,22 @@ async function getFullPanelState(activeRunId = null) {
 
 // Only a validated bundle can become the active run. OA evidence and navigation
 // commit together so another process cannot observe a partially applied update.
+function commitRunNavigation(runId, preserveActiveRun, updateState) {
+  updateStateTransaction(state => {
+    if (preserveActiveRun && state.lastRunId !== undefined && !updateState) return false;
+    updateState?.(state);
+    if (!preserveActiveRun) recordMainRunNavigation(state, runId);
+    else if (state.lastRunId === undefined) state.lastRunId = legacyMainRun(listRecentRuns(35), runId);
+  });
+}
+
 async function completeRun(runId, { preserveActiveRun = false, updateState, papers } = {}) {
-  if (!preserveActiveRun || updateState) {
-    updateStateTransaction((state) => {
-      updateState?.(state);
-      if (!preserveActiveRun) recordMainRunNavigation(state, runId);
-    });
-  }
+  commitRunNavigation(runId, preserveActiveRun, updateState);
   const structured = await getFullPanelState(preserveActiveRun ? null : runId);
   if (preserveActiveRun) {
-    if (structured.activeRun?.runId === runId) {
-      structured.subRun = structured.activeRun;
-    } else {
-      const raw = papers ?? readJsonSafe(join(RUNS_DIR, runId, "papers.json"), []);
-      const { matches } = await probeLocalZotero(Array.isArray(raw) ? raw : []);
-      structured.subRun = loadRunBundle(runId, matches);
-    }
+    const raw = papers ?? readJsonSafe(join(RUNS_DIR, runId, "papers.json"), []);
+    const { matches } = await probeLocalZotero(Array.isArray(raw) ? raw : []);
+    structured.subRun = loadRunBundle(runId, matches);
   }
   return { text: summarizeRunForModel(structured.subRun || structured.activeRun), structured };
 }
@@ -6746,8 +6751,7 @@ const TOOLS = [
         updateStateTransaction((state) => {
           state.runNavHistory = (state.runNavHistory || []).filter((id) => !targets.includes(id));
           if (state.lastRunId && targets.includes(state.lastRunId)) {
-            const remaining = listRecentRuns(1);
-            state.lastRunId = remaining[0]?.runId || null;
+            state.lastRunId = state.runNavHistory.at(-1) ?? null;
           }
         });
         const panelState = await getFullPanelState();
@@ -7211,7 +7215,7 @@ const TOOLS = [
       }
       const preserve = input?.preserveActiveRun !== undefined ? Boolean(input.preserveActiveRun) : Boolean(targetRun);
       // Rank enrichment refreshes the target in place. It has no sub-run payload.
-      if (!preserve) updateStateTransaction((state) => recordMainRunNavigation(state, runId));
+      commitRunNavigation(runId, preserve);
       const panelState = await getFullPanelState(preserve ? null : runId);
       const rankResults = readJsonSafe(join(outDir, "results.json"), []);
       const lines = ["### 🏆 easyScholar 期刊/会议等级查询结果："];
