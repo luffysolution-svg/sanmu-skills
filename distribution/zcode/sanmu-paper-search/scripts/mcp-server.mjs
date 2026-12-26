@@ -4903,6 +4903,7 @@ async function executeDoc2mdJob(jobId, options = {}) {
   const sourceStagingDir = join(jobDir, "source-staging");
   mkdirSync(ocrWorkDir, { recursive: true });
 
+  const repairsPath = options.repairsJsonPath ? resolveWorkspacePath(options.repairsJsonPath) : null;
   const input = job.input || {};
   const mode = input.mode || "research";
   const ocrEngine = input.ocrEngine || "mineru";
@@ -5112,8 +5113,8 @@ async function executeDoc2mdJob(jobId, options = {}) {
         if (input.agentIndex) {
           a.push("--agent-index");
         }
-        if (options.repairsJsonPath && existsSync(options.repairsJsonPath)) {
-          a.push("--repairs", resolve(options.repairsJsonPath));
+        if (repairsPath && existsSync(repairsPath)) {
+          a.push("--repairs", repairsPath);
         }
         if (withMeta && metadataJsonPath && existsSync(metadataJsonPath)) {
           a.push("--metadata", metadataJsonPath);
@@ -5212,10 +5213,10 @@ async function executeDoc2mdJob(jobId, options = {}) {
       const manifestPath = existsSync(join(ocrWorkDir, "manifest.json"))
         ? join(ocrWorkDir, "manifest.json")
         : join(rawRootForBuild, "..", "manifest.json");
-      let chaptersPath =
-        (options.chaptersJsonPath && existsSync(options.chaptersJsonPath) ? resolve(options.chaptersJsonPath) : null) ||
-        (input.chaptersJsonPath && existsSync(input.chaptersJsonPath) ? resolve(input.chaptersJsonPath) : null) ||
-        (existsSync(join(jobDir, "chapters-draft.json")) ? join(jobDir, "chapters-draft.json") : null);
+      // Overrides and older relative job records use the requesting workspace.
+      // New jobs already store the absolute chapter source selected at creation.
+      let chaptersPath = [options.chaptersJsonPath, input.chaptersJsonPath, join(jobDir, "chapters-draft.json")]
+        .filter(Boolean).map(resolveWorkspacePath).find(existsSync);
       if (!chaptersPath) {
         chaptersPath = join(jobDir, "chapters-auto.json");
         await autoGenerateBookChapters(mainPdf, manifestPath, chaptersPath);
@@ -5237,8 +5238,8 @@ async function executeDoc2mdJob(jobId, options = {}) {
       if (mainPdf && existsSync(mainPdf)) {
         bookArgs.push("--pdf", mainPdf);
       }
-      if (options.repairsJsonPath && existsSync(options.repairsJsonPath)) {
-        bookArgs.push("--repairs", resolve(options.repairsJsonPath));
+      if (repairsPath && existsSync(repairsPath)) {
+        bookArgs.push("--repairs", repairsPath);
       } else if (input.autoRepairs !== false) {
         bookArgs.push("--auto-repairs");
       }
@@ -5591,7 +5592,7 @@ async function startOrRunDoc2mdJob(input = {}) {
       siPdfPath: siPdfPath || null,
       pptxPath: pptxPath || null,
       existingRawDir,
-      chaptersJsonPath: input.chaptersJsonPath || null,
+      chaptersJsonPath: input.chaptersJsonPath ? resolveWorkspacePath(input.chaptersJsonPath) : null,
       language: input.language || (mode === "research" ? "en" : "ch"),
       autoRepairs: input.autoRepairs !== false,
       keepTableImages: input.keepTableImages !== false,
@@ -6781,7 +6782,7 @@ const TOOLS = [
         const runId = makeRunId("merged");
         const outDir = join(RUNS_DIR, runId);
         const args = ["merge", ...ids, "--out", outDir];
-        if (input.zoteroJsonPath) args.push("--zotero", input.zoteroJsonPath);
+        if (input.zoteroJsonPath) args.push("--zotero", resolveWorkspacePath(input.zoteroJsonPath));
         await runSearchBundle(args, outDir, "Merge failed");
         return completeRun(runId);
       }

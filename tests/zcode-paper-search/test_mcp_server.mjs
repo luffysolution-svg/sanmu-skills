@@ -152,6 +152,48 @@ test("document workers rebuild PATH and NODE_PATH per Codex request", async t =>
   }
 });
 
+test("relative tool paths follow the requesting project and new jobs pin chapter inputs", async t => {
+  const { project, store } = documentFixture(t, "tool-paths");
+  const a = project("source A");
+  const b = project("rebuild B");
+  const option = (args, key) => args[args.indexOf(key) + 1];
+  json(join(a.cwd, "manifest.json"), {});
+  json(join(a.cwd, "chapters.json"), []);
+  json(join(b.cwd, "revised.json"), []);
+  json(join(b.cwd, "repairs.json"), {});
+  json(join(b.cwd, "zotero.json"), []);
+  const first = await a.request("search_papers", { query: "first" });
+  const merged = await b.request("manage_runs", { operation: "merge",
+    runIds: [first.structuredContent.activeRun.runId], zoteroJsonPath: "zotero.json" });
+  assert.equal(option(merged.structuredContent.activeRun.run.query.args, "--zotero"), join(b.cwd, "zotero.json"));
+
+  const start = mode => a.request("run_doc2md", { mode, ocrEngine: "existing_raw", existingRawDir: "raw",
+    ...(mode === "book" ? { chaptersJsonPath: "chapters.json" } : {}) });
+  expectError(await start("book"), /fixture captured/);
+  const jobs = join(store, "doc2md-jobs");
+  const [jobId] = readdirSync(jobs);
+  const meta = join(jobs, jobId, "job-meta.json");
+  const original = JSON.parse(readFileSync(meta, "utf8"));
+  assert.equal(original.input.chaptersJsonPath, join(a.cwd, "chapters.json"));
+  assert.equal(option(a.received().args, "--chapters"), original.input.chaptersJsonPath);
+  const rebuild = (id, overrides = {}) => b.request("manage_doc2md", { action: "rebuild", jobId: id, ...overrides });
+  expectError(await rebuild(jobId), /fixture captured/);
+  assert.equal(option(b.received().args, "--chapters"), original.input.chaptersJsonPath);
+  expectError(await rebuild(jobId, { chaptersJsonPath: "revised.json", repairsJsonPath: "repairs.json" }), /fixture captured/);
+  assert.equal(option(b.received().args, "--chapters"), join(b.cwd, "revised.json"));
+  assert.equal(option(b.received().args, "--repairs"), join(b.cwd, "repairs.json"));
+  // Earlier records can contain relative paths. Resolve them at replay time.
+  original.input.chaptersJsonPath = "revised.json";
+  json(meta, original);
+  expectError(await rebuild(jobId), /fixture captured/);
+  assert.equal(option(b.received().args, "--chapters"), join(b.cwd, "revised.json"));
+
+  expectError(await start("research"), /fixture captured/);
+  const researchId = readdirSync(jobs).find(id => id !== jobId);
+  expectError(await rebuild(researchId, { repairsJsonPath: "repairs.json" }), /fixture captured/);
+  assert.equal(option(b.received().args, "--repairs"), join(b.cwd, "repairs.json"));
+});
+
 test("MCP offline regressions", async (t) => {
   await t.test("stdio survives null/malformed requests and negotiates a supported protocol", async () => {
     reset();
