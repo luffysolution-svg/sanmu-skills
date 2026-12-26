@@ -28,10 +28,13 @@ jobs:
       - run: python -m unittest discover -s tests/sanmu-paper-reader -v
       - run: python -m unittest discover -s tests/sanmu-paper-search -v
       - run: python skills/sanmu-paper-search/scripts/paper_search.py doctor
+      - run: node --test tests/mcp/*.mjs
       - run: node --test tests/zcode-paper-search/test_mcp_server.mjs tests/zcode-paper-search/test_panel.mjs
       # Host loaders skip only the tests for Pi/DSH when their optional runtimes are absent.
       - run: node --test tests/harnesses/*.mjs
       - run: python -m unittest discover -s distribution/tests -v
+      - run: python -m unittest discover -s tests/architecture -v
+      - run: python tests/architecture/check_architecture.py
       - run: python distribution/build.py check
 
   layout:
@@ -47,6 +50,7 @@ jobs:
       - run: sudo apt-get install -y fonts-noto-cjk
       - run: python tests/zcode-paper-search/check_design.py
       - run: python tests/zcode-paper-search/check_layout.py
+      - run: python tests/zcode-paper-search/check_visual_regression.py --metrics dist/layout/metrics.json
       - run: python tests/zcode-paper-search/check_reader.py --out dist/layout/reader
       - uses: actions/upload-artifact@v4
         if: always()
