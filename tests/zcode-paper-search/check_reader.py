@@ -99,6 +99,65 @@ def check_lookup(page, frame, out, width):
     f("#mainPapersList > .paper-card .paper-title button").first.click()
 
 
+def check_graph_geometry(frame):
+    measured = frame.locator("#graphSvg").evaluate("""svg => {
+        const labels = [...svg.querySelectorAll('.node-label')].filter(label =>
+            getComputedStyle(label).visibility === 'visible' && !label.closest('.muted'));
+        const shapes = [...svg.querySelectorAll('.node-main'), ...labels].map(n => n.getBoundingClientRect());
+        const nodes = shapes.slice(0, shapes.length - labels.length);
+        const frame = svg.getBoundingClientRect();
+        let overlaps = 0;
+        for (let i = nodes.length; i < shapes.length; i++) {
+            const a = shapes[i];
+            for (const b of shapes.slice(0, i)) {
+                if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) overlaps++;
+            }
+        }
+        const span = Math.max(...nodes.map(n=>n.bottom)) - Math.min(...nodes.map(n=>n.top));
+        return {overlaps, labels: labels.length, coverage: span/frame.height};
+    }""")
+    assert measured["overlaps"] == 0 and measured["labels"] >= 1, measured
+
+
+def check_graph(page, frame, out, width):
+    page.evaluate("""() => {
+        const nodes = ["Chen","Huang","Lin","Nguyen","Zhou","Smith","Patel","Li","Reed"].map((name, i) => {
+            const year = [2024,2024,2022,2020,2021,2021,2025,2023,null][i];
+            const paper = {...papers[i % 3], paper_key:"g" + i, year};
+            return {id:paper.paper_key, paper, year, title:paper.title, firstAuthor:name, citationCount:104-i*7,
+                shortLabel:name+" "+(year || ""), role:["seed","seed","reference","citation","recommendation",
+                    "reference","citation","citation","basket"][i]};
+        });
+        const edges = [[0,2],[1,2],[0,3],[0,4,"similar"],[5,2],[7,1],[1,5],[6,0],[3,8,"coauthor"],[7,8],[2,4]]
+            .map(([a,b,t])=>({source:nodes[a].id,target:nodes[b].id,type:t||"cites"}));
+        frame.contentWindow.postMessage({jsonrpc:"2.0", method:"ui/notifications/tool-result",
+            params:{structuredContent:{...data,graphData:{nodes,edges}}}}, "*");
+    }""")
+    f = frame.locator
+    f("[data-tab=graph]").click()
+    f("#graphSvg .node-label[transform]").first.wait_for(state="attached")
+    f("#graphFilterToggle").click()
+    f('.graph-edge-chk[value="cites"]').uncheck()
+    assert f(".graph-edge-line").count() == 2
+    f('.graph-edge-chk[value="cites"]').check()
+    f("#graphFilterToggle").click()
+    for layout in ("force", "timeline"):
+        if layout == "timeline":
+            f('[data-layout="timeline"]').click()
+        # Let the solver settle before capturing. Assertions use the live DOM geometry.
+        f("#graphSvg").evaluate("""el => new Promise(done => {
+            let frames = 45;
+            const step = () => --frames ? requestAnimationFrame(step) : done();
+            requestAnimationFrame(step);
+        })""")
+        check_graph_geometry(frame)
+        capture(page, frame, out, f"graph-{layout}-{width}")
+    f('.timeline-year-col[data-year-key="2024"]').press("Enter")
+    assert f(".timeline-year-group .timeline-paper-row").count() == 2
+    assert f('.timeline-year-col[data-year-key="2024"]').evaluate("n=>n===document.activeElement")
+    f("[data-tab=results]").click()
+
+
 def exercise(page, frame, out, width, baseline):
     def shot(view):
         capture(page, frame, out, f"{view}-{width}")
@@ -167,6 +226,8 @@ def exercise(page, frame, out, width, baseline):
         assert frame.locator("#btnSaveConfig").is_visible()
         shot("settings-edit")
     frame.locator("#btnCloseConfig").click()
+    if not baseline:
+        check_graph(page, frame, out, width)
     if not baseline and width in (390, 685, 1440):
         page.evaluate("""frame.contentWindow.postMessage({jsonrpc:"2.0",method:"ui/notifications/host-context-changed",
             params:{theme:"dark"}}, "*")""")
