@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startMcpServer } from "./mcp-driver.mjs";
+import { resolveConfigEnvironment } from "../../scripts/runtime.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const serverPath = resolve(here, "../../distribution/zcode/sanmu-paper-search/scripts/mcp-server.mjs");
@@ -167,6 +168,51 @@ test("MCP offline regressions", async (t) => {
     const cleared = await call("save_config", { clearKeys: ["exaApiKey"] });
     assert.equal(cleared.structuredContent.configStatus.exa_api_key.source, "userConfig");
     assert.equal(readdirSync(data).some((file) => file.endsWith(".tmp")), false);
+  });
+
+  await t.test("standalone MCP and CLI agree on all credential aliases, masking, proxy and clear semantics", async () => {
+    reset();
+    const channels = {
+      openalexApiKey: "openalex_api_key", s2ApiKey: "semantic_scholar_api_key", exaApiKey: "exa_api_key",
+      serperApiKey: "serper_api_key", easyscholarSecretKey: "easyscholar_secret_key",
+      ai4scholarApiKey: "ai4scholar_api_key", sciverseApiKey: "sciverse_api_key", mineruApiToken: "mineru_api_token"
+    };
+    const patch = Object.fromEntries(Object.keys(channels).map(field => [field, "FAKE_VALUE_" + field]));
+    patch.politeEmail = "test@example.org";
+    const saved = await call("save_config", { ...patch, easyscholarSecretKey: "  Bearer FAKE_ VALUE_easyscholarSecretKey " });
+    const { configStatus, settings } = saved.structuredContent;
+    for (const [field, key] of Object.entries(channels)) {
+      assert.equal(configStatus[key].source, "panel", field);
+      assert.equal(configStatus[key].masked, "FAK••••••" + patch[field].slice(-2));
+      assert.equal(settings.apiPortalUrls[key], configStatus[key].portalUrl);
+      assert.ok(configStatus[key].portalUrl.startsWith("https://"));
+      assert.equal(JSON.stringify(saved).includes(patch[field]), false, field);
+    }
+    const expected = resolveConfigEnvironment({ dataDir: data, env: {} });
+    assert.equal(expected.SEMANTIC_SCHOLAR_API_KEY, patch.s2ApiKey);
+    assert.equal(expected.SCIVERSE_API_TOKEN, patch.sciverseApiKey);
+    assert.equal(expected.MINERU_API_TOKEN, patch.mineruApiToken);
+    const client = startMcpServer(serverPath, {
+      env: { ...env, SANMU_DATA_DIR: data, SANMU_DISABLE_SCIVERSE_CRED_FILE: "1",
+        USER_CONFIG_S2_API_KEY: "", S2_API_KEY: "", SEMANTIC_SCHOLAR_API_KEY: "",
+        USER_CONFIG_MINERU_API_TOKEN: "", MINERU_API_TOKEN: "",
+        SANMU_TEST_EXPECTED_CHANNELS: JSON.stringify(expected) },
+      cwd: workspace
+    });
+    try {
+      const result = await client.call("doctor_status");
+      assert.deepEqual(result.structuredContent.doctorReport.doctor.mismatches, []);
+      const proxy = await client.call("save_config", { clearKeys: ["s2ApiKey"] });
+      assert.equal(proxy.structuredContent.configStatus.semantic_scholar_api_key.source, "ai4scholar (panel)");
+      assert.equal(resolveConfigEnvironment({ dataDir: data, env: {} }).AI4SCHOLAR_S2_PROXY, "1");
+      const clear = await client.call("save_config", { clearKeys: ["mineruApiKey", "ai4scholarApiKey"] });
+      assert.equal(clear.structuredContent.configStatus.mineru_api_token.configured, false);
+      const legacy = await client.call("save_config", { mineruApiKey: "MINERU_LEGACY_EXAMPLE" });
+      assert.equal(legacy.structuredContent.configStatus.mineru_api_token.source, "panel");
+      assert.equal(resolveConfigEnvironment({ dataDir: data, env: {} }).MINERU_API_TOKEN, "MINERU_LEGACY_EXAMPLE");
+      await client.call("save_config", { clearKeys: [...Object.keys(channels), "politeEmail"] });
+      assert.deepEqual(resolveConfigEnvironment({ dataDir: data, env: {} }), {});
+    } finally { await client.close(); }
   });
 
   await t.test("argument validation rejects destructive defaults and malformed values", async () => {

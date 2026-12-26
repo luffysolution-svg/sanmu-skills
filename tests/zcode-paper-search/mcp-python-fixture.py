@@ -16,7 +16,9 @@ def write(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
 
 if mode == "doctor":
-    print(json.dumps({"status": "success", "python_supported": True, "emails": {
+    expected = json.loads(os.environ.get("SANMU_TEST_EXPECTED_CHANNELS", "{}"))
+    mismatches = [key for key, value in expected.items() if os.environ.get(key) != value]
+    print(json.dumps({"status": "success", "python_supported": True, "mismatches": mismatches, "emails": {
         key: os.environ.get(key) for key in ("POLITE_EMAIL", "OPENALEX_EMAIL", "CROSSREF_EMAIL", "UNPAYWALL_EMAIL")}}))
     raise SystemExit(0)
 if mode == "check":

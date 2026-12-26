@@ -100,8 +100,6 @@ export async function main(argv = process.argv.slice(2)) {
   if (["--help", "-h", "help"].includes(command)) { process.stdout.write(help); return 0; }
   if (["--version", "-v"].includes(command)) { process.stdout.write(version + "\n"); return 0; }
   const paths = resolveRuntimePaths(process.env, root);
-  const env = resolveConfigEnvironment({ env: process.env, root: paths.pluginRoot, dataDir: paths.dataDir });
-  Object.assign(env, { SANMU_PLUGIN_ROOT: paths.pluginRoot, SANMU_DATA_DIR: paths.dataDir, SANMU_WORKSPACE_ROOT: paths.workspaceRoot });
   if (command === "mcp") {
     if (args.length) throw new Error("mcp takes no arguments.");
     const server = entrypoint(paths, "scripts/mcp-server.mjs", "distribution/zcode/sanmu-paper-search/scripts/mcp-server.mjs");
@@ -113,6 +111,10 @@ export async function main(argv = process.argv.slice(2)) {
     await startStdio();
     return 0;
   }
+  // Long-lived panel workers must see the original host environment. The MCP
+  // server reads config.json on every request, including after a key is cleared.
+  const env = { ...process.env, SANMU_PLUGIN_ROOT: paths.pluginRoot, SANMU_DATA_DIR: paths.dataDir,
+    SANMU_WORKSPACE_ROOT: paths.workspaceRoot };
   if (command === "panel") {
     if (args.includes("--help")) { process.stdout.write(help); return 0; }
     const { startPanelServer } = await import("./panel-server.mjs");
@@ -128,7 +130,9 @@ export async function main(argv = process.argv.slice(2)) {
     process.stdout.write(JSON.stringify(report, null, 2) + "\n");
     return command === "setup" && !report.ready ? 1 : 0;
   }
-  if (["search", "fetch-pdf", "doc2md", "reader"].includes(command)) return pythonCommand(command, args, paths, env);
+  if (["search", "fetch-pdf", "doc2md", "reader"].includes(command)) {
+    return pythonCommand(command, args, paths, resolveConfigEnvironment({ env }));
+  }
   throw new Error(`Unknown sanmu command: ${command}. Run sanmu --help.`);
 }
 

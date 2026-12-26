@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startPanelServer } from "../../scripts/panel-server.mjs";
@@ -135,4 +138,36 @@ test("portable browser workbench exposes complete MCP and protects local RPC", {
   await panel.close();
   await panel.close();
   assert.equal(panel.child.exitCode, 0);
+});
+
+test("CLI workbench clears a saved key without reviving it as a system credential", { timeout: 30000 }, async t => {
+  const directory = mkdtempSync(join(tmpdir(), "sanmu-panel-config-"));
+  writeFileSync(join(directory, "config.json"), JSON.stringify({ exaApiKey: "FAKE_INITIAL_PANEL_KEY" }));
+  const cli = fileURLToPath(new URL("../../scripts/sanmu.mjs", import.meta.url));
+  const child = spawn(process.execPath, [cli, "panel", "--no-open"], {
+    env: { ...process.env, SANMU_DATA_DIR: directory, SANMU_WORKSPACE_ROOT: directory, SANMU_NO_AUTO_SETUP: "1",
+      USER_CONFIG_ZOTERO_URL: "http://127.0.0.1:1", SANMU_DISABLE_SCIVERSE_CRED_FILE: "1",
+      USER_CONFIG_EXA_API_KEY: "", EXA_API_KEY: "" },
+    windowsHide: true, stdio: ["ignore", "pipe", "inherit"]
+  });
+  const exited = once(child, "exit");
+  t.after(async () => {
+    if (child.exitCode === null) child.kill();
+    await exited;
+    rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
+  });
+  const lines = createInterface({ input: child.stdout });
+  const { value } = await lines[Symbol.asyncIterator]().next();
+  assert.match(value || "", /^Sanmu workbench: /);
+  const url = new URL(value.slice("Sanmu workbench: ".length));
+  const page = await fetch(url);
+  const cookie = page.headers.get("set-cookie").split(";")[0];
+  await page.text();
+  const response = await fetch(new URL("/rpc", url), {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie, Origin: url.origin },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call",
+      params: { name: "save_config", arguments: { clearKeys: ["exaApiKey"] } } })
+  });
+  const { result } = await response.json();
+  assert.equal(result.structuredContent.configStatus.exa_api_key.source, "none");
 });

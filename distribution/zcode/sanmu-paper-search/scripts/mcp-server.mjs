@@ -362,17 +362,31 @@ function loadPanelConfig() {
   return readStoredObject(CONFIG_PATH);
 }
 
-const API_PORTAL_URLS = {
-  sciverse_api_key: "https://sciverse.space",
-  ai4scholar_api_key: "https://ai4scholar.net",
-  easyscholar_secret_key: "https://www.easyscholar.cc",
-  polite_email: "https://unpaywall.org/products/api",
-  serper_api_key: "https://serper.dev/api-key",
-  exa_api_key: "https://dashboard.exa.ai/api-keys",
-  semantic_scholar_api_key: "https://www.semanticscholar.org/product/api#api-key-form",
-  openalex_api_key: "https://openalex.org/settings/api",
-  mineru_api_token: "https://mineru.net/apiManage/token"
-};
+// The standalone server can run without runtime.mjs. The first field and
+// environment name are canonical. Remaining names are legacy/provider aliases.
+const CHANNELS = [
+  { key: "polite_email", fields: ["politeEmail"], email: true,
+    env: ["POLITE_EMAIL", "OPENALEX_EMAIL", "CROSSREF_EMAIL", "UNPAYWALL_EMAIL"], portal: "https://unpaywall.org/products/api" },
+  { key: "openalex_api_key", fields: ["openalexApiKey"],
+    env: ["OPENALEX_API_KEY"], portal: "https://openalex.org/settings/api" },
+  { key: "semantic_scholar_api_key", fields: ["s2ApiKey"],
+    env: ["S2_API_KEY", "SEMANTIC_SCHOLAR_API_KEY"], portal: "https://www.semanticscholar.org/product/api#api-key-form" },
+  { key: "exa_api_key", fields: ["exaApiKey"],
+    env: ["EXA_API_KEY"], portal: "https://dashboard.exa.ai/api-keys" },
+  { key: "serper_api_key", fields: ["serperApiKey"],
+    env: ["SERPER_API_KEY"], portal: "https://serper.dev/api-key" },
+  { key: "easyscholar_secret_key", fields: ["easyscholarSecretKey"], stripSpaces: true,
+    env: ["EASYSCHOLAR_SECRET_KEY"], portal: "https://www.easyscholar.cc" },
+  { key: "ai4scholar_api_key", fields: ["ai4scholarApiKey"],
+    env: ["AI4SCHOLAR_API_KEY"], portal: "https://ai4scholar.net" },
+  { key: "sciverse_api_key", fields: ["sciverseApiKey"],
+    env: ["SCIVERSE_API_KEY", "SCIVERSE_API_TOKEN"], portal: "https://sciverse.space" },
+  { key: "mineru_api_token", fields: ["mineruApiToken", "mineruApiKey"],
+    env: ["MINERU_API_TOKEN"], portal: "https://mineru.net/apiManage/token" }
+];
+const API_PORTAL_URLS = Object.fromEntries(CHANNELS.map(({ key, portal }) => [key, portal]));
+const CHANNEL_BY_FIELD = new Map(CHANNELS.flatMap(channel => channel.fields.map(field => [field, channel])));
+const SECRET_ENV_NAMES = new Set(CHANNELS.flatMap(({ env, email }) => email ? [] : [`USER_CONFIG_${env[0]}`, ...env]));
 
 function cleanSecretInput(raw, stripAllWhitespace = false) {
   if (typeof raw !== "string") return "";
@@ -402,29 +416,19 @@ function savePanelConfig(patch) {
   return withFileLockSync(CONFIG_PATH, () => {
     const current = loadPanelConfig();
     const next = { ...current };
-    const secretKeys = new Set([
-      "openalexApiKey",
-      "s2ApiKey",
-      "exaApiKey",
-      "serperApiKey",
-      "easyscholarSecretKey",
-      "ai4scholarApiKey",
-      "sciverseApiKey",
-      "mineruApiToken",
-      "mineruApiKey"
-    ]);
     for (const [k, v] of Object.entries(patch || {})) {
       if (k === "clearKeys" || v === undefined || v === null) continue;
       if (typeof v === "string") {
-        if (secretKeys.has(k)) {
-          const cleaned = cleanSecretInput(v, k === "easyscholarSecretKey");
-          if (cleaned !== "") {
+        const channel = CHANNEL_BY_FIELD.get(k);
+        if (channel && !channel.email) {
+          const cleaned = cleanSecretInput(v, channel.stripSpaces);
+          if (cleaned) {
             next[k] = cleaned;
-            if (k === "mineruApiToken" && "mineruApiKey" in next) {
-              delete next.mineruApiKey;
+            if (k === channel.fields[0]) {
+              for (const alias of channel.fields.slice(1)) delete next[alias];
             }
           }
-        } else if (v.trim() !== "" || k === "politeEmail") {
+        } else if (v.trim() !== "" || channel?.email) {
           next[k] = v.trim();
         }
       } else {
@@ -433,9 +437,9 @@ function savePanelConfig(patch) {
     }
     if (Array.isArray(patch?.clearKeys)) {
       for (const k of patch.clearKeys) {
-        if (k in next) next[k] = "";
-        if (k === "mineruApiToken" && "mineruApiKey" in next) next.mineruApiKey = "";
-        if (k === "mineruApiKey" && "mineruApiToken" in next) next.mineruApiToken = "";
+        for (const field of CHANNEL_BY_FIELD.get(k).fields) {
+          if (field in next) next[field] = "";
+        }
       }
     }
     writeJsonSafe(CONFIG_PATH, next);
@@ -546,37 +550,17 @@ function uniqueDestination(dir, filename, shortIdHint = "") {
 function redactSecrets(value) {
   const cfg = readJsonSafe(CONFIG_PATH, {}) || {};
   const secrets = new Set();
-  for (const key of ["openalexApiKey", "s2ApiKey", "exaApiKey", "serperApiKey", "easyscholarSecretKey", "ai4scholarApiKey", "sciverseApiKey", "mineruApiToken", "mineruApiKey"]) {
-    if (typeof cfg[key] === "string" && cfg[key].trim()) {
+  for (const [key, channel] of CHANNEL_BY_FIELD) {
+    if (!channel.email && typeof cfg[key] === "string" && cfg[key].trim()) {
       secrets.add(cfg[key].trim());
       secrets.add(cfg[key].replace(/\s+/g, "").trim());
     }
   }
-  const explicitEnvSecretKeys = new Set([
-    "USER_CONFIG_OPENALEX_API_KEY",
-    "USER_CONFIG_S2_API_KEY",
-    "USER_CONFIG_EXA_API_KEY",
-    "USER_CONFIG_SERPER_API_KEY",
-    "USER_CONFIG_EASYSCHOLAR_SECRET_KEY",
-    "USER_CONFIG_AI4SCHOLAR_API_KEY",
-    "USER_CONFIG_SCIVERSE_API_KEY",
-    "USER_CONFIG_MINERU_API_TOKEN",
-    "OPENALEX_API_KEY",
-    "S2_API_KEY",
-    "SEMANTIC_SCHOLAR_API_KEY",
-    "EXA_API_KEY",
-    "SERPER_API_KEY",
-    "EASYSCHOLAR_SECRET_KEY",
-    "AI4SCHOLAR_API_KEY",
-    "SCIVERSE_API_KEY",
-    "SCIVERSE_API_TOKEN",
-    "MINERU_API_TOKEN"
-  ]);
   for (const [key, val] of Object.entries(process.env)) {
     if (!val || typeof val !== "string" || val.startsWith("${")) continue;
     const trimmed = val.trim();
     if (!trimmed) continue;
-    if (explicitEnvSecretKeys.has(key)) {
+    if (SECRET_ENV_NAMES.has(key)) {
       secrets.add(trimmed);
       secrets.add(trimmed.replace(/\s+/g, ""));
     } else if (
@@ -593,9 +577,10 @@ function redactSecrets(value) {
       if (typeof key === "string" && key) secrets.add(key);
     }
   }
+  const ordered = [...secrets].filter(Boolean).sort((a, b) => b.length - a.length);
   const visit = (item) => {
     if (typeof item === "string") {
-      for (const secret of [...secrets].filter(Boolean).sort((a, b) => b.length - a.length)) item = item.split(secret).join("[REDACTED]");
+      for (const secret of ordered) item = item.split(secret).join("[REDACTED]");
       return item.replace(/([?&](?:api[_-]?key|secret[_-]?key|key|token|access_token|secret|password)=)[^&#\s"<>]+/gi, "$1[REDACTED]");
     }
     if (Array.isArray(item)) return item.map(visit);
@@ -840,55 +825,41 @@ function resolveCredential(panelVal, userConfigEnvName, sysEnvNames) {
   return { value: "", source: "none" };
 }
 
+function applyChannelConfig(cfg, childEnv) {
+  const status = {};
+  for (const { key, fields, env, email, stripSpaces, portal } of CHANNELS) {
+    const panelValue = fields.map(field => cfg[field]).find(Boolean);
+    let { value, source } = resolveCredential(panelValue, `USER_CONFIG_${env[0]}`, env);
+    if (key === "sciverse_api_key" && !value && resolveEnvPath(process.env.SANMU_DISABLE_SCIVERSE_CRED_FILE) !== "1") {
+      const token = readJsonSafe(join(homedir(), ".sciverse", "credentials.json"), null)?.token;
+      if (typeof token === "string" && token.trim()) {
+        value = token.trim();
+        source = "systemEnv";
+      }
+    }
+    if (stripSpaces) value = value.replace(/\s+/g, "");
+    if (value) {
+      for (const name of env) {
+        // Preserve provider-specific system mail addresses unless explicitly overridden.
+        if (email && source === "systemEnv" && name !== env[0] && childEnv[name]) continue;
+        childEnv[name] = value;
+      }
+    }
+    status[key] = { configured: Boolean(value), source, masked: maskCredentialValue(value, email), portalUrl: portal };
+  }
+  const proxy = status.ai4scholar_api_key;
+  const s2 = status.semantic_scholar_api_key;
+  if (!s2.configured && proxy.configured) {
+    childEnv.AI4SCHOLAR_S2_PROXY = "1";
+    s2.configured = true;
+    s2.source = `ai4scholar (${proxy.source})`;
+    s2.masked = proxy.masked;
+  }
+  return status;
+}
+
 function getEffectiveConfig() {
   const cfg = loadPanelConfig();
-  const polite = resolveCredential(cfg.politeEmail, "USER_CONFIG_POLITE_EMAIL", [
-    "POLITE_EMAIL",
-    "OPENALEX_EMAIL",
-    "CROSSREF_EMAIL",
-    "UNPAYWALL_EMAIL"
-  ]);
-  const openalex = resolveCredential(cfg.openalexApiKey, "USER_CONFIG_OPENALEX_API_KEY", [
-    "OPENALEX_API_KEY"
-  ]);
-  const s2 = resolveCredential(cfg.s2ApiKey, "USER_CONFIG_S2_API_KEY", [
-    "S2_API_KEY",
-    "SEMANTIC_SCHOLAR_API_KEY"
-  ]);
-  const exa = resolveCredential(cfg.exaApiKey, "USER_CONFIG_EXA_API_KEY", ["EXA_API_KEY"]);
-  const serper = resolveCredential(cfg.serperApiKey, "USER_CONFIG_SERPER_API_KEY", [
-    "SERPER_API_KEY"
-  ]);
-  const rawEasyScholar = resolveCredential(
-    cfg.easyscholarSecretKey,
-    "USER_CONFIG_EASYSCHOLAR_SECRET_KEY",
-    ["EASYSCHOLAR_SECRET_KEY"]
-  );
-  const easyscholar = {
-    value: rawEasyScholar.value ? rawEasyScholar.value.replace(/\s+/g, "").trim() : "",
-    source: rawEasyScholar.value ? rawEasyScholar.source : "none"
-  };
-  const ai4scholar = resolveCredential(
-    cfg.ai4scholarApiKey,
-    "USER_CONFIG_AI4SCHOLAR_API_KEY",
-    ["AI4SCHOLAR_API_KEY"]
-  );
-  let sciverse = resolveCredential(
-    cfg.sciverseApiKey,
-    "USER_CONFIG_SCIVERSE_API_KEY",
-    ["SCIVERSE_API_KEY", "SCIVERSE_API_TOKEN"]
-  );
-  if (!sciverse.value && resolveEnvPath(process.env.SANMU_DISABLE_SCIVERSE_CRED_FILE) !== "1") {
-    const credObj = readJsonSafe(join(homedir(), ".sciverse", "credentials.json"), null);
-    if (credObj && typeof credObj.token === "string" && credObj.token.trim()) {
-      sciverse = { value: credObj.token.trim(), source: "systemEnv" };
-    }
-  }
-  const mineru = resolveCredential(
-    cfg.mineruApiToken || cfg.mineruApiKey,
-    "USER_CONFIG_MINERU_API_TOKEN",
-    ["MINERU_API_TOKEN"]
-  );
   let zoteroUrl = "http://127.0.0.1:23119";
   try {
     zoteroUrl = validateZoteroUrl(
@@ -915,99 +886,21 @@ function getEffectiveConfig() {
       ? `${katexInfo.nodeModulesDir}${pathDelimiter}${childEnv.NODE_PATH}`
       : katexInfo.nodeModulesDir;
   }
-  if (polite.value) {
-    childEnv.POLITE_EMAIL = polite.value;
-    for (const name of ["OPENALEX_EMAIL", "CROSSREF_EMAIL", "UNPAYWALL_EMAIL"]) {
-      if (polite.source !== "systemEnv" || !childEnv[name]) childEnv[name] = polite.value;
-    }
-  }
-  if (openalex.value) childEnv.OPENALEX_API_KEY = openalex.value;
-  if (s2.value) {
-    childEnv.S2_API_KEY = s2.value;
-    childEnv.SEMANTIC_SCHOLAR_API_KEY = s2.value;
-  }
-  if (exa.value) childEnv.EXA_API_KEY = exa.value;
-  if (serper.value) childEnv.SERPER_API_KEY = serper.value;
-  if (easyscholar.value) childEnv.EASYSCHOLAR_SECRET_KEY = easyscholar.value;
-  if (ai4scholar.value) {
-    childEnv.AI4SCHOLAR_API_KEY = ai4scholar.value;
-    if (!s2.value) childEnv.AI4SCHOLAR_S2_PROXY = "1";
-  }
-  if (sciverse.value) {
-    childEnv.SCIVERSE_API_KEY = sciverse.value;
-    childEnv.SCIVERSE_API_TOKEN = sciverse.value;
-  }
-  if (mineru.value) {
-    childEnv.MINERU_API_TOKEN = mineru.value;
-  }
-
+  const channels = applyChannelConfig(cfg, childEnv);
   const pyRt = resolvePythonRuntime();
 
   return {
     childEnv,
     status: {
       python_runtime: { configured: pyRt.supported, source: pyRt.version ? `Python ${pyRt.version}` : "missing" },
-      polite_email: {
-        configured: Boolean(polite.value),
-        source: polite.source,
-        masked: maskCredentialValue(polite.value, true),
-        portalUrl: API_PORTAL_URLS.polite_email
-      },
-      openalex_api_key: {
-        configured: Boolean(openalex.value),
-        source: openalex.source,
-        masked: maskCredentialValue(openalex.value),
-        portalUrl: API_PORTAL_URLS.openalex_api_key
-      },
-      semantic_scholar_api_key: {
-        configured: Boolean(s2.value || ai4scholar.value),
-        source: s2.value ? s2.source : ai4scholar.value ? `ai4scholar (${ai4scholar.source})` : "none",
-        masked: maskCredentialValue(s2.value || ai4scholar.value),
-        portalUrl: API_PORTAL_URLS.semantic_scholar_api_key
-      },
-      exa_api_key: {
-        configured: Boolean(exa.value),
-        source: exa.source,
-        masked: maskCredentialValue(exa.value),
-        portalUrl: API_PORTAL_URLS.exa_api_key
-      },
-      serper_api_key: {
-        configured: Boolean(serper.value),
-        source: serper.source,
-        masked: maskCredentialValue(serper.value),
-        portalUrl: API_PORTAL_URLS.serper_api_key
-      },
-      easyscholar_secret_key: {
-        configured: Boolean(easyscholar.value),
-        source: easyscholar.source,
-        masked: maskCredentialValue(easyscholar.value),
-        portalUrl: API_PORTAL_URLS.easyscholar_secret_key
-      },
-      ai4scholar_api_key: {
-        configured: Boolean(ai4scholar.value),
-        source: ai4scholar.source,
-        masked: maskCredentialValue(ai4scholar.value),
-        portalUrl: API_PORTAL_URLS.ai4scholar_api_key
-      },
-      sciverse_api_key: {
-        configured: Boolean(sciverse.value),
-        source: sciverse.source,
-        masked: maskCredentialValue(sciverse.value),
-        portalUrl: API_PORTAL_URLS.sciverse_api_key
-      },
-      mineru_api_token: {
-        configured: Boolean(mineru.value),
-        source: mineru.source,
-        masked: maskCredentialValue(mineru.value),
-        portalUrl: API_PORTAL_URLS.mineru_api_token
-      },
+      ...channels,
       katex_validator: { configured: Boolean(katexInfo.nodeModulesDir), source: katexInfo.nodeModulesDir ? "local" : "missing" },
       europepmc_public_access: { configured: true, source: "public" }
     },
     settings: {
       politeEmail: cfg.politeEmail || "",
-      politeEmailConfigured: Boolean(polite.value),
-      politeEmailSource: polite.source,
+      politeEmailConfigured: channels.polite_email.configured,
+      politeEmailSource: channels.polite_email.source,
       apiPortalUrls: API_PORTAL_URLS,
       zoteroUrl,
       exportSubdir,
@@ -6181,16 +6074,7 @@ const TOOLS = [
       $schema: "http://json-schema.org/draft-07/schema#",
       type: "object",
       properties: {
-        politeEmail: { type: "string" },
-        openalexApiKey: { type: "string" },
-        s2ApiKey: { type: "string" },
-        exaApiKey: { type: "string" },
-        serperApiKey: { type: "string" },
-        easyscholarSecretKey: { type: "string" },
-        ai4scholarApiKey: { type: "string" },
-        sciverseApiKey: { type: "string" },
-        mineruApiToken: { type: "string" },
-        mineruApiKey: { type: "string" },
+        ...Object.fromEntries(Array.from(CHANNEL_BY_FIELD.keys(), field => [field, { type: "string" }])),
         zoteroUrl: { type: "string" },
         exportSubdir: { type: "string" },
         doc2mdSubdir: { type: "string" },
@@ -8296,19 +8180,7 @@ function validateToolInput(name, input) {
   }
   if (name === "save_config") {
     if (input.zoteroUrl?.trim()) validateZoteroUrl(input.zoteroUrl.trim());
-    const allowed = [
-      "openalexApiKey",
-      "s2ApiKey",
-      "exaApiKey",
-      "serperApiKey",
-      "easyscholarSecretKey",
-      "ai4scholarApiKey",
-      "sciverseApiKey",
-      "mineruApiToken",
-      "mineruApiKey",
-      "politeEmail"
-    ];
-    if (input.clearKeys?.some((key) => !allowed.includes(key))) throw new Error("clearKeys 只允许清空 API Key 或联系邮箱。");
+    if (input.clearKeys?.some((key) => !CHANNEL_BY_FIELD.has(key))) throw new Error("clearKeys 只允许清空 API Key 或联系邮箱。");
     if (input.defaultSources?.some((source) => !["openalex", "semantic-scholar", "crossref"].includes(source))) throw new Error("defaultSources 含无效来源。");
   }
   if (name === "manage_basket") {
