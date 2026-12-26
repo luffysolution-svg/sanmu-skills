@@ -376,6 +376,9 @@ test('packaged panel is returned unchanged in both layouts even when MCP startup
     const response = await ctx.command({ action: 'panel/read' }, ctx.agent(directory));
     assert.equal(response.kind, 'success');
     assert.deepEqual(JSON.parse(response.text), { html, version: manifest.version });
+    const compressed = await ctx.command({ action: 'panel/read', acceptEncoding: 'gzip-base64' }, ctx.agent(directory));
+    const { gunzipSync } = await import('node:zlib');
+    assert.equal(gunzipSync(Buffer.from(JSON.parse(compressed.text).gzip, 'base64')).toString(), html);
     assert.equal(ctx.executions.length, 0, 'static panel access must not require tool execution or MCP readiness');
     assert.equal(ctx.calls.filter(call => call.kind === 'mcp').length, 1);
   });

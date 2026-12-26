@@ -14,6 +14,10 @@
 | [0.3.0-rc.5 Connection · Browser authentication and request trust](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.3.0-rc.5/packages/client/connection/README.md) | 只读兼容路由声明 `auth: 'required'`。新版由 WebServer 鉴权，再检查有效 owner。旧版沿用 Connection 的请求检查。工作台加载与工具操作仍使用 `sanmuWorkbench/request`，不新开端口。 |
 | [0.3.0-rc.5 ThemePresenter · FONT_FAMILY_VARIABLES](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.3.0-rc.5/packages/client/ui-layout/src/client/theme-presenter.ts) | [客户端](../../scripts/dsh-client.js)从宿主 body 优先读取 `--dsh-font-family-text`、`--dsh-font-family-code`，回退到 `--dsw-font-family`、`--ds-font-family-code`。继续传递面板约定的 `--font-sans`、`--font-mono`。 |
 
+## 面板传输
+
+客户端检测到 `DecompressionStream` 和 `Response` 时，请求 `panel/read` 带 `acceptEncoding: "gzip-base64"`。Host 在认证完成后只压缩静态 HTML，客户端还原 UTF-8 原文，沿用 CSP 与 srcDoc。无协商时仍返回 `html`，新客户端可接收旧 Host 的原始响应。工具参数、返回值和消息不参与压缩。`test_dsh.mjs` 同时校验两种响应的内容一致。
+
 ## 会话切换与排队
 
 工作台 RPC 和 `/sanmu` 在提交时读取已生效的工作目录。Host 用 Node 的 `AsyncLocalStorage` 让同一 Agent 和调用 ID 在等待宿主审批后仍能核对提交目录，不改 MCP 参数或聊天事件。直接模型调用在进入插件队列时记录目录。队列开始处理、宿主初始化结束、旧连接释放和工具执行前均重检目录。目录不符时拒绝该请求，保留正在执行的请求，交由用户在预期工作区重新提交。

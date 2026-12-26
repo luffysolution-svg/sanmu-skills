@@ -224,6 +224,7 @@ const BASKET_TOOLS = [
           items: { type: "string" },
           description: "可选。为该文献保存的课题标签列表（如 ['单原子Ni', '光催化析氢']），存入 Zotero 时自动同步为标签"
         },
+        readingNote: { type: "string", description: "update_evidence 时保存精读笔记 Markdown 摘要，最多 4000 字，空串清除。与个人批注分开保存。" },
         user_note: {
           type: "string",
           description: "可选。为该文献保存的一句话批注或笔记，存入 Zotero 时自动同步创建为子笔记"
@@ -412,6 +413,7 @@ const BASKET_TOOLS = [
           const prev = latestState.evidenceMap[targetKey] || {};
           latestState.evidenceMap[targetKey] = {
             ...prev,
+            ...(input.readingNote !== undefined ? { readingNote: input.readingNote.trim() } : {}),
             ...(input.stage ? { stage: input.stage } : {}),
             ...(input.basis ? { basis: input.basis } : {}),
             ...(input.reason !== undefined ? { reason: input.reason } : {}),

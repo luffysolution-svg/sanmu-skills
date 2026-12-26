@@ -1,4 +1,5 @@
 import { manageDoc2mdAction, startOrRunDoc2mdJob } from "../actions.mjs";
+import { previewDocument } from "../document-preview.mjs";
 import { listZoteroPdfItems, pickSystemPath } from "../doc2md-files.mjs";
 import { getFullPanelState } from "../panel-state.mjs";
 
@@ -189,7 +190,7 @@ const DOC2MD_TOOLS = [
   {
     name: "manage_doc2md",
     description:
-      "管理文档解析任务与后续操作：支持查询进度 (status)、MinerU 断点续传 (resume，绝不重复新建批次)、修改章节表/修复表后重新装配 (rebuild)、独立执行结构与 KaTeX 公式校验 (validate)、启动/停止本地 KaTeX 渲染预览服务 (preview / stop_preview)、删除任务记录 (delete / clear_all) 及环境自检 (doctor)。",
+      "管理文档解析任务与后续操作：支持按任务读取本地 Markdown 和图片摘要 (excerpt)、查询进度 (status)、MinerU 断点续传 (resume，绝不重复新建批次)、修改章节表/修复表后重新装配 (rebuild)、独立执行结构与 KaTeX 公式校验 (validate)、启动/停止本地 KaTeX 渲染预览服务 (preview / stop_preview)、删除任务记录 (delete / clear_all) 及环境自检 (doctor)。",
     visibility: ["model", "app"],
     inputSchema: {
       $schema: "http://json-schema.org/draft-07/schema#",
@@ -197,7 +198,7 @@ const DOC2MD_TOOLS = [
       properties: {
         action: {
           type: "string",
-          enum: ["status", "resume", "rebuild", "validate", "preview", "stop_preview", "delete", "clear_all", "doctor"],
+          enum: ["excerpt", "status", "resume", "rebuild", "validate", "preview", "stop_preview", "delete", "clear_all", "doctor"],
           default: "status"
         },
         jobId: { type: "string", description: "目标文档解析任务 ID" },
@@ -210,6 +211,9 @@ const DOC2MD_TOOLS = [
       }
     },
     execute: async (input) => {
+      if (input.action === "excerpt") {
+        return { text: "已读取解析稿片段。", structured: { excerpt: previewDocument(input.jobId) } };
+      }
       return await manageDoc2mdAction(input || {});
     }
   }

@@ -143,6 +143,11 @@
         target.scrollIntoView?.({ block: "start" });
       }
 
+      // Never retain inputs, payloads, free-form exception messages or file paths.
+      const recentRequests = [];
+      const knownErrors = new Set(["validation_error", "not_found", "conflict", "lock_busy", "job_active",
+        "corrupt_data", "dependency_missing", "timeout", "permission_denied", "execution_failed"]);
+      /** @param {string} name @param {Record<string, unknown>} [args] */
       function callTool(name, args = {}, userFacingMsg = "", triggerBtn = null, lookup = null) {
         const origin = captureRunOrigin(name, args, triggerBtn, lookup);
         // Reserve the queue before initialization: rapid clicks cannot overlap or disappear.
@@ -155,6 +160,8 @@
           setBusyState(true, userFacingMsg || (name === "open_panel" ? "正在加载面板..." : "正在请求数据，请稍候..."));
         }
         const result = toolQueue.then(async () => {
+          const start = Date.now();
+          let outcome = "cancelled";
           try {
             await ensureInitialized();
             if (lookup && activeLookup !== lookup) return null;
@@ -178,11 +185,13 @@
               toolArgs.fallbackUrls = (Array.isArray(toolArgs.fallbackUrls) ? toolArgs.fallbackUrls : [])
                 .map((url) => safeWebUrl(url, true)).filter(Boolean);
             }
+            outcome = "execution_failed";
             const res = await sendRpcRequest("tools/call", { name, arguments: toolArgs }, RPC_TIMEOUT_MS, lookup);
             if (lookup && activeLookup !== lookup) return null;
             if (lookup && triggerBtn.isConnected === false) return stopLookup();
             const sc = res?.structuredContent;
             if (res?.isError || sc?.error) {
+              if (knownErrors.has(sc?.error?.kind)) outcome = sc.error.kind;
               throw new Error(sc?.error?.message || (typeof sc?.error === "string" ? sc.error : null) || res?.content?.[0]?.text || "操作未成功");
             }
             if (lookup) {
@@ -207,6 +216,7 @@
               updatePanelData(sc);
             }
             if (!lookup && pendingToolCount === 1) hideBanner();
+            outcome = "ok";
             return sc;
           } catch (err) {
             if (!lookup) {
@@ -225,6 +235,8 @@
             }
             return null;
           } finally {
+            recentRequests.push({ name, outcome, elapsedMs: Date.now() - start });
+            if (recentRequests.length > 20) recentRequests.shift();
             if (!lookup) {
               pendingToolCount -= 1;
               if (!disposed) setBusyState(pendingToolCount > 0);
@@ -236,16 +248,7 @@
         return lookup ? Promise.race([result, new Promise(resolve => { lookup.release = resolve; })]) : result;
       }
 
-      function safeWebUrl(raw, httpsOnly = false) {
-        try {
-          const url = new URL(String(raw || "").trim());
-          if (!(httpsOnly ? url.protocol === "https:" : ["https:", "http:"].includes(url.protocol))) return "";
-          if (url.username || url.password) return "";
-          return url.href;
-        } catch {
-          return "";
-        }
-      }
+      const { safeWebUrl } = PaperView;
 
       async function openExternalUrl(raw) {
         const url = safeWebUrl(raw);
@@ -420,7 +423,8 @@
           `### 3. 精读与复现评估执行要求`,
           `1. 调用 \`/sanmu-paper-reader\` 对主文 PDF 执行双模图文对照精读与子图精准切片；`,
           `2. 若包含 SI PDF 或补充材料，运行 \`si_probe.py\` 评估实验复现充分性，并运行 \`extract_si_figures.py\` 全量抽离 SI 附图、复现 SOP 配方卡与性能基准表；`,
-          `3. 将生成的结构化双模图文精读笔记输出到当前知识库目录（建议目录：\`${saveDir}\`）。`
+          `3. 将生成的结构化双模图文精读笔记输出到当前知识库目录（建议目录：\`${saveDir}\`）。`,
+          ...(paper.paper_key ? [`4. 笔记生成成功后，用 manage_basket 的 update_evidence 将不超过 4000 字的 Markdown 摘要写入 readingNote，paperKey 为 ${JSON.stringify(paper.paper_key)}，保留原有用户批注。`] : [])
         ];
         return lines.join("\n");
       }

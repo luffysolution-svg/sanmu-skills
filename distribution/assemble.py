@@ -258,6 +258,13 @@ def _browser_contracts_snippet(root: Path) -> str:
     return cleaned
 
 
+PANEL_MODULES = (
+    ("PaperModel", "src/shared/panel-model.mjs"),
+    ("PaperView", "src/panel/modules/paper-view.mjs"),
+    ("Workbench", "src/panel/modules/workbench.mjs"),
+)
+
+
 def assemble_panel(root: Path = ROOT) -> bytes:
     """Assemble `src/panel/` sources and shared contracts into `assets/panel.html`."""
     panel_dir = root / "src/panel"
@@ -286,7 +293,20 @@ def assemble_panel(root: Path = ROOT) -> bytes:
         rel = path.relative_to(root).as_posix()
         content = path.read_text(encoding="utf-8").replace("\r\n", "\n").strip("\n")
         js_chunks.append(f"      // === {rel} ===\n" + content)
-    scripts_block = "\n\n".join(js_chunks)
+    # Browser modules may only import a previously assembled browser module.
+    modules = []
+    available = set()
+    for name, relative in PANEL_MODULES:
+        path = root / relative
+        node, deps, bindings, body = _strip_leading_imports(path.read_text(encoding="utf-8"), path, root)
+        if node or not set(deps).issubset(available):
+            raise ValueError(f"Unsupported browser module dependency in {path}")
+        body, exports = _transform_exports(body)
+        names = ", ".join(orig if orig == alias else f"{alias}: {orig}" for orig, alias in exports)
+        modules.extend([f"const {name} = (() => {{", *bindings, body, f"return Object.freeze({{ {names} }});",
+                        "})();", f"const {_module_id(root, path)} = {name};"])
+        available.add(path.resolve())
+    scripts_block = "\n".join(modules) + "\n\n" + "\n\n".join(js_chunks)
 
     shared_block = "\n".join(
         f"      {line}" if line else "" for line in _browser_contracts_snippet(root).split("\n")

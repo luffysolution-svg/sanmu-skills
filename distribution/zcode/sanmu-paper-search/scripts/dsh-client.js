@@ -144,8 +144,18 @@ window.__ModuleLoader__.load({
         let active = true;
         setHtml(null); setLoading(true); setError('');
         void (async () => {
-          const resource = await command({ action: 'panel/read' }, controller.signal);
-          if (active) setHtml(preparePanelDocument(resource.html));
+          const request = { action: 'panel/read' };
+          if (typeof DecompressionStream === 'function' && typeof Response === 'function') {
+            request.acceptEncoding = 'gzip-base64';
+          }
+          const resource = await command(request, controller.signal);
+          let documentHtml = resource.html;
+          if (resource.gzip) {
+            const bytes = Uint8Array.from(atob(resource.gzip), char => char.charCodeAt(0));
+            const stream = new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
+            documentHtml = await new Response(stream).text();
+          }
+          if (active) setHtml(preparePanelDocument(documentHtml));
         })().catch(failure => { if (active && !controller.signal.aborted) { setError(failure.message); setLoading(false); } });
         return () => { active = false; controller.abort(); for (const pending of controllers.current) pending.abort(); controllers.current.clear(); };
       }, [sessionId, generation]);

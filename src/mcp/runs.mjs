@@ -3,6 +3,7 @@ import { basename, extname, join, resolve } from "node:path";
 import { computePaperKey, countNormalizedResults, normalizeAffiliationsList, normalizeGraphNodeId, samePaperIdentity } from "./paper-identity.mjs";
 import { createEnrichContext, enrichPapersList, normalizeRawResults } from "./papers-enrichment.mjs";
 import { recoverRunTransaction } from "./python-runner.mjs";
+import { runSummary } from "../shared/panel-model.mjs";
 import { RUNS_DIR } from "./runtime-context.mjs";
 import { legacyMainRun, loadState, recordMainRunNavigation, recordRunLineage, updateStateTransaction } from "./state.mjs";
 import { fileStatSignature, isWithin, readJsonSafe, resolveRunDir } from "./storage.mjs";
@@ -415,9 +416,10 @@ function listRecentRuns(limit = 40) {
     }
     const runJson = readJsonSafe(join(dir, "run.json"), null);
     const acqJson = readJsonSafe(join(dir, "acquisition.json"), null);
-    const papers = readJsonSafe(join(dir, "papers.json"), []);
+    const papers = readJsonSafe(join(dir, "papers.json"), null);
     const resultsRaw = readJsonSafe(join(dir, "results.json"), null);
-    const paperCount = Array.isArray(papers) ? papers.length : 0;
+    const legacy = runSummary(runJson || {});
+    const paperCount = Array.isArray(papers) ? papers.length : resultsRaw ? 0 : legacy.count;
     const resultCount = countNormalizedResults(resultsRaw);
     const cmd = runJson?.command || runJson?.action || (acqJson ? "fetch_pdf" : "search");
     const human = formatRunHumanSummary(runJson, acqJson, paperCount, resultCount);
@@ -425,7 +427,7 @@ function listRecentRuns(limit = 40) {
       runId: name,
       runDir: dir,
       mtimeMs,
-      timestamp: runJson?.created_at || runJson?.timestamp || acqJson?.retrieved_at || new Date(mtimeMs).toISOString(),
+      timestamp: runJson?.created_at || legacy.createdAt || acqJson?.retrieved_at || new Date(mtimeMs).toISOString(),
       action: cmd,
       modeLabel: human.modeLabel,
       humanTitle: human.title,

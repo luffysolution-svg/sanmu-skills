@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -329,6 +330,10 @@ export async function apply(ctx, config = {}) {
           if (request.action === 'panel/read') {
             const panel = await readPackagedPanel(process.env, config);
             check(signal);
+            if (request.acceptEncoding === 'gzip-base64') {
+              const gzip = gzipSync(panel.html).toString('base64');
+              return { kind: 'success', text: JSON.stringify({ version: panel.version, gzip }) };
+            }
             return { kind: 'success', text: JSON.stringify(panel) };
           }
           const retry = request.action === 'retry';

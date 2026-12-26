@@ -15,6 +15,16 @@
 
       function updatePanelData(data, refreshReader = false) {
         if (disposed || !data) return;
+        data = PaperModel.normalizePanel(data); // Older hosts can still send the legacy shape.
+        if (data.settings && !savingAppearance) {
+          let palette = data.settings.uiPalette;
+          if (!palette && data.settings.workspaceRoot) {
+            try { palette = window.localStorage?.getItem(paletteCacheKey(data.settings)) || window.localStorage?.getItem("sanmu_ui_palette"); } catch {}
+            palette ||= "warm-paper";
+          }
+          if (palette && palette !== (document.documentElement.dataset.palette || "warm-paper")) applyUiPalette(palette, false);
+          applyLanguage(data.settings.uiLanguage);
+        }
         captureDraftAndFocusState();
         const isFirstLoad = !state.panelData;
         if (state.panelData?.activeRun?.runId !== data.activeRun?.runId) {

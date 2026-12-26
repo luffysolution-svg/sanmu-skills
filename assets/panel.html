@@ -2424,6 +2424,39 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     @media (pointer: coarse) {
       #tab-doc2md :is(button, select, input:not([type=checkbox]), .checkbox-label, summary) { min-height: var(--control-lg); }
     }
+
+/* === src/panel/styles/08-workbench.css === */
+    #historyQuery { flex: 1 1 var(--field-min); min-width: 0; }
+    #historySearch { margin-block: var(--space-3); }
+    #historyMatches .history-row { width: 100%; overflow-wrap: anywhere; }
+    #graphFilters > .checkbox-label { display: flex; }
+    #shortcutDialog {
+      color: var(--text-primary);
+      background: var(--bg-primary);
+      border: 1px solid var(--border-primary);
+      border-radius: var(--radius-lg);
+      width: min(var(--dialog-max), 100% - 2 * var(--gutter));
+      padding: var(--panel-pad);
+    }
+    #shortcutList {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: var(--space-3) var(--space-6);
+    }
+    #shortcutList dd { margin: 0; }
+    .document-excerpt {
+      margin-block: var(--space-2);
+      padding-inline-start: var(--space-3);
+      border-inline-start: 2px solid var(--border-primary);
+      font-family: var(--font-serif);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      overflow: auto;
+      max-height: var(--preview-max);
+      padding-block: var(--space-3);
+      line-height: 1.82;
+    }
+    .document-excerpt img { display: block; max-width: 100%; margin-block: var(--space-3); }
   </style>
 </head>
 <body>
@@ -2570,6 +2603,9 @@ SOFTWARE.
               <svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>
             </summary>
             <div class="config-editor">
+              <label class="field">导航与快捷键语言 / Language
+                <select id="uiLanguage"><option value="zh">中文</option><option value="en">English</option></select>
+              </label>
               <div class="palette-row" role="group" aria-label="界面色系">
                 <button type="button" class="palette-chip" data-palette-choice="warm-paper" aria-pressed="true"><span class="palette-swatch" style="background:#faf9f5;border-color:#35614e"></span>暖纸</button>
                 <button type="button" class="palette-chip" data-palette-choice="graphite" aria-pressed="false"><span class="palette-swatch" style="background:#fbfbfa;border-color:#42617b"></span>石墨</button>
@@ -2583,6 +2619,8 @@ SOFTWARE.
       <div id="apiFields"></div>
       <div class="config-tools">
         <button class="btn config-link" id="btnRunDoctorInCfg" aria-controls="configDoctorReport">环境自检</button>
+        <button class="btn config-link" id="showShortcuts">快捷键</button>
+        <button class="btn config-link" id="copyDiagnostics">复制脱敏诊断</button>
         <span id="pythonStatus" class="hidden">缺少 Python</span>
         <button class="btn config-link" id="btnClearSavedKeys">清空面板密钥</button>
       </div>
@@ -3004,11 +3042,15 @@ SOFTWARE.
             </button>
           </div>
           <div class="graph-options hidden" id="graphFilters">
+            <label class="graph-filter-row">节点着色
+              <select id="graphColor"><option value="role">关系角色</option><option value="year">发表年份</option><option value="quartile">JCR 分区</option><option value="saved">收藏状态</option></select>
+            </label>
             <div class="graph-filter-row" role="group" aria-label="显示关系">
               <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="cites" checked />引用 <span id="citesCount"></span></label>
               <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="similar" checked />相似 <span id="similarCount"></span></label>
               <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="coauthor" checked />共著 <span id="coauthorCount"></span></label>
             </div>
+            <label class="checkbox-label"><input type="checkbox" id="graphFocus" />只看选中文献及直接关联</label>
             <label class="checkbox-label"><input type="checkbox" id="chkPinDraggedNode" />拖动后固定位置</label>
           </div>
           <div class="graph-options hidden" id="graphLegend">
@@ -3017,6 +3059,7 @@ SOFTWARE.
             <p>紫色虚环表示桥梁文献，金色虚环表示共被引文献。金色实环表示已存入 Zotero，星标表示已收藏。</p>
             <p>拖动节点调整位置，双击固定或解锁。也可聚焦节点后用方向键选择，按空格固定或解锁，按 Enter 阅读。</p>
           </div>
+          <p class="parse-meta hidden" id="graphHint"></p>
           <div class="graph-workspace">
             <div class="graph-stage" id="graphStageContainer">
               <svg id="graphSvg" viewBox="0 0 720 430" role="group" aria-label="文献节点，方向键选择，Enter 阅读"></svg>
@@ -3078,6 +3121,11 @@ SOFTWARE.
             <h2>检索历史</h2>
             <button class="btn" id="runsManageToggle" aria-expanded="false" aria-controls="historyTools">管理</button>
           </header>
+          <div class="task-items" id="historySearch" role="search">
+            <input type="text" id="historyQuery" maxlength="256" aria-label="跨批次检索" placeholder="跨批次查标题、DOI、作者、标签或批注" required>
+            <button class="btn exec-btn" id="historySubmit" type="button">查找</button>
+            <button class="btn hidden" id="historyClear" type="button">清除</button>
+          </div>
           <div class="shelf-panel hidden" id="historyTools">
             <div class="task-items">
               <span id="selectedRunsLabel" role="status"></span>
@@ -3088,6 +3136,7 @@ SOFTWARE.
             </div>
           </div>
         </div>
+        <div id="historyMatches" aria-live="polite" class="hidden"></div>
         <div id="runsListContainer"></div>
       </div>
 
@@ -3268,6 +3317,12 @@ SOFTWARE.
     </div>
   </div>
 
+  <dialog id="shortcutDialog" aria-labelledby="shortcutTitle">
+    <header class="shelf-heading"><h2 id="shortcutTitle">键盘快捷键</h2>
+      <button type="button" class="btn" id="closeShortcuts">关闭</button>
+    </header>
+    <dl id="shortcutList"></dl>
+  </dialog>
   <dialog id="confirmActionDialog" aria-labelledby="confirmActionTitle" aria-describedby="confirmActionMessage">
     <h3 id="confirmActionTitle"></h3>
     <p id="confirmActionMessage"></p>
@@ -3300,6 +3355,11 @@ SOFTWARE.
 
       // Each service owns its status key, save_config argument, aliases, env names,
       // UI editor metadata, and official portal URL.
+      /**
+       * @typedef {{id:string, key:string, field:string, fields:string[], env:string[], label:string,
+       *   description:string, url:string, channel?:string, isEmail?:boolean, stripSpaces?:boolean, credential?:string}} ConfigField
+       * @type {{title:string, items:ConfigField[]}[]}
+       */
       const CONFIG_GROUPS = [
         {
           title: "文献检索",
@@ -3444,6 +3504,328 @@ SOFTWARE.
         return "••••••••";
       }
 
+const PaperModel = (() => {
+// @ts-check
+/** @typedef {{paperCount?:number, resultCount?:number, count?:number, action?:string, createdAt?:string|number, timestamp?:string|number, mtimeMs?:number}} Run */
+/** @typedef {{jobId:string, title?:string, sourceName?:string, input?:{pdfPath?:string}, progress?:{currentPage?:number,extractedPages?:number,totalPages?:number}}} Job */
+/** @typedef {{index?:number, year?:number, citation_count?:number, venue_rank?:{badges?:string[],cas_up?:string,jcr?:string,ccf?:string,is_top_tier?:boolean,warning?:boolean|string,summary?:string,if?:number}}} Paper */
+
+/** @param {unknown} value */
+function countValue(value) {
+  if (typeof value === "string" && /^\d+$/.test(value)) value = Number(value);
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+/** @param {Run} run */
+function runSummary(run) {
+  const count = countValue(run.paperCount) ?? countValue(run.resultCount) ?? countValue(run.count)
+    ?? (run.action === "fetch_pdf" ? 1 : 0);
+  let time = 0;
+  for (const raw of [run.createdAt, run.timestamp, run.mtimeMs]) {
+    const ms = typeof raw === "number" ? raw : Date.parse(raw || "");
+    if (Number.isFinite(ms) && ms > 0 && ms <= 8640000000000000) { time = ms; break; }
+  }
+  return { ...run, count, createdAt: time ? new Date(time).toISOString() : null };
+}
+
+/** @param {NonNullable<Job["progress"]>} progress */
+function progressSummary(progress) {
+  const extractedPages = countValue(progress.extractedPages) ?? countValue(progress.currentPage);
+  return { ...progress, extractedPages, totalPages: countValue(progress.totalPages) };
+}
+
+/** @param {Job} job */
+function jobSummary(job) {
+  const title = [job.title, job.sourceName, String(job.input?.pdfPath || "").split(/[/\\]/).pop(), job.jobId]
+    .find(v => typeof v === "string" && v.trim()) || "文档";
+  const progress = job.progress;
+  if (!progress) return { ...job, title };
+  return { ...job, title, progress: progressSummary(progress) };
+}
+
+/** @param {{recentRuns?:Run[],doc2mdJobs?:Job[],activeDoc2mdJob?:Job}} data */
+function normalizePanel(data) {
+  return {
+    ...data,
+    ...(Array.isArray(data.recentRuns) ? { recentRuns: data.recentRuns.map(runSummary) } : {}),
+    ...(Array.isArray(data.doc2mdJobs) ? { doc2mdJobs: data.doc2mdJobs.map(jobSummary) } : {}),
+    ...(data.activeDoc2mdJob ? { activeDoc2mdJob: jobSummary(data.activeDoc2mdJob) } : {})
+  };
+}
+
+/** @param {Paper} p */
+function computePaperRecommendScore(p) {
+  if (!p) return -999;
+  let score = 0;
+  const idx = Math.max(1, Number(p.index) || 1);
+  score += Math.max(0, 18 - (idx - 1) * 0.8);
+  const vr = p.venue_rank || {};
+  const badgesStr = [...(vr.badges || []), vr.cas_up || "", vr.jcr || "", vr.ccf ? `CCF ${vr.ccf}` : ""].join(" ");
+  if (vr.is_top_tier) score += 35;
+  if (/1区|TOP/i.test(badgesStr)) score += 20;
+  else if (/Q1|CCF[\s-]*A/i.test(badgesStr)) score += 14;
+  if (vr.warning) score -= 40;
+  const ifVal = Number(vr.if);
+  if (Number.isFinite(ifVal) && ifVal > 0) {
+    score += Math.min(30, ifVal * 1.1);
+  }
+  const cites = Math.max(0, Number(p.citation_count) || 0);
+  score += Math.log10(cites + 1) * 14;
+  const yr = Number(p.year) || 0;
+  if (yr >= 2000 && yr <= 2030) {
+    score += Math.max(0, (yr - 2015) * 1.4);
+  }
+  return score;
+}
+return Object.freeze({ runSummary, progressSummary, jobSummary, normalizePanel, computePaperRecommendScore });
+})();
+const __mod_src_shared_panel_model = PaperModel;
+const PaperView = (() => {
+const { computePaperRecommendScore } = __mod_src_shared_panel_model;
+// @ts-check
+
+/**
+ * @typedef {import("../../shared/panel-model.mjs").Paper & {
+ *   title?:string, paper_key?:string, abstract?:string, journal?:string|{name?:string},
+ *   venue?:string, tldr?:string|{text?:string}, authors?:{name?:string}[],
+ *   identifiers?:{arxiv?:string[],doi?:string[]}, handoff_stage?:string,
+ *   user_tags?:string[], user_note?:string, comment_corrections?:unknown[],
+ *   primary_pdf_url?:string, candidate_pdf_urls?:string[], pdfUrl?:string, local_pdf_path?:string,
+ *   oa_locations?:{url?:string}[], clickable_links?:{url?:string,kind?:string,isDirectPdf?:boolean}[],
+ *   zotero_match?:{matched?:boolean}, doc2md_out_dir?:string, epmc_saved_dir?:string,
+ *   sciverse_saved_dir?:string, epmc_suppl_files?:string[], sciverse_figure_files?:string[]
+ * }} Paper
+ */
+
+/** @param {Paper} paper */
+function safeJournalStr(paper) {
+  if (!paper) return "";
+  if (typeof paper.journal === "string" && paper.journal.trim()) return paper.journal.trim();
+  if (paper.journal && typeof paper.journal === "object" && paper.journal.name) return String(paper.journal.name).trim();
+  if (typeof paper.venue === "string" && paper.venue.trim()) return paper.venue.trim();
+  return "";
+}
+
+/** @param {Paper} paper */
+function safeTldrStr(paper) {
+  if (!paper?.tldr) return "";
+  if (typeof paper.tldr === "string") return paper.tldr.trim();
+  if (typeof paper.tldr === "object" && paper.tldr.text) return String(paper.tldr.text).trim();
+  return "";
+}
+
+/** @param {unknown} raw */
+function safeWebUrl(raw, httpsOnly = false) {
+  try {
+    const url = new URL(String(raw || "").trim());
+    if (!(httpsOnly ? url.protocol === "https:" : ["https:", "http:"].includes(url.protocol))) return "";
+    if (url.username || url.password) return "";
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+/** @param {unknown} str */
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// Earlier runs can lack normalized candidates. The row, filters, details and
+// batch actions must agree on which HTTPS links can be offered as PDFs.
+/** @param {Paper} paper */
+function paperPdfUrls(paper) {
+  if (!paper) return [];
+  const urls = [paper.primary_pdf_url, ...(paper.candidate_pdf_urls || [])];
+  const arxiv = paper.identifiers?.arxiv?.[0];
+  if (arxiv) urls.push(`https://arxiv.org/pdf/${String(arxiv).replace(/\.pdf$/i, "")}.pdf`);
+  if (paper.pdfUrl) urls.push(paper.pdfUrl);
+  for (const { url } of paper.oa_locations || []) {
+    if (url && !/(doi\.org|pubmed\.ncbi\.nlm\.nih\.gov|doaj\.org)\//i.test(url) &&
+        (/\.pdf(\?.*)?$/i.test(url) || /\/(pdf|pdfdirect|articlepdf|article-pdf|bitstreams)\//i.test(url))) {
+      urls.push(url);
+    }
+  }
+  for (const link of paper.clickable_links || []) {
+    if (link.isDirectPdf || link.kind === "pdf") urls.push(link.url);
+  }
+  return [...new Set(urls.map(url => safeWebUrl(url, true)).filter(Boolean))];
+}
+
+/** @param {Paper} paper */
+function hasDeepReadFiles(paper) {
+  return Boolean(paper.doc2md_out_dir || paper.local_pdf_path || paper.epmc_saved_dir ||
+    paper.sciverse_saved_dir || paper.epmc_suppl_files?.length || paper.sciverse_figure_files?.length);
+}
+
+/** @param {Paper} paper */
+function paperByline(paper, interactive = false) {
+  const authors = paper.authors || [];
+  const names = authors.slice(0, 5).map((a, idx) => interactive
+    ? `<button type="button" class="author-chip" data-paper-key="${esc(paper.paper_key)}" data-author-idx="${idx}" title="查找 ${esc(a.name)} 的代表作">${esc(a.name)}</button>`
+    : esc(a.name));
+  if (authors.length > names.length) return names.join(", ") + ` 等 ${authors.length} 位作者`;
+  return names.join(", ");
+}
+
+/** @param {Paper} paper */
+function paperFacts(paper) {
+  const vr = paper.venue_rank || {};
+  const badges = (vr.badges || []).map(b => String(b).replace(/^🏆\s*/, ""));
+  const rank = badges.filter(b => /^(JCR|IF|CCF)\b/.test(b));
+  if (!rank.length && badges[0]) rank.push(badges[0]);
+  return [safeJournalStr(paper), paper.year, ...rank,
+    paper.citation_count != null && `被引 ${paper.citation_count}`]
+    .filter(Boolean).map(v => `<span>${esc(v)}</span>`).join("");
+}
+
+/** @param {Paper} p */
+function paperNotices(p) {
+  const notices = [];
+  if (p.handoff_stage === "excluded") notices.push("已排除");
+  if (p.comment_corrections?.length) notices.push("存在撤稿或勘误记录");
+  if (p.venue_rank?.warning) notices.push(`期刊预警 · ${p.venue_rank.warning}`);
+  return notices.length ? `<span class="paper-warning">${esc(notices.join("，"))}</span>` : "";
+}
+
+// Counts describe the whole batch. The keyword narrows only the visible rows.
+/** @type {Record<string, {label:string, title?:string, matches:(p:Paper)=>unknown}>} */
+const PAPER_FILTERS = {
+  all: { label: "全部", matches: () => true },
+  top_tier: {
+    label: "顶刊/1区/Q1", title: "筛选中科院 1 区 / TOP / JCR Q1 / CCF-A / IF≥10 的顶刊文献",
+    matches: p => p.venue_rank?.is_top_tier
+  },
+  has_pdf: { label: "有 PDF", matches: p => p.local_pdf_path || paperPdfUrls(p).length },
+  not_in_zotero: { label: "未入 Zotero", matches: p => !p.zotero_match?.matched },
+  has_abstract: { label: "含完整摘要", matches: p => p.abstract && String(p.abstract).trim() },
+  excluded: { label: "已排除", matches: p => p.handoff_stage === "excluded" }
+};
+
+/** @param {Paper} paper @param {string} key */
+function matchesPaperFilter(paper, key) {
+  if (paper.handoff_stage === "excluded" && key !== "all" && key !== "excluded") return false;
+  return PAPER_FILTERS[key].matches(paper);
+}
+
+/** @param {Paper[]} papers @param {{resultKeyword?:string,resultFilter?:string,resultSort?:string}} state */
+function filterAndSortPapers(papers, state) {
+  const kw = (state.resultKeyword || "").trim().toLowerCase();
+  const flt = state.resultFilter || "all";
+  const srt = state.resultSort || "default";
+
+  const filtered = (papers || []).filter((p) => {
+    if (!matchesPaperFilter(p, flt)) return false;
+    if (kw) {
+      const hay = [
+        p.title || "",
+        p.abstract || "",
+        safeTldrStr(p),
+        safeJournalStr(p),
+        p.venue_rank?.summary || "",
+        ...(p.venue_rank?.badges || []),
+        ...(p.user_tags || []),
+        p.user_note || "",
+        ...(p.authors || []).map((a) => a.name || ""),
+        ...(p.identifiers?.doi || []),
+        String(p.year || "")
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(kw)) return false;
+    }
+    return true;
+  });
+
+  return filtered.sort((a, b) => {
+    if (flt !== "excluded") {
+      const aEx = a.handoff_stage === "excluded" ? 1 : 0;
+      const bEx = b.handoff_stage === "excluded" ? 1 : 0;
+      if (aEx !== bEx) return aEx - bEx;
+    }
+    if (srt === "recommended" || srt === "comprehensive") {
+      const sa = computePaperRecommendScore(a);
+      const sb = computePaperRecommendScore(b);
+      if (sb !== sa) return sb - sa;
+    } else if (srt === "citations_desc") {
+      const ca = a.citation_count !== undefined && a.citation_count !== null ? Number(a.citation_count) : -1;
+      const cb = b.citation_count !== undefined && b.citation_count !== null ? Number(b.citation_count) : -1;
+      if (cb !== ca) return cb - ca;
+    } else if (srt === "if_desc") {
+      const ia = a.venue_rank?.if !== undefined && a.venue_rank?.if !== null ? Number(a.venue_rank.if) : -1;
+      const ib = b.venue_rank?.if !== undefined && b.venue_rank?.if !== null ? Number(b.venue_rank.if) : -1;
+      if (ib !== ia) return ib - ia;
+    } else if (srt === "year_desc") {
+      const ya = Number(a.year) || 0;
+      const yb = Number(b.year) || 0;
+      if (yb !== ya) return yb - ya;
+    }
+    return (a.index || 0) - (b.index || 0);
+  });
+}
+return Object.freeze({ safeJournalStr, safeTldrStr, safeWebUrl, esc, paperPdfUrls, hasDeepReadFiles, paperByline, paperFacts, paperNotices, PAPER_FILTERS, matchesPaperFilter, filterAndSortPapers });
+})();
+const __mod_src_panel_modules_paper_view = PaperView;
+const Workbench = (() => {
+// @ts-check
+const languages = {
+  zh: {
+    nav: ["检索", "结果", "图谱", "收藏", "历史", "解析", "设置"],
+    help: "键盘快捷键", close: "关闭", search: "输入关键词、DOI 或论文编号",
+    history: "跨批次查标题、DOI、作者、标签或批注", submit: "查找", clear: "清除",
+    keys: ["聚焦检索", "下一篇 / 上一篇", "收藏或移出收藏", "打开论文详情", "关闭当前层", "快捷键帮助"]
+  },
+  en: {
+    nav: ["Find", "Hits", "Map", "Saved", "Past", "PDF", "Prefs"],
+    help: "Keyboard shortcuts", close: "Close", search: "Keywords, DOI or paper ID",
+    history: "Search titles, DOIs, authors, tags or notes", submit: "Find", clear: "Clear",
+    keys: ["Focus search", "Next / previous paper", "Toggle bookmark", "Open paper", "Close current layer", "Show shortcuts"]
+  }
+};
+
+const colors = ["var(--purple)", "var(--info)", "var(--success)", "var(--warning)", "var(--text-secondary)"];
+const groups = {
+  year: ["2025 年起", "2020–2024", "2010–2019", "2010 年前", "年份未知"],
+  quartile: ["Q1", "Q2", "Q3", "Q4", "分区未知"],
+  saved: ["已收藏", "未收藏"]
+};
+
+/** @param {string} mode */
+function legend(mode) {
+  const labels = mode === "year" ? groups.year : mode === "quartile" ? groups.quartile : mode === "saved" ? groups.saved : [];
+  return labels.map((label, i) => ({ label, color: colors[i] }));
+}
+
+/** @param {string} mode @param {{inBasket?:boolean,year?:number,paper?:{year?:number,venue_rank?:{jcr?:string,badges?:string[]}}}} node */
+function groupIndex(mode, node) {
+  if (mode === "saved") return node.inBasket ? 0 : 1;
+  if (mode === "year") {
+    const y = Number(node.year || node.paper?.year);
+    return !Number.isFinite(y) || y <= 0 ? 4 : y >= 2025 ? 0 : y >= 2020 ? 1 : y >= 2010 ? 2 : 3;
+  }
+  if (mode !== "quartile") return -1;
+  const rank = node.paper?.venue_rank;
+  const match = /Q([1-4])\b/i.exec([rank?.jcr, ...(rank?.badges || [])].join(" "));
+  return match ? Number(match[1]) - 1 : 4;
+}
+
+/** @param {KeyboardEvent} e */
+function command(e) {
+  if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.metaKey || e.ctrlKey || e.altKey) return "";
+  const el = /** @type {HTMLElement|null} */ (e.target);
+  if (el?.isContentEditable || el?.closest?.("input, textarea, select, [role=textbox]")) return "";
+  if (e.shiftKey && e.key !== "?") return "";
+  if (e.repeat && !["j", "k"].includes(e.key)) return "";
+  return e.key;
+}
+return Object.freeze({ languages, groups, legend, groupIndex, command });
+})();
+const __mod_src_panel_modules_workbench = Workbench;
+
       // === src/panel/js/01-state.js ===
       // =========================================================================
       // 1. MCP App Host Bridge
@@ -3583,20 +3965,7 @@ SOFTWARE.
         return document.getElementById("globalZoteroColSelect")?.value || "";
       }
 
-      function safeJournalStr(paper) {
-        if (!paper) return "";
-        if (typeof paper.journal === "string" && paper.journal.trim()) return paper.journal.trim();
-        if (paper.journal && typeof paper.journal === "object" && paper.journal.name) return String(paper.journal.name).trim();
-        if (typeof paper.venue === "string" && paper.venue.trim()) return paper.venue.trim();
-        return "";
-      }
-
-      function safeTldrStr(paper) {
-        if (!paper?.tldr) return "";
-        if (typeof paper.tldr === "string") return paper.tldr.trim();
-        if (typeof paper.tldr === "object" && paper.tldr.text) return String(paper.tldr.text).trim();
-        return "";
-      }
+      const { safeJournalStr, safeTldrStr } = PaperView;
 
       // === src/panel/js/02-bridge-core.js ===
       function sendRpcRequest(method, params = {}, timeoutMs = RPC_TIMEOUT_MS, lookup = null) {
@@ -4031,6 +4400,11 @@ SOFTWARE.
         target.scrollIntoView?.({ block: "start" });
       }
 
+      // Never retain inputs, payloads, free-form exception messages or file paths.
+      const recentRequests = [];
+      const knownErrors = new Set(["validation_error", "not_found", "conflict", "lock_busy", "job_active",
+        "corrupt_data", "dependency_missing", "timeout", "permission_denied", "execution_failed"]);
+      /** @param {string} name @param {Record<string, unknown>} [args] */
       function callTool(name, args = {}, userFacingMsg = "", triggerBtn = null, lookup = null) {
         const origin = captureRunOrigin(name, args, triggerBtn, lookup);
         // Reserve the queue before initialization: rapid clicks cannot overlap or disappear.
@@ -4043,6 +4417,8 @@ SOFTWARE.
           setBusyState(true, userFacingMsg || (name === "open_panel" ? "正在加载面板..." : "正在请求数据，请稍候..."));
         }
         const result = toolQueue.then(async () => {
+          const start = Date.now();
+          let outcome = "cancelled";
           try {
             await ensureInitialized();
             if (lookup && activeLookup !== lookup) return null;
@@ -4066,11 +4442,13 @@ SOFTWARE.
               toolArgs.fallbackUrls = (Array.isArray(toolArgs.fallbackUrls) ? toolArgs.fallbackUrls : [])
                 .map((url) => safeWebUrl(url, true)).filter(Boolean);
             }
+            outcome = "execution_failed";
             const res = await sendRpcRequest("tools/call", { name, arguments: toolArgs }, RPC_TIMEOUT_MS, lookup);
             if (lookup && activeLookup !== lookup) return null;
             if (lookup && triggerBtn.isConnected === false) return stopLookup();
             const sc = res?.structuredContent;
             if (res?.isError || sc?.error) {
+              if (knownErrors.has(sc?.error?.kind)) outcome = sc.error.kind;
               throw new Error(sc?.error?.message || (typeof sc?.error === "string" ? sc.error : null) || res?.content?.[0]?.text || "操作未成功");
             }
             if (lookup) {
@@ -4095,6 +4473,7 @@ SOFTWARE.
               updatePanelData(sc);
             }
             if (!lookup && pendingToolCount === 1) hideBanner();
+            outcome = "ok";
             return sc;
           } catch (err) {
             if (!lookup) {
@@ -4113,6 +4492,8 @@ SOFTWARE.
             }
             return null;
           } finally {
+            recentRequests.push({ name, outcome, elapsedMs: Date.now() - start });
+            if (recentRequests.length > 20) recentRequests.shift();
             if (!lookup) {
               pendingToolCount -= 1;
               if (!disposed) setBusyState(pendingToolCount > 0);
@@ -4124,16 +4505,7 @@ SOFTWARE.
         return lookup ? Promise.race([result, new Promise(resolve => { lookup.release = resolve; })]) : result;
       }
 
-      function safeWebUrl(raw, httpsOnly = false) {
-        try {
-          const url = new URL(String(raw || "").trim());
-          if (!(httpsOnly ? url.protocol === "https:" : ["https:", "http:"].includes(url.protocol))) return "";
-          if (url.username || url.password) return "";
-          return url.href;
-        } catch {
-          return "";
-        }
-      }
+      const { safeWebUrl } = PaperView;
 
       async function openExternalUrl(raw) {
         const url = safeWebUrl(raw);
@@ -4308,7 +4680,8 @@ SOFTWARE.
           `### 3. 精读与复现评估执行要求`,
           `1. 调用 \`/sanmu-paper-reader\` 对主文 PDF 执行双模图文对照精读与子图精准切片；`,
           `2. 若包含 SI PDF 或补充材料，运行 \`si_probe.py\` 评估实验复现充分性，并运行 \`extract_si_figures.py\` 全量抽离 SI 附图、复现 SOP 配方卡与性能基准表；`,
-          `3. 将生成的结构化双模图文精读笔记输出到当前知识库目录（建议目录：\`${saveDir}\`）。`
+          `3. 将生成的结构化双模图文精读笔记输出到当前知识库目录（建议目录：\`${saveDir}\`）。`,
+          ...(paper.paper_key ? [`4. 笔记生成成功后，用 manage_basket 的 update_evidence 将不超过 4000 字的 Markdown 摘要写入 readingNote，paperKey 为 ${JSON.stringify(paper.paper_key)}，保留原有用户批注。`] : [])
         ];
         return lines.join("\n");
       }
@@ -4343,13 +4716,7 @@ SOFTWARE.
       // =========================================================================
       // 2. UI Helpers, Banner & View Navigation
       // =========================================================================
-      function esc(str) {
-        return String(str ?? "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
+      const { esc } = PaperView;
 
       let bannerTimer;
       const banner = document.getElementById("bannerBox");
@@ -4535,10 +4902,27 @@ SOFTWARE.
 
       document.getElementById("btnBackToList").addEventListener("click", closeDetailView);
       window.addEventListener("keydown", (e) => {
-        if (confirmDialog.open || e.isComposing || e.defaultPrevented) return;
+        if (confirmDialog.open || shortcutDialog.open || e.isComposing || e.defaultPrevented) return;
+        if (e.key === "Escape") {
+          const layer = document.activeElement?.closest?.("details[open]");
+          if (layer && !layer.closest("#configPanel")) {
+            layer.open = false;
+            layer.querySelector("summary")?.focus();
+            e.preventDefault();
+            return;
+          }
+        }
         if (e.key === "Escape" && !document.getElementById("configPanel").classList.contains("hidden")) {
           setConfigOpen(false);
           return;
+        }
+        if (e.key === "Escape") {
+          const preview = document.querySelector("#detailBody .reader-page:not(.hidden) .excerpt-btn[aria-expanded=true]");
+          if (detailReturn && preview) {
+            preview.click();
+            preview.focus();
+            return;
+          }
         }
         if (e.key === "Escape" && !document.getElementById("detailViewContainer").classList.contains("hidden")) {
           closeDetailView();
@@ -4700,30 +5084,7 @@ SOFTWARE.
       // =========================================================================
       // 3. In-Panel Detail Views (Paper / Raw Serper Item / File)
       // =========================================================================
-      // Earlier runs can lack normalized candidates. The row, filters, details and
-      // batch actions must agree on which HTTPS links can be offered as PDFs.
-      function paperPdfUrls(paper) {
-        if (!paper) return [];
-        const urls = [paper.primary_pdf_url, ...(paper.candidate_pdf_urls || [])];
-        const arxiv = paper.identifiers?.arxiv?.[0];
-        if (arxiv) urls.push(`https://arxiv.org/pdf/${String(arxiv).replace(/\.pdf$/i, "")}.pdf`);
-        if (paper.pdfUrl) urls.push(paper.pdfUrl);
-        for (const { url } of paper.oa_locations || []) {
-          if (url && !/(doi\.org|pubmed\.ncbi\.nlm\.nih\.gov|doaj\.org)\//i.test(url) &&
-              (/\.pdf(\?.*)?$/i.test(url) || /\/(pdf|pdfdirect|articlepdf|article-pdf|bitstreams)\//i.test(url))) {
-            urls.push(url);
-          }
-        }
-        for (const link of paper.clickable_links || []) {
-          if (link.isDirectPdf || link.kind === "pdf") urls.push(link.url);
-        }
-        return [...new Set(urls.map(url => safeWebUrl(url, true)).filter(Boolean))];
-      }
-
-      function hasDeepReadFiles(paper) {
-        return Boolean(paper.doc2md_out_dir || paper.local_pdf_path || paper.epmc_saved_dir ||
-          paper.sciverse_saved_dir || paper.epmc_suppl_files?.length || paper.sciverse_figure_files?.length);
-      }
+      const { paperPdfUrls, hasDeepReadFiles } = PaperView;
 
       function renderReadingList(paper) {
         const queue = document.getElementById("readerQueue");
@@ -4838,6 +5199,7 @@ SOFTWARE.
         ].filter(([, path]) => path).map(([kind, path, buttons]) =>
           `<div class="source-row"><div>${kind}<code>${esc(path)}</code></div><div class="task-items">${buttons}</div></div>`).join("");
         const abstract = String(paper.abstract || "").trim();
+        const note = state.panelData?.evidenceMap?.[paper.paper_key]?.readingNote;
         const pages = [["read", "摘要"], ["related", "引文与作者"], ["files", "全文与解析"], ["record", "题录与批注"]];
         const html = `
           <div class="paper-meta">${paperFacts(paper)}${paperNotices(paper)}</div>
@@ -4880,6 +5242,11 @@ SOFTWARE.
                 </details>`).join("")}` : "<p>未提供作者信息。</p>"}
           </section>
           <section class="reader-page" id="reader-files">
+            <div class="task-items">
+              <span class="parse-meta">${paper.local_pdf_path ? "PDF 已下载" : "无本地 PDF"} · ${paper.doc2md_md_path ? "已解析" : "未关联解析稿"} · ${note ? "已有精读笔记" : "未关联精读笔记"}</span>
+              ${paper.doc2md_job_id && paper.doc2md_md_path ? inlinePreview(paper.doc2md_job_id) : ""}
+            </div>
+            ${note ? `<details><summary>精读笔记摘要</summary><div class="document-excerpt note">${esc(note)}</div></details>` : ""}
             ${actionGroup("获取全文", fileActions)}
             ${actionGroup("Zotero", libraryActions)}
             ${actionGroup("解析与精读", analysisActions)}
@@ -4913,6 +5280,7 @@ SOFTWARE.
           const stillReading = () => detailReturn && mount === container.querySelector("#drwInlineRelatedMount");
           const refreshDetail = (updated) => { if (stillReading()) inspectPaper(updated); };
           renderReadingList(paper);
+          bindPreviews(container);
           const changeSection = (next, focus = false) => {
             if (detailReturn.section !== next) stopLookup();
             detailReturn.section = next;
@@ -5649,6 +6017,9 @@ SOFTWARE.
       const configPanel = document.getElementById("configPanel");
       const saveConfigButton = document.getElementById("btnSaveConfig");
       const PALETTE_LABELS = { "warm-paper": "暖纸", graphite: "石墨", slate: "月白", pine: "松烟" };
+      function paletteCacheKey(settings) {
+        return settings?.workspaceRoot ? "sanmu_ui_palette:" + settings.workspaceRoot : "sanmu_ui_palette";
+      }
       function applyUiPalette(choice, persist = true) {
         const key = Object.hasOwn(PALETTE_LABELS, choice) ? choice : "warm-paper";
         if (key === "warm-paper") delete document.documentElement.dataset.palette;
@@ -5662,12 +6033,15 @@ SOFTWARE.
           btn.setAttribute("aria-pressed", String(btn.dataset.paletteChoice === key));
         });
         if (persist) {
-          try { window.localStorage?.setItem("sanmu_ui_palette", key); } catch {}
+          try { window.localStorage?.setItem(paletteCacheKey(state.panelData?.settings), key); } catch {}
         }
         drawLandscape();
       }
       document.querySelectorAll(".palette-chip").forEach((btn) => {
-        btn.addEventListener("click", () => applyUiPalette(btn.dataset.paletteChoice, true));
+        btn.addEventListener("click", () => {
+          applyUiPalette(btn.dataset.paletteChoice, true);
+          saveAppearance({ uiPalette: btn.dataset.paletteChoice });
+        });
       });
       try {
         const savedPalette = window.localStorage?.getItem("sanmu_ui_palette");
@@ -5675,9 +6049,9 @@ SOFTWARE.
       } catch {}
       const configFields = [
         ...API_FIELDS.map(item => ({ id: "cfg" + item.id, field: item.field, secret: item.isEmail ? null : item })),
-        { id: "cfgZoteroUrl", field: "zoteroUrl" },
-        { id: "globalSaveDirInput", field: "exportSubdir" },
-        { id: "cfgDoc2mdSubdirInput", field: "doc2mdSubdir" }
+        { id: "cfgZoteroUrl", field: "zoteroUrl", secret: null },
+        { id: "globalSaveDirInput", field: "exportSubdir", secret: null },
+        { id: "cfgDoc2mdSubdirInput", field: "doc2mdSubdir", secret: null }
       ].map(({ id, field, secret }) => {
         const input = document.getElementById(id);
         return { input, field, secret, saved: input.value, row: input.closest(".config-item") };
@@ -5828,32 +6202,7 @@ SOFTWARE.
         return `<svg class="ui-icon" aria-hidden="true"><use href="#ui-${name}"/></svg>`;
       }
 
-      function paperByline(paper, interactive = false) {
-        const authors = paper.authors || [];
-        const names = authors.slice(0, 5).map((a, idx) => interactive
-          ? `<button type="button" class="author-chip" data-paper-key="${esc(paper.paper_key)}" data-author-idx="${idx}" title="查找 ${esc(a.name)} 的代表作">${esc(a.name)}</button>`
-          : esc(a.name));
-        if (authors.length > names.length) return names.join(", ") + ` 等 ${authors.length} 位作者`;
-        return names.join(", ");
-      }
-
-      function paperFacts(paper) {
-        const vr = paper.venue_rank || {};
-        const badges = (vr.badges || []).map(b => String(b).replace(/^🏆\s*/, ""));
-        const rank = badges.filter(b => /^(JCR|IF|CCF)\b/.test(b));
-        if (!rank.length && badges[0]) rank.push(badges[0]);
-        return [safeJournalStr(paper), paper.year, ...rank,
-          paper.citation_count != null && `被引 ${paper.citation_count}`]
-          .filter(Boolean).map(v => `<span>${esc(v)}</span>`).join("");
-      }
-
-      function paperNotices(p) {
-        const notices = [];
-        if (p.handoff_stage === "excluded") notices.push("已排除");
-        if (p.comment_corrections?.length) notices.push("存在撤稿或勘误记录");
-        if (p.venue_rank?.warning) notices.push(`期刊预警 · ${p.venue_rank.warning}`);
-        return notices.length ? `<span class="paper-warning">${esc(notices.join("，"))}</span>` : "";
-      }
+      const { paperByline, paperFacts, paperNotices } = PaperView;
 
       function actionGroup(name, actions) {
         if (!actions.trim()) return "";
@@ -5937,6 +6286,7 @@ SOFTWARE.
           <article class="paper-card ${isExcluded && state.resultFilter !== "excluded" ? "excluded-card" : ""}" data-paper-key="${key}">
             <div class="paper-meta">
               ${paperFacts(p)}${paperNotices(p)}
+              ${state.panelData?.evidenceMap?.[p.paper_key]?.readingNote ? "<span>已有精读笔记</span>" : ""}
               ${diff ? `<span title="${esc((p.diff_fields || []).join(", "))}">${esc(diff)}</span>` : ""}
               ${selectable ? `<label class="paper-choice" onclick="event.stopPropagation()">
                 <input type="checkbox" class="paper-select-chk" data-paper-key="${key}" aria-label="选择论文 ${title}" ${state.selectedPapers.has(p.paper_key) ? "checked" : ""}>
@@ -6611,7 +6961,7 @@ SOFTWARE.
           const text = String(origin?.title || run.humanTitle || run.modeLabel || "检索结果");
           const title = /(?:file:\/\/|\b[a-z]:[\\/]|\\\\|\/(?:Users|home)\/|(?:api[_-]?key|token|password)\s*[=:]|(?:sk-|sci-)[\w-]{12})/i.test(text)
             ? "检索记录" : text.replace(/^检索：「(.+)」$/, "$1").replace(/^学者：/, "");
-          const count = run.count ?? (run.paperCount || run.resultCount);
+          const count = run.count;
           nodes.set(id, { title, label, count, source });
           if (!children.has(parent)) children.set(parent, []);
           children.get(parent).push(id);
@@ -6720,101 +7070,9 @@ SOFTWARE.
       }
 
       // === src/panel/js/10-results.js ===
-      function computePaperRecommendScore(p) {
-        if (!p) return -999;
-        let score = 0;
-        const idx = Math.max(1, Number(p.index) || 1);
-        score += Math.max(0, 18 - (idx - 1) * 0.8);
-        const vr = p.venue_rank || {};
-        const badgesStr = [...(vr.badges || []), vr.cas_up || "", vr.jcr || "", vr.ccf ? `CCF ${vr.ccf}` : ""].join(" ");
-        if (vr.is_top_tier) score += 35;
-        if (/1区|TOP/i.test(badgesStr)) score += 20;
-        else if (/Q1|CCF[\s-]*A/i.test(badgesStr)) score += 14;
-        if (vr.warning) score -= 40;
-        const ifVal = Number(vr.if);
-        if (Number.isFinite(ifVal) && ifVal > 0) {
-          score += Math.min(30, ifVal * 1.1);
-        }
-        const cites = Math.max(0, Number(p.citation_count) || 0);
-        score += Math.log10(cites + 1) * 14;
-        const yr = Number(p.year) || 0;
-        if (yr >= 2000 && yr <= 2030) {
-          score += Math.max(0, (yr - 2015) * 1.4);
-        }
-        return score;
-      }
-
-      // Counts describe the whole batch. The keyword narrows only the visible rows.
-      const PAPER_FILTERS = {
-        all: { label: "全部", matches: () => true },
-        top_tier: {
-          label: "顶刊/1区/Q1", title: "筛选中科院 1 区 / TOP / JCR Q1 / CCF-A / IF≥10 的顶刊文献",
-          matches: p => p.venue_rank?.is_top_tier
-        },
-        has_pdf: { label: "有 PDF", matches: p => p.local_pdf_path || paperPdfUrls(p).length },
-        not_in_zotero: { label: "未入 Zotero", matches: p => !p.zotero_match?.matched },
-        has_abstract: { label: "含完整摘要", matches: p => p.abstract && String(p.abstract).trim() },
-        excluded: { label: "已排除", matches: p => p.handoff_stage === "excluded" }
-      };
-
-      function matchesPaperFilter(paper, key) {
-        if (paper.handoff_stage === "excluded" && key !== "all" && key !== "excluded") return false;
-        return PAPER_FILTERS[key].matches(paper);
-      }
-
+      const { PAPER_FILTERS, matchesPaperFilter } = PaperView;
       function filterAndSortPapers(papers) {
-        const kw = (state.resultKeyword || "").trim().toLowerCase();
-        const flt = state.resultFilter || "all";
-        const srt = state.resultSort || "default";
-
-        const filtered = (papers || []).filter((p) => {
-          if (!matchesPaperFilter(p, flt)) return false;
-          if (kw) {
-            const hay = [
-              p.title || "",
-              p.abstract || "",
-              safeTldrStr(p),
-              safeJournalStr(p),
-              p.venue_rank?.summary || "",
-              ...(p.venue_rank?.badges || []),
-              ...(p.user_tags || []),
-              p.user_note || "",
-              ...(p.authors || []).map((a) => a.name || ""),
-              ...(p.identifiers?.doi || []),
-              String(p.year || "")
-            ]
-              .join(" ")
-              .toLowerCase();
-            if (!hay.includes(kw)) return false;
-          }
-          return true;
-        });
-
-        return filtered.sort((a, b) => {
-          if (flt !== "excluded") {
-            const aEx = a.handoff_stage === "excluded" ? 1 : 0;
-            const bEx = b.handoff_stage === "excluded" ? 1 : 0;
-            if (aEx !== bEx) return aEx - bEx;
-          }
-          if (srt === "recommended" || srt === "comprehensive") {
-            const sa = computePaperRecommendScore(a);
-            const sb = computePaperRecommendScore(b);
-            if (sb !== sa) return sb - sa;
-          } else if (srt === "citations_desc") {
-            const ca = a.citation_count !== undefined && a.citation_count !== null ? Number(a.citation_count) : -1;
-            const cb = b.citation_count !== undefined && b.citation_count !== null ? Number(b.citation_count) : -1;
-            if (cb !== ca) return cb - ca;
-          } else if (srt === "if_desc") {
-            const ia = a.venue_rank?.if !== undefined && a.venue_rank?.if !== null ? Number(a.venue_rank.if) : -1;
-            const ib = b.venue_rank?.if !== undefined && b.venue_rank?.if !== null ? Number(b.venue_rank.if) : -1;
-            if (ib !== ia) return ib - ia;
-          } else if (srt === "year_desc") {
-            const ya = Number(a.year) || 0;
-            const yb = Number(b.year) || 0;
-            if (yb !== ya) return yb - ya;
-          }
-          return (a.index || 0) - (b.index || 0);
-        });
+        return PaperView.filterAndSortPapers(papers, state);
       }
 
       function updateBatchSelectionCountUi() {
@@ -8064,7 +8322,7 @@ SOFTWARE.
           const isSelected = n.id === state.graphSelectedNodeId;
           gEl.setAttribute("aria-pressed", String(isSelected));
           gEl.setAttribute("tabindex", isSelected ? "0" : "-1");
-          gEl.setAttribute("aria-label", `${graphRole(n.role)[0]}，${n.title || n.shortLabel}${n.pinned ? "，已固定" : ""}`);
+          gEl.setAttribute("aria-label", `${n.colorLabel || graphRole(n.role)[0]}，${n.title || n.shortLabel}${n.pinned ? "，已固定" : ""}`);
           const isHovered = n.id === graphSim.hoveredNodeId;
           const isNeighborOfHover = focusNeighbors ? focusNeighbors.has(n.id) : false;
           const matchesYearFilter = !yearFilter || n.timelineYearKey === yearFilter;
@@ -8628,11 +8886,42 @@ SOFTWARE.
         });
       }
 
+      const graphFocus = document.getElementById("graphFocus");
+      let focusCenter = null;
+      let focusRun = null;
+      let fullLayout = null;
+      graphFocus.addEventListener("change", () => {
+        focusCenter = graphFocus.checked ? state.graphSelectedNodeId : null;
+        focusRun = state.panelData?.activeRun?.runId;
+        if (focusCenter) fullLayout = new Map(graphSim.nodeById);
+        graphSim.autoFit = true;
+        renderRelationshipGraph(state.panelData);
+      });
+      const graphColor = document.getElementById("graphColor");
+      graphColor.addEventListener("change", () => renderRelationshipGraph(state.panelData));
+
       function renderRelationshipGraph(data) {
+        const legend = Workbench.legend(graphColor.value);
+        document.getElementById("graphRoles").innerHTML = legend.length
+          ? legend.map(({ label, color }) => `<span><i class="legend-dot" style="background:${color}"></i>${label}</span>`).join("")
+          : Object.keys(graphRoles).map(graphRoleLabel).join("");
         const gData = data?.graphData || buildClientFallbackGraph(data);
-        const incomingNodes = gData.nodes || [];
-        const allEdges = gData.edges || [];
+        let incomingNodes = gData.nodes || [];
+        let allEdges = gData.edges || [];
         setTabCount("tabCountGraph", incomingNodes.length);
+        if (focusRun !== data?.activeRun?.runId || !incomingNodes.some(n => n.id === focusCenter)) {
+          focusCenter = null;
+          graphFocus.checked = false;
+        }
+        if (focusCenter) {
+          const keep = new Set([focusCenter]);
+          for (const edge of allEdges) {
+            if (edge.source === focusCenter) keep.add(edge.target);
+            if (edge.target === focusCenter) keep.add(edge.source);
+          }
+          incomingNodes = incomingNodes.filter(n => keep.has(n.id));
+          allEdges = allEdges.filter(e => keep.has(e.source) && keep.has(e.target));
+        }
         document.getElementById("tab-graph").classList.toggle("no-graph", !incomingNodes.length);
         const empty = document.getElementById("graphEmpty");
         empty.innerHTML = incomingNodes.length ? "" : emptyLibrary("network", "暂无关联文献", "检索文献或展开参考文献后，可在这里查看关联。");
@@ -8696,11 +8985,13 @@ SOFTWARE.
         }
 
         // Preserve existing node positions & velocities so the graph flows continuously without jumping!
-        const prevNodeMap = graphSim.nodeById;
-        const centerId =
+        const prevNodeMap = !focusCenter && fullLayout && focusRun === data?.activeRun?.runId
+          ? new Map([...fullLayout, ...graphSim.nodeById]) : graphSim.nodeById;
+        if (!focusCenter) fullLayout = null;
+        const centerId = focusCenter || (
           gData.centerNodeId && incomingNodes.some((n) => n.id === gData.centerNodeId)
             ? gData.centerNodeId
-            : incomingNodes[0].id;
+            : incomingNodes[0].id);
         graphSim.centerId = centerId;
 
         let addedNewNodes = false;
@@ -8784,8 +9075,13 @@ SOFTWARE.
           });
         });
 
+        const hint = document.getElementById("graphHint");
+        hint.classList.toggle("hidden", nextEdges.length > 0 && nextNodes.length > 3);
+        hint.textContent = !nextEdges.length && allEdges.length
+          ? "当前筛选隐藏了关系，可在筛选中重新勾选。"
+          : "选择文献，在「扩展图谱」中加入参考文献或施引文献。";
         const filters = document.querySelectorAll(".graph-edge-chk");
-        const filtered = enabledEdgeTypes.size < filters.length;
+        const filtered = !!focusCenter || legend.length > 0 || enabledEdgeTypes.size < filters.length;
         document.getElementById("graphFilterState").textContent = filtered ? "已筛选" : "筛选";
         document.getElementById("graphFilterToggle").classList.toggle("filtered", filtered);
         for (const filter of filters) {
@@ -8817,7 +9113,9 @@ SOFTWARE.
 
         const nodesDomHtml = nextNodes
           .map((n) => {
-            const fill = graphRole(n.role)[1];
+            const group = legend[Workbench.groupIndex(graphColor.value, n)];
+            n.colorLabel = group?.label;
+            const fill = group?.color || graphRole(n.role)[1];
             const badgeIcon = n.role === "seed" ? "◎" : n.inBasket ? "★" : n.inZotero ? "Z" : "";
             const intelHaloHtml =
               n.isBridgeNode
@@ -9197,6 +9495,8 @@ SOFTWARE.
         document.getElementById("btnClearAllRuns").classList.toggle("hidden", count > 0);
       }
       function setRunsManaging(open) {
+        document.getElementById("historySearch").classList.toggle("hidden", open);
+        if (open) { clearHistorySearch(); historyQuery.value = ""; }
         manageRuns.setAttribute("aria-expanded", String(open));
         manageRuns.textContent = open ? "完成" : "管理";
         document.getElementById("historyTools").classList.toggle("hidden", !open);
@@ -9214,8 +9514,7 @@ SOFTWARE.
       });
 
       function runTime(run) {
-        if (Number.isFinite(run?.mtimeMs)) return run.mtimeMs;
-        return Date.parse(run?.timestamp || "") || 0;
+        return Date.parse(run.createdAt || "") || 0;
       }
 
       function renderRunsManager(data) {
@@ -9243,7 +9542,7 @@ SOFTWARE.
           const heading = date !== lastDate ? `<h3 class="run-date">${date}</h3>` : "";
           lastDate = date;
           const current = data.activeRun?.runId === run.runId ? '<span class="run-current">当前</span>' : "";
-          const count = run.paperCount ?? run.resultCount ?? run.count ?? (run.action === "fetch_pdf" ? 1 : 0);
+          const count = run.count;
           const note = run.humanSubtitle || `${count} 条结果`;
           const timeHtml = time ? `<time>${timeFormatter.format(time)}</time>` : "";
           const rowCls = time ? "history-row" : "history-row no-time";
@@ -9533,7 +9832,7 @@ SOFTWARE.
           if (res?.isError || sc?.error || !isPanelState(sc) || !Array.isArray(sc.doc2mdJobs)) {
             return scheduleDoc2mdPolling(jobs, true);
           }
-          const nextJobs = sc.doc2mdJobs;
+          const nextJobs = sc.doc2mdJobs.map(PaperModel.jobSummary);
           if (!nextJobs.some(j => j.status === "running")) return updatePanelData(sc, true);
           if (state.panelData) {
             state.panelData.doc2mdJobs = nextJobs;
@@ -9578,7 +9877,7 @@ SOFTWARE.
           const failed = j.status === "failed";
           const resume = failed && (j.ocrEngine === "mineru" || j.progress?.canResume);
           const total = Number(j.progress?.totalPages);
-          const rawExtracted = j.progress?.extractedPages ?? j.progress?.currentPage;
+          const rawExtracted = j.progress?.extractedPages;
           const extracted = Number(rawExtracted);
           const measured = running && total > 0 && Number.isFinite(total) && Number.isFinite(extracted);
           const count = measured ? Math.max(0, Math.min(total, extracted)) : 0;
@@ -9588,7 +9887,7 @@ SOFTWARE.
             ? phase.replace(/\d+\s*\/\s*\d+\s*页/, pages) : [phase, pages].filter(Boolean).join(" · ");
           const time = String(j.completedAt || j.updatedAt || j.createdAt || "").slice(0, 16).replace("T", " ");
           const info = [modeMap[j.mode] || j.mode, engineMap[j.ocrEngine] || j.ocrEngine, time].filter(Boolean);
-          const displayTitle = j.title || j.sourceName || (j.input?.pdfPath ? String(j.input.pdfPath).replace(/^.*[/\\]/, "") : "") || j.jobId;
+          const displayTitle = j.title;
           const warnings = Array.isArray(st.warnings) ? st.warnings : [];
           const review = [
             st.mathPassed === false && `公式校验异常 ${st.mathErrors || 1} 处`,
@@ -9608,6 +9907,7 @@ SOFTWARE.
               ${measured ? `<progress aria-label="已提取 ${count} / ${total} 页" max="${total}" value="${count}"></progress>` : ""}
               ${review.length ? `<div class="parse-meta review">${esc(review.join("，"))}</div>` : ""}
               <div class="parse-job-actions task-items">
+                ${done && st.primaryMarkdownPath ? inlinePreview(j.jobId) : ""}
                 ${done && st.primaryMarkdownPath ? `<button type="button" class="btn doc2md-view-md-btn" data-path="${esc(st.primaryMarkdownPath)}">打开 Markdown</button>` : ""}
                 ${resume ? `<button type="button" class="btn doc2md-resume-btn exec-btn" data-job-id="${id}">继续原批次</button>` : ""}
                 ${draft || (failed && !resume) ? rebuild : ""}
@@ -9635,6 +9935,7 @@ SOFTWARE.
             </article>
           `;
         }).join("");
+        bindPreviews(container);
         if (focusRow) {
           const row = [...container.querySelectorAll(".parse-record")].find(el => el.dataset.jobId === focusRow.dataset.jobId);
           const action = row?.querySelectorAll("summary, button")[focusIndex];
@@ -9771,6 +10072,16 @@ SOFTWARE.
 
       function updatePanelData(data, refreshReader = false) {
         if (disposed || !data) return;
+        data = PaperModel.normalizePanel(data); // Older hosts can still send the legacy shape.
+        if (data.settings && !savingAppearance) {
+          let palette = data.settings.uiPalette;
+          if (!palette && data.settings.workspaceRoot) {
+            try { palette = window.localStorage?.getItem(paletteCacheKey(data.settings)) || window.localStorage?.getItem("sanmu_ui_palette"); } catch {}
+            palette ||= "warm-paper";
+          }
+          if (palette && palette !== (document.documentElement.dataset.palette || "warm-paper")) applyUiPalette(palette, false);
+          applyLanguage(data.settings.uiLanguage);
+        }
         captureDraftAndFocusState();
         const isFirstLoad = !state.panelData;
         if (state.panelData?.activeRun?.runId !== data.activeRun?.runId) {
@@ -9912,6 +10223,207 @@ SOFTWARE.
         }
       }
 
+      // === src/panel/js/15-workbench.js ===
+      const shortcutDialog = document.getElementById("shortcutDialog");
+      const languagePicker = document.getElementById("uiLanguage");
+      const historyQuery = document.getElementById("historyQuery");
+      const historyMatches = document.getElementById("historyMatches");
+      const historyClear = document.getElementById("historyClear");
+      const historySubmit = document.getElementById("historySubmit");
+      let savingAppearance = 0;
+      let currentLanguage;
+      let historyGeneration = 0;
+
+      function applyLanguage(value) {
+        const language = value === "en" ? "en" : "zh";
+        if (language === currentLanguage) return;
+        currentLanguage = language;
+        languagePicker.value = language;
+        const labels = Workbench.languages[language];
+        document.querySelectorAll(".tabs button").forEach((btn, i) => {
+          const text = [...(btn.childNodes || [])].find(n => n.nodeType === 3 && n.textContent.trim());
+          if (!text || !labels.nav[i]) return;
+          btn.dataset.zhLabel ||= btn.getAttribute("aria-label");
+          text.textContent = labels.nav[i];
+          btn.title = language === "zh" ? btn.dataset.zhLabel : labels.nav[i];
+          btn.setAttribute("aria-label", btn.title);
+        });
+        document.getElementById("qSearch").placeholder = labels.search;
+        historyQuery.placeholder = labels.history;
+        historyClear.textContent = labels.clear;
+        historySubmit.textContent = labels.submit;
+        document.getElementById("shortcutTitle").textContent = labels.help;
+        document.getElementById("closeShortcuts").textContent = labels.close;
+        document.getElementById("shortcutList").innerHTML = ["/", "j / k", "s", "Enter", "Esc", "?"]
+          .map((key, i) => `<dt><kbd>${key}</kbd></dt><dd>${labels.keys[i]}</dd>`).join("");
+      }
+      applyLanguage("zh");
+
+      async function saveAppearance(patch) {
+        savingAppearance++;
+        try {
+          await callTool("save_config", patch, "正在保存工作区外观…");
+          if (state.panelData?.settings) Object.assign(state.panelData.settings, patch);
+        } catch {
+          showBanner("未能同步工作区外观，本次选择仍在当前面板生效。", "error");
+        } finally {
+          savingAppearance--;
+        }
+      }
+      languagePicker.addEventListener("change", () => {
+        applyLanguage(languagePicker.value);
+        saveAppearance({ uiLanguage: languagePicker.value });
+      });
+      document.getElementById("showShortcuts").addEventListener("click", () => shortcutDialog.showModal());
+      document.getElementById("closeShortcuts").addEventListener("click", () => shortcutDialog.close());
+
+      window.addEventListener("keydown", event => {
+        if (confirmDialog.open || shortcutDialog.open) return;
+        const key = Workbench.command(event);
+        if (!key) return;
+        if (key === "?") {
+          event.preventDefault();
+          shortcutDialog.showModal();
+          return;
+        }
+        if (!configPanel.classList.contains("hidden")) return;
+        if (key === "/") {
+          event.preventDefault();
+          switchTab("search");
+          switchSearchMode("search");
+          document.getElementById("qSearch").focus();
+          return;
+        }
+        if (!["s", "j", "k"].includes(key) || state.busy) return;
+        if (detailReturn && !detailReturn.paper) return;
+        if (detailReturn?.paper) {
+          if (key === "s") document.getElementById("drwToggleBasket")?.click();
+          else {
+            const queue = [...document.querySelectorAll("#readerQueue [data-read-index]")];
+            const index = queue.findIndex(btn => btn.getAttribute("aria-current") === "page");
+            if (index >= 0) queue[index + (key === "j" ? 1 : -1)]?.click();
+          }
+          return;
+        }
+        const rows = [...document.querySelectorAll(`#tab-${state.activeTab} .paper-card`)]
+          .filter(row => row.getClientRects().length && row.querySelector(".paper-title button"));
+        const index = rows.indexOf(document.activeElement?.closest?.(".paper-card"));
+        if (key === "s") {
+          rows[index]?.querySelector(".basket-toggle-btn")?.click();
+          return;
+        }
+        if (!rows.length) return;
+        event.preventDefault();
+        const next = index < 0 ? (key === "j" ? 0 : rows.length - 1)
+          : Math.min(rows.length - 1, Math.max(0, index + (key === "j" ? 1 : -1)));
+        rows[next].querySelector(".paper-title button").focus();
+      });
+
+      function clearHistorySearch() {
+        historyGeneration++;
+        historyMatches.innerHTML = "";
+        historyMatches.classList.add("hidden");
+        historyClear.classList.add("hidden");
+        document.getElementById("runsListContainer").classList.remove("hidden");
+      }
+      historyQuery.addEventListener("input", clearHistorySearch);
+      historyQuery.addEventListener("keydown", event => {
+        if (event.isComposing || event.keyCode === 229) return;
+        if (event.key === "Enter") {
+          event.preventDefault();
+          if (!event.repeat) historySubmit.click();
+          return;
+        }
+        if (event.key !== "Escape") return;
+        clearHistorySearch();
+        historyQuery.value = "";
+      });
+      historyClear.addEventListener("click", () => {
+        historyQuery.value = "";
+        clearHistorySearch();
+        historyQuery.focus();
+      });
+      async function searchLocalHistory(offset) {
+        const query = historyQuery.value.trim();
+        if (!query) {
+          historyQuery.focus();
+          return;
+        }
+        if (state.busy) return;
+        const generation = ++historyGeneration;
+        const { history } = await callTool("manage_runs", { operation: "search", query, offset }, "正在查找本地文献…", historySubmit);
+        if (generation !== historyGeneration || state.activeTab !== "runs") return;
+        historyMatches.classList.remove("hidden");
+        historyClear.classList.remove("hidden");
+        document.getElementById("runsListContainer").classList.add("hidden");
+        historyMatches.innerHTML = `<p class="parse-meta">${history.total ? `匹配 ${history.total} 篇文献` : "没有匹配的文献，试试更短的词或清除检索。"}</p>` +
+          history.items.map((item, i) => `<button class="history-row no-time" data-hit="${i}"><span><strong>${esc(item.title)}</strong>
+          <small>${esc([item.year, ...item.tags, item.note].filter(Boolean).join(" · "))}</small></span>${icon("chevron-down")}</button>`).join("") +
+          `<div class="task-items">${offset ? '<button class="btn" id="earlierHits">上一页</button>' : ""}
+          ${offset + history.items.length < history.total ? '<button class="btn" id="laterHits">下一页</button>' : ""}</div>`;
+        onAction(historyMatches.querySelector("#earlierHits"), "click", () => searchLocalHistory(offset - 30));
+        onAction(historyMatches.querySelector("#laterHits"), "click", () => searchLocalHistory(offset + 30));
+        historyMatches.querySelectorAll("[data-hit]").forEach(btn => onAction(btn, "click", async () => {
+          const hit = history.items[Number(btn.dataset.hit)];
+          const result = await callTool("manage_runs", { operation: "load", runId: hit.runId }, "正在打开论文…", btn);
+          if (generation !== historyGeneration || state.activeTab !== "runs" || !btn.isConnected) return;
+          const paper = result.activeRun?.papers?.find(p => p.paper_key === hit.key);
+          if (paper) inspectPaper(paper);
+          else showBanner("该批次已变化，请重新查找。", "info");
+        }));
+      }
+      onAction(historySubmit, "click", () => searchLocalHistory(0));
+
+      function inlinePreview(jobId) {
+        return `<button class="btn excerpt-btn" data-job="${esc(jobId)}" aria-expanded="false">快速预览</button>`;
+      }
+      function bindPreviews(container) {
+        container.querySelectorAll(".excerpt-btn").forEach(btn => onAction(btn, "click", async () => {
+          const parent = btn.closest(".parse-record, .reader-page");
+          const existing = parent.querySelector(".document-excerpt:not(.note)");
+          if (existing) {
+            existing.remove();
+            btn.textContent = "快速预览";
+            btn.setAttribute("aria-expanded", "false");
+            return;
+          }
+          const result = await callTool("manage_doc2md", { action: "excerpt", jobId: btn.dataset.job }, "正在读取本地解析稿…", btn);
+          if (!btn.isConnected || !result?.excerpt) return;
+          const { markdown, figures, truncated } = result.excerpt;
+          const excerpt = document.createElement("div");
+          excerpt.className = "document-excerpt";
+          excerpt.innerHTML = markdown.split(/\r?\n/).map(line => /^#{1,6}\s/.test(line)
+            ? `<strong>${esc(line.replace(/^#+\s+/, ""))}</strong>` : esc(line)).join("\n");
+          if (truncated) excerpt.append("\n… 仅显示开头片段");
+          figures.forEach((src, i) => {
+            if (!/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(src)) return;
+            const image = document.createElement("img");
+            image.src = src;
+            image.alt = `解析稿插图 ${i + 1}`;
+            excerpt.append(image);
+          });
+          btn.closest(".task-items").after(excerpt);
+          btn.textContent = "收起预览";
+          btn.setAttribute("aria-expanded", "true");
+        }));
+      }
+
+      onAction(document.getElementById("copyDiagnostics"), "click", async () => {
+        const status = state.panelData?.configStatus;
+        const report = {
+          version: SANMU_VERSION,
+          environment: {
+            embedded: window.parent !== window,
+            python: !!status?.python_runtime?.configured,
+            katex: !!status?.katex_validator?.configured,
+            zotero: !!status?.zotero_local?.online
+          },
+          requests: recentRequests.slice()
+        };
+        await copyTextToClipboard(JSON.stringify(report, null, 2));
+        showBanner("已复制脱敏诊断，仅含版本、环境状态和最近 20 次请求的名称、结果与耗时。", "success");
+      });
+
       // === src/panel/js/16-events-search.js ===
       // =========================================================================
       // 5. Event Listeners for Forms & Actions
@@ -9994,6 +10506,7 @@ SOFTWARE.
       });
 
       onAction(saveConfigButton, "click", async ({ currentTarget }) => {
+        /** @type {Record<string, string>} */
         const fields = {};
         for (const { input, field, saved, secret } of configFields) {
           if (input.value === saved) continue;

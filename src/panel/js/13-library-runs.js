@@ -92,6 +92,8 @@
         document.getElementById("btnClearAllRuns").classList.toggle("hidden", count > 0);
       }
       function setRunsManaging(open) {
+        document.getElementById("historySearch").classList.toggle("hidden", open);
+        if (open) { clearHistorySearch(); historyQuery.value = ""; }
         manageRuns.setAttribute("aria-expanded", String(open));
         manageRuns.textContent = open ? "完成" : "管理";
         document.getElementById("historyTools").classList.toggle("hidden", !open);
@@ -109,8 +111,7 @@
       });
 
       function runTime(run) {
-        if (Number.isFinite(run?.mtimeMs)) return run.mtimeMs;
-        return Date.parse(run?.timestamp || "") || 0;
+        return Date.parse(run.createdAt || "") || 0;
       }
 
       function renderRunsManager(data) {
@@ -138,7 +139,7 @@
           const heading = date !== lastDate ? `<h3 class="run-date">${date}</h3>` : "";
           lastDate = date;
           const current = data.activeRun?.runId === run.runId ? '<span class="run-current">当前</span>' : "";
-          const count = run.paperCount ?? run.resultCount ?? run.count ?? (run.action === "fetch_pdf" ? 1 : 0);
+          const count = run.count;
           const note = run.humanSubtitle || `${count} 条结果`;
           const timeHtml = time ? `<time>${timeFormatter.format(time)}</time>` : "";
           const rowCls = time ? "history-row" : "history-row no-time";

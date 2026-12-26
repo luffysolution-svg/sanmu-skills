@@ -2,32 +2,7 @@
         return `<svg class="ui-icon" aria-hidden="true"><use href="#ui-${name}"/></svg>`;
       }
 
-      function paperByline(paper, interactive = false) {
-        const authors = paper.authors || [];
-        const names = authors.slice(0, 5).map((a, idx) => interactive
-          ? `<button type="button" class="author-chip" data-paper-key="${esc(paper.paper_key)}" data-author-idx="${idx}" title="查找 ${esc(a.name)} 的代表作">${esc(a.name)}</button>`
-          : esc(a.name));
-        if (authors.length > names.length) return names.join(", ") + ` 等 ${authors.length} 位作者`;
-        return names.join(", ");
-      }
-
-      function paperFacts(paper) {
-        const vr = paper.venue_rank || {};
-        const badges = (vr.badges || []).map(b => String(b).replace(/^🏆\s*/, ""));
-        const rank = badges.filter(b => /^(JCR|IF|CCF)\b/.test(b));
-        if (!rank.length && badges[0]) rank.push(badges[0]);
-        return [safeJournalStr(paper), paper.year, ...rank,
-          paper.citation_count != null && `被引 ${paper.citation_count}`]
-          .filter(Boolean).map(v => `<span>${esc(v)}</span>`).join("");
-      }
-
-      function paperNotices(p) {
-        const notices = [];
-        if (p.handoff_stage === "excluded") notices.push("已排除");
-        if (p.comment_corrections?.length) notices.push("存在撤稿或勘误记录");
-        if (p.venue_rank?.warning) notices.push(`期刊预警 · ${p.venue_rank.warning}`);
-        return notices.length ? `<span class="paper-warning">${esc(notices.join("，"))}</span>` : "";
-      }
+      const { paperByline, paperFacts, paperNotices } = PaperView;
 
       function actionGroup(name, actions) {
         if (!actions.trim()) return "";
@@ -111,6 +86,7 @@
           <article class="paper-card ${isExcluded && state.resultFilter !== "excluded" ? "excluded-card" : ""}" data-paper-key="${key}">
             <div class="paper-meta">
               ${paperFacts(p)}${paperNotices(p)}
+              ${state.panelData?.evidenceMap?.[p.paper_key]?.readingNote ? "<span>已有精读笔记</span>" : ""}
               ${diff ? `<span title="${esc((p.diff_fields || []).join(", "))}">${esc(diff)}</span>` : ""}
               ${selectable ? `<label class="paper-choice" onclick="event.stopPropagation()">
                 <input type="checkbox" class="paper-select-chk" data-paper-key="${key}" aria-label="选择论文 ${title}" ${state.selectedPapers.has(p.paper_key) ? "checked" : ""}>

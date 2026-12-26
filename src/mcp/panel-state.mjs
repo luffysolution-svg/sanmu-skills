@@ -1,3 +1,4 @@
+import { runSummary } from "../shared/panel-model.mjs";
 import { basename, join } from "node:path";
 import { getEffectiveConfig } from "./config.mjs";
 import { listRecentDoc2mdJobs } from "./doc2md-jobs.mjs";
@@ -14,7 +15,7 @@ async function getFullPanelState(activeRunId = null) {
   const state = loadState();
   const eff = getEffectiveConfig();
   const enrichCtx = createEnrichContext(state, eff.settings.resolvedExportDir);
-  const recentRuns = listRecentRuns(35);
+  const recentRuns = listRecentRuns(35).map(runSummary);
   const targetRunId = activeRunId || (state.lastRunId === undefined ? legacyMainRun(recentRuns) : state.lastRunId);
 
   let activeBundle = null;
@@ -59,7 +60,7 @@ async function getFullPanelState(activeRunId = null) {
       action: r.action,
       modeLabel: r.modeLabel,
       humanTitle: r.humanTitle,
-      count: r.paperCount || r.resultCount || 0
+      count: r.count
     }));
   if (activeBundle && !navHistory.some((h) => h.runId === activeBundle.runId)) {
     const curMeta = runById.get(activeBundle.runId);
@@ -69,7 +70,7 @@ async function getFullPanelState(activeRunId = null) {
         action: curMeta.action,
         modeLabel: curMeta.modeLabel,
         humanTitle: curMeta.humanTitle,
-        count: curMeta.paperCount || curMeta.resultCount || 0
+        count: curMeta.count
       });
     }
   }
@@ -79,6 +80,7 @@ async function getFullPanelState(activeRunId = null) {
     if (!ev || typeof ev !== "object") continue;
     const enr = ev.enriched;
     slimEvidenceMap[k] = {
+      ...(ev.readingNote ? { readingNote: ev.readingNote } : {}),
       ...(ev.stage ? { stage: ev.stage } : {}),
       ...(ev.basis ? { basis: ev.basis } : {}),
       ...(ev.reason ? { reason: ev.reason } : {}),

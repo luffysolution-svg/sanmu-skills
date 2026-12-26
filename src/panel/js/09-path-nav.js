@@ -57,7 +57,7 @@
           const text = String(origin?.title || run.humanTitle || run.modeLabel || "检索结果");
           const title = /(?:file:\/\/|\b[a-z]:[\\/]|\\\\|\/(?:Users|home)\/|(?:api[_-]?key|token|password)\s*[=:]|(?:sk-|sci-)[\w-]{12})/i.test(text)
             ? "检索记录" : text.replace(/^检索：「(.+)」$/, "$1").replace(/^学者：/, "");
-          const count = run.count ?? (run.paperCount || run.resultCount);
+          const count = run.count;
           nodes.set(id, { title, label, count, source });
           if (!children.has(parent)) children.set(parent, []);
           children.get(parent).push(id);

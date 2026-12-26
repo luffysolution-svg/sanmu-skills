@@ -9,6 +9,7 @@ import { isAbsolutePath } from "./storage.mjs";
 import { TOOLS } from "./tools/registry.mjs";
 import { validateInput, validateToolInput } from "./validation.mjs";
 import { HTML_MIME, PANEL_URI, SURFACE_ID } from "../shared/contracts.mjs";
+import { normalizePanel } from "../shared/panel-model.mjs";
 import { formatMcpErrorEnvelope } from "../shared/errors.mjs";
 
 function buildToolsList() {
@@ -90,7 +91,8 @@ async function handleToolRequest({ id, method, params }) {
       result: {
         ...(out.isError ? { isError: true } : {}),
         content: [{ type: "text", text: out.text || "OK" }],
-        structuredContent: out.structured || {}
+        structuredContent: (out.structured?.recentRuns || out.structured?.doc2mdJobs || out.structured?.activeDoc2mdJob)
+          ? normalizePanel(out.structured) : out.structured || {}
       }
     });
   } catch (err) {

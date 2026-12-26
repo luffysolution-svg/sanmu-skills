@@ -153,6 +153,9 @@ SOFTWARE.
               <svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>
             </summary>
             <div class="config-editor">
+              <label class="field">导航与快捷键语言 / Language
+                <select id="uiLanguage"><option value="zh">中文</option><option value="en">English</option></select>
+              </label>
               <div class="palette-row" role="group" aria-label="界面色系">
                 <button type="button" class="palette-chip" data-palette-choice="warm-paper" aria-pressed="true"><span class="palette-swatch" style="background:#faf9f5;border-color:#35614e"></span>暖纸</button>
                 <button type="button" class="palette-chip" data-palette-choice="graphite" aria-pressed="false"><span class="palette-swatch" style="background:#fbfbfa;border-color:#42617b"></span>石墨</button>
@@ -166,6 +169,8 @@ SOFTWARE.
       <div id="apiFields"></div>
       <div class="config-tools">
         <button class="btn config-link" id="btnRunDoctorInCfg" aria-controls="configDoctorReport">环境自检</button>
+        <button class="btn config-link" id="showShortcuts">快捷键</button>
+        <button class="btn config-link" id="copyDiagnostics">复制脱敏诊断</button>
         <span id="pythonStatus" class="hidden">缺少 Python</span>
         <button class="btn config-link" id="btnClearSavedKeys">清空面板密钥</button>
       </div>
@@ -587,11 +592,15 @@ SOFTWARE.
             </button>
           </div>
           <div class="graph-options hidden" id="graphFilters">
+            <label class="graph-filter-row">节点着色
+              <select id="graphColor"><option value="role">关系角色</option><option value="year">发表年份</option><option value="quartile">JCR 分区</option><option value="saved">收藏状态</option></select>
+            </label>
             <div class="graph-filter-row" role="group" aria-label="显示关系">
               <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="cites" checked />引用 <span id="citesCount"></span></label>
               <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="similar" checked />相似 <span id="similarCount"></span></label>
               <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="coauthor" checked />共著 <span id="coauthorCount"></span></label>
             </div>
+            <label class="checkbox-label"><input type="checkbox" id="graphFocus" />只看选中文献及直接关联</label>
             <label class="checkbox-label"><input type="checkbox" id="chkPinDraggedNode" />拖动后固定位置</label>
           </div>
           <div class="graph-options hidden" id="graphLegend">
@@ -600,6 +609,7 @@ SOFTWARE.
             <p>紫色虚环表示桥梁文献，金色虚环表示共被引文献。金色实环表示已存入 Zotero，星标表示已收藏。</p>
             <p>拖动节点调整位置，双击固定或解锁。也可聚焦节点后用方向键选择，按空格固定或解锁，按 Enter 阅读。</p>
           </div>
+          <p class="parse-meta hidden" id="graphHint"></p>
           <div class="graph-workspace">
             <div class="graph-stage" id="graphStageContainer">
               <svg id="graphSvg" viewBox="0 0 720 430" role="group" aria-label="文献节点，方向键选择，Enter 阅读"></svg>
@@ -661,6 +671,11 @@ SOFTWARE.
             <h2>检索历史</h2>
             <button class="btn" id="runsManageToggle" aria-expanded="false" aria-controls="historyTools">管理</button>
           </header>
+          <div class="task-items" id="historySearch" role="search">
+            <input type="text" id="historyQuery" maxlength="256" aria-label="跨批次检索" placeholder="跨批次查标题、DOI、作者、标签或批注" required>
+            <button class="btn exec-btn" id="historySubmit" type="button">查找</button>
+            <button class="btn hidden" id="historyClear" type="button">清除</button>
+          </div>
           <div class="shelf-panel hidden" id="historyTools">
             <div class="task-items">
               <span id="selectedRunsLabel" role="status"></span>
@@ -671,6 +686,7 @@ SOFTWARE.
             </div>
           </div>
         </div>
+        <div id="historyMatches" aria-live="polite" class="hidden"></div>
         <div id="runsListContainer"></div>
       </div>
 
@@ -851,6 +867,12 @@ SOFTWARE.
     </div>
   </div>
 
+  <dialog id="shortcutDialog" aria-labelledby="shortcutTitle">
+    <header class="shelf-heading"><h2 id="shortcutTitle">键盘快捷键</h2>
+      <button type="button" class="btn" id="closeShortcuts">关闭</button>
+    </header>
+    <dl id="shortcutList"></dl>
+  </dialog>
   <dialog id="confirmActionDialog" aria-labelledby="confirmActionTitle" aria-describedby="confirmActionMessage">
     <h3 id="confirmActionTitle"></h3>
     <p id="confirmActionMessage"></p>

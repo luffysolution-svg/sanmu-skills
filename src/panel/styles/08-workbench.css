@@ -1,0 +1,31 @@
+    #historyQuery { flex: 1 1 var(--field-min); min-width: 0; }
+    #historySearch { margin-block: var(--space-3); }
+    #historyMatches .history-row { width: 100%; overflow-wrap: anywhere; }
+    #graphFilters > .checkbox-label { display: flex; }
+    #shortcutDialog {
+      color: var(--text-primary);
+      background: var(--bg-primary);
+      border: 1px solid var(--border-primary);
+      border-radius: var(--radius-lg);
+      width: min(var(--dialog-max), 100% - 2 * var(--gutter));
+      padding: var(--panel-pad);
+    }
+    #shortcutList {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: var(--space-3) var(--space-6);
+    }
+    #shortcutList dd { margin: 0; }
+    .document-excerpt {
+      margin-block: var(--space-2);
+      padding-inline-start: var(--space-3);
+      border-inline-start: 2px solid var(--border-primary);
+      font-family: var(--font-serif);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      overflow: auto;
+      max-height: var(--preview-max);
+      padding-block: var(--space-3);
+      line-height: 1.82;
+    }
+    .document-excerpt img { display: block; max-width: 100%; margin-block: var(--space-3); }

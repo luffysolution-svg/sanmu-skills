@@ -43,9 +43,9 @@ flowchart TD
 | 学术检索、DOI、引文、补搜、下载 | `skills/sanmu-paper-search/scripts/`，`paper_search.py` 分派，`_core` 定义论文记录、批次产物与校验，来源适配器实现请求 | 宿主禁止重写来源规则。浏览器 PDF 认领与网络下载有不同的证据要求 | search 单测、MCP 搜索夹具 |
 | 解析与校验 | `skills/sanmu-doc2md/scripts/`，构建 CLI、来源页、修订和报告 | 保留现有用户输出。公式扫描与 KaTeX 渲染分工 | doc2md 自测、归档冒烟 |
 | 精读与证据 | `skills/sanmu-paper-reader/scripts/`，证据、专题、SI、裁图 CLI | 从文件交接，禁止导入兄弟技能 | reader 单测、依赖 AST |
-| 工具 API | `src/shared/` + `src/mcp/`（25 个无环分层模块），经 `python distribution/build.py sync-bundles` 确定性装配为单文件 `scripts/mcp-server.mjs`；完整包组合 `zotero_library` | 工具名、输入类型、结果、可见性和错误信封是外部契约。单文件产物不依赖 `src/` 目录，构建产物严禁打入 `src/` | `tests/mcp/*.mjs`、MCP 夹具、真实宿主、归档的 24 项工具 |
+| 工具 API | `src/shared/` + `src/mcp/`（27 个无环分层模块），经 `python distribution/build.py sync-bundles` 确定性装配为单文件 `scripts/mcp-server.mjs`；完整包组合 `zotero_library` | 工具名、输入类型、结果、可见性和错误信封是外部契约。单文件产物不依赖 `src/` 目录，构建产物严禁打入 `src/` | `tests/mcp/*.mjs`、MCP 夹具、真实宿主、归档的 24 项工具 |
 | 身份与通信 | DSH 的 apply/客户端、浏览器 `startPanelServer`、Pi `session_start`、各宿主清单 | 宿主策略、浏览器同源会话和 Zotero 本机写授权互不替代。模型上下文一次消费，拒绝后不重放写入 | harnesses、隔离真实 DSH |
-| 页面与视觉 | `src/panel/`（`template.html`、`styles/00..06-*.css`、`js/01..17-*.js`）共享 `src/shared/contracts.mjs`，经 `sync-bundles` 装配为单文件 `assets/panel.html`。先读 [DESIGN.md](../../DESIGN.md) | 保持独立离线 HTML 单文件分发。宿主只处理挂载与桥接，界面不直读插件数据目录；禁止全局 DOM 补丁与原生 `confirm()` | 面板行为测试、`check_design.py`、`check_layout.py`、`check_visual_regression.py`、[截图记录](workbench/README.md) |
+| 页面与视觉 | `src/panel/`（`template.html`、`styles/`、`js/`、`modules/`）共享 `src/shared/contracts.mjs` 与 `src/shared/panel-model.mjs`，经 `sync-bundles` 装配为单文件 `assets/panel.html`。先读 [DESIGN.md](../../DESIGN.md) | 保持独立离线 HTML 单文件分发。宿主只处理挂载与桥接，界面不直读插件数据目录；禁止全局 DOM 补丁与原生 `confirm()` | 面板行为测试、`check_design.py`、`check_layout.py`、`check_visual_regression.py`、[截图记录](workbench/README.md) |
 | 构建与发布 | `distribution/manifest.json` 定版本与渠道，`distribution/assemble.py` 装配单文件，`distribution/build.py` 校验及打包，`distribution/deepseek/generate_index.py` 固定提交 | 不复制私有目录，不将 `src/` 纳入归档。根包与独立壳的包名不同，SkillHub 与 WorkBuddy 的文件和头部约束不同 | `tests/architecture/check_architecture.py`、分发测试、校验和、解压验证 |
 
 ## 状态所有权与数据流
@@ -59,6 +59,13 @@ flowchart TD
 | 面板暂态与局部渲染 | `state` 管理活动页、选中项、关键词、摘要展开、草稿、图谱视角及 `renderStats` 切片签名；`detailReturn` 保存返回位置 | `updatePanelData` 按切片签名仅重绘变更视图；抽象展开与全选复选框原位更新。RPC 队列、计时器、观察器和动画由页面关闭逻辑回收 |
 | 文档任务 | MCP 通过每任务锁、心跳租约 `.job-lease.json` 与跨进程预览登记 `.preview-servers.json` 协调多进程任务与崩溃自动核销。Python 管理 OCR 工作目录、校验报告、缓存与成品 | UI 只轮询、发命令和展示进度。存活租约跨进程阻止并发重建/删除；过期死进程任务自动标记 `failed`/`interrupted` 并保留恢复能力 |
 | 诊断、重试与观测 | `src/shared/errors.mjs`（`SanmuError`）统一结构化错误类别同时保留 `execution_failed` 兼容信封。来源 Client 保存审计，RequestBudget 约束尝试和等待 | 保留部分成功和各来源计费语义。stdout 只传协议，诊断及错误做脱敏，不能把真实凭证放入测试快照 |
+
+### 新增边界
+
+- `src/shared/panel-model.mjs` 归一化历史与解析记录。`src/panel/modules/paper-view.mjs` 按显式导入调用评分函数，负责题录、URL、筛选与排序。`workbench.mjs` 管理着色、快捷键判定和双语词表。三者使用 JSDoc 严格类型检查。装配器按依赖顺序封装模块并冻结导出，编号脚本继续处理 DOM 和共享状态。`check_panel_bindings.py` 把编号脚本放在同一个临时函数内，对照实际 ES 模块检查名称、参数和状态访问。临时函数的 document 参数保留动态类型，具体 DOM 类型与交互由浏览器测试覆盖。
+- `src/mcp/history-index.mjs` 以文件签名复用题录缓存，查询时合并最新 evidenceMap。`src/mcp/document-preview.mjs` 只读取已完成任务记录的主文档和该输出目录内的本地插图。
+- `_sciverse_transport.py` 和 `_ai4scholar_transport.py` 承担凭证与传输，三个 `*_records.py` 承担题录归一化，原适配器保留导入接口。`markdown_figures.py` 承担源文件对齐、原图与表格处理。
+- 根目录及 ZCode 各自保留两份运行产物。Git 属性标记生成文件供评审折叠。遇到产物冲突时先解决源文件，重新运行 `sync-bundles` 后检查四个文件，避免手选单侧版本。
 
 ## 重复实现、技术选型与并行约束
 

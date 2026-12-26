@@ -7,6 +7,7 @@ import { getEffectiveConfig } from "./config.mjs";
 import { pythonFailure, runPython } from "./python-runner.mjs";
 import { DOC2MD_JOBS_DIR, prepareDocumentRuntime, resolveDoc2mdScriptsDir, resolveKatexNodeModules, resolvePythonRuntime } from "./runtime-context.mjs";
 import { assertReadablePath, isProcessAlive, isWithin, openFileInSystem, readJsonSafe, resolveWorkspacePath, withFileLockSync, writeJsonSafe } from "./storage.mjs";
+import { progressSummary } from "../shared/panel-model.mjs";
 import { ERROR_CODES, SanmuError } from "../shared/errors.mjs";
 
 const activeDoc2mdJobs = new Set();
@@ -182,7 +183,7 @@ function readDoc2mdLiveProgress(jobDir, baseProgress = {}) {
   if (!jobJson && !statusList) return baseProgress;
   const totalFiles = Array.isArray(jobJson?.files) ? jobJson.files.length : baseProgress.totalFiles || 1;
   let doneFiles = baseProgress.doneFiles || 0;
-  let extractedPages = baseProgress.extractedPages || 0;
+  let extractedPages = progressSummary(baseProgress).extractedPages ?? 0;
   let totalPages =
     (Array.isArray(jobJson?.files) ? jobJson.files.reduce((acc, f) => acc + (Number(f?.pages) || 0), 0) : 0) ||
     baseProgress.totalPages ||

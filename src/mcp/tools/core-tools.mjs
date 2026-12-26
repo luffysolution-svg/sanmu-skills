@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
 import { basename, extname, join, resolve } from "node:path";
 import { ensureSaveDir, savePanelConfig } from "../config.mjs";
+import { searchHistory } from "../history-index.mjs";
 import { completeRun, getFullPanelState } from "../panel-state.mjs";
 import { makeRunId, pythonFailure, runPython, runSearchBundle } from "../python-runner.mjs";
 import { summarizeRunForModel } from "../runs.mjs";
@@ -95,13 +96,15 @@ const CORE_TOOLS = [
   {
     name: "save_config",
     description:
-      "在插件私有数据区保存或更新 API 凭证（OpenAlex、Semantic Scholar、Exa、Serper、Polite Pool 邮箱）及默认保存/导出路径配置，保存后无需重启立即生效。",
+      "按工作区保存外观偏好，或在插件私有数据区保存或更新 API 凭证（OpenAlex、Semantic Scholar、Exa、Serper、Polite Pool 邮箱）及默认保存/导出路径配置，保存后无需重启立即生效。",
     visibility: ["app"],
     inputSchema: {
       $schema: "http://json-schema.org/draft-07/schema#",
       type: "object",
       properties: {
         ...Object.fromEntries(Array.from(CHANNEL_BY_FIELD.keys(), field => [field, { type: "string" }])),
+        uiPalette: { type: "string", enum: ["warm-paper", "graphite", "slate", "pine"] },
+        uiLanguage: { type: "string", enum: ["zh", "en"] },
         zoteroUrl: { type: "string" },
         exportSubdir: { type: "string" },
         doc2mdSubdir: { type: "string" },
@@ -112,6 +115,9 @@ const CORE_TOOLS = [
     },
     execute: async (input) => {
       savePanelConfig(input || {});
+      if (Object.keys(input).length && Object.keys(input).every(key => ["uiPalette", "uiLanguage"].includes(key))) {
+        return { text: "外观偏好已保存。", structured: { appearance: input } };
+      }
       invalidateZoteroProbeCache();
       const panelState = await getFullPanelState();
       return {
@@ -123,7 +129,7 @@ const CORE_TOOLS = [
   {
     name: "manage_runs",
     description:
-      "管理与操作历史检索批次：支持切换查看指定批次（load）、删除指定历史记录（delete）、一键清空全部历史记录（clear_all）、多批次合并去重（merge）以及前后批次增量对比（diff）。",
+      "管理与操作历史检索批次：支持按标题、DOI、作者、标签或批注跨全部本地批次查找（search），切换查看指定批次（load）、删除指定历史记录（delete）、一键清空全部历史记录（clear_all）、多批次合并去重（merge）以及前后批次增量对比（diff）。",
     visibility: ["model", "app"],
     inputSchema: {
       $schema: "http://json-schema.org/draft-07/schema#",
@@ -131,9 +137,11 @@ const CORE_TOOLS = [
       properties: {
         operation: {
           type: "string",
-          enum: ["load", "delete", "clear_all", "merge", "diff"],
+          enum: ["search", "load", "delete", "clear_all", "merge", "diff"],
           default: "load"
         },
+        query: { type: "string", description: "search 时必填，空格分隔多个关键词" },
+        offset: { type: "integer", minimum: 0 },
         runId: { type: "string", description: "当 operation=load / delete 时的批次 ID" },
         runIds: {
           type: "array",
@@ -148,6 +156,10 @@ const CORE_TOOLS = [
     },
     execute: async (input) => {
       const op = input.operation || "load";
+      if (op === "search") {
+        const history = searchHistory(input.query, input.offset);
+        return { text: "本地历史匹配 " + history.total + " 篇。", structured: { history } };
+      }
       if (op === "load") {
         if (input.runId) {
           resolveRunDir(input.runId);

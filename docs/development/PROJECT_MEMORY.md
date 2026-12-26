@@ -4,7 +4,7 @@
 
 ## 一、项目范围
 
-三项独立技能负责文献检索、文档转换与证据精读。完整插件另提供统一 CLI、24 个 MCP 工具和离线工作台。宿主按实际注册名称发现工具，DSH 的 `mcp__sanmu-paper-search__` 是其原生前缀。
+三项独立技能负责文献检索、文档转换与证据精读。完整插件另提供统一 CLI、24 个 MCP 工具和离线工作台。工作台可用 `?` 查看快捷键。跨批次检索、预览边界、诊断及手动探活见[维护说明](WORKBENCH_OPERATIONS.md)。宿主按实际注册名称发现工具，DSH 的 `mcp__sanmu-paper-search__` 是其原生前缀。
 
 - **本机维护入口**：`E:\开发\sanmu-skills`。隔离开发使用此仓库的 Git worktree。知识库和用户目录不再维护副克隆。运行时使用包内相对路径，保留宿主的标准技能安装位置。
 - **本地资料**：迁移前的检索记录、配置、发布回执及调研证据保存在已排除的 `.local/`，禁止提交或打包。`dist/` 仅存可重新生成的构建和验证产物。
@@ -17,7 +17,7 @@
 .
 ├── src/                        # [单源] 模块化源码（仅仓库维护，不打入发布归档）
 │   ├── shared/                 # MCP 与面板共享契约（contracts.mjs）与统一错误模型（errors.mjs）
-│   ├── mcp/                    # 25 个无环分层 ES 模块（含 tools/ 注册层）
+│   ├── mcp/                    # 27 个无环分层 ES 模块（含 tools/ 注册层）
 │   └── panel/                  # 工作台 HTML 模板、编号 CSS 切片与编号 JS 切片
 ├── skills/                     # [单源] 三项技能标准源码（业务逻辑与 Python 核心）
 │   ├── sanmu-doc2md/           # OCR、文档切片、LaTeX 校验与 KaTeX 预览
@@ -113,6 +113,10 @@
 ```bash
 # 1. 静态分发、架构守卫与元数据检查
 python distribution/build.py check
+python distribution/check_npm.py
+npm exec --yes --package=typescript@5.9.3 -- tsc -p tsconfig.panel.json
+python tests/architecture/check_panel_bindings.py
+ruff check skills --select F821,F822,F823
 python tests/architecture/check_architecture.py
 python -B -m unittest discover -s tests/architecture -v
 
@@ -136,6 +140,7 @@ python tests/zcode-paper-search/check_design.py
 python tests/zcode-paper-search/check_layout.py
 python tests/zcode-paper-search/check_visual_regression.py --metrics dist/layout/metrics.json
 python tests/zcode-paper-search/check_reader.py --out dist/layout/reader
+python tests/zcode-paper-search/check_workbench.py
 ```
 
 ### 4. 正式构建打包

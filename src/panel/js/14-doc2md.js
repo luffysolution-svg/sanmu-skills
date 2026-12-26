@@ -257,7 +257,7 @@
           if (res?.isError || sc?.error || !isPanelState(sc) || !Array.isArray(sc.doc2mdJobs)) {
             return scheduleDoc2mdPolling(jobs, true);
           }
-          const nextJobs = sc.doc2mdJobs;
+          const nextJobs = sc.doc2mdJobs.map(PaperModel.jobSummary);
           if (!nextJobs.some(j => j.status === "running")) return updatePanelData(sc, true);
           if (state.panelData) {
             state.panelData.doc2mdJobs = nextJobs;
@@ -302,7 +302,7 @@
           const failed = j.status === "failed";
           const resume = failed && (j.ocrEngine === "mineru" || j.progress?.canResume);
           const total = Number(j.progress?.totalPages);
-          const rawExtracted = j.progress?.extractedPages ?? j.progress?.currentPage;
+          const rawExtracted = j.progress?.extractedPages;
           const extracted = Number(rawExtracted);
           const measured = running && total > 0 && Number.isFinite(total) && Number.isFinite(extracted);
           const count = measured ? Math.max(0, Math.min(total, extracted)) : 0;
@@ -312,7 +312,7 @@
             ? phase.replace(/\d+\s*\/\s*\d+\s*页/, pages) : [phase, pages].filter(Boolean).join(" · ");
           const time = String(j.completedAt || j.updatedAt || j.createdAt || "").slice(0, 16).replace("T", " ");
           const info = [modeMap[j.mode] || j.mode, engineMap[j.ocrEngine] || j.ocrEngine, time].filter(Boolean);
-          const displayTitle = j.title || j.sourceName || (j.input?.pdfPath ? String(j.input.pdfPath).replace(/^.*[/\\]/, "") : "") || j.jobId;
+          const displayTitle = j.title;
           const warnings = Array.isArray(st.warnings) ? st.warnings : [];
           const review = [
             st.mathPassed === false && `公式校验异常 ${st.mathErrors || 1} 处`,
@@ -332,6 +332,7 @@
               ${measured ? `<progress aria-label="已提取 ${count} / ${total} 页" max="${total}" value="${count}"></progress>` : ""}
               ${review.length ? `<div class="parse-meta review">${esc(review.join("，"))}</div>` : ""}
               <div class="parse-job-actions task-items">
+                ${done && st.primaryMarkdownPath ? inlinePreview(j.jobId) : ""}
                 ${done && st.primaryMarkdownPath ? `<button type="button" class="btn doc2md-view-md-btn" data-path="${esc(st.primaryMarkdownPath)}">打开 Markdown</button>` : ""}
                 ${resume ? `<button type="button" class="btn doc2md-resume-btn exec-btn" data-job-id="${id}">继续原批次</button>` : ""}
                 ${draft || (failed && !resume) ? rebuild : ""}
@@ -359,6 +360,7 @@
             </article>
           `;
         }).join("");
+        bindPreviews(container);
         if (focusRow) {
           const row = [...container.querySelectorAll(".parse-record")].find(el => el.dataset.jobId === focusRow.dataset.jobId);
           const action = row?.querySelectorAll("summary, button")[focusIndex];

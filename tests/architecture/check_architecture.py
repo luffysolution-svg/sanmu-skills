@@ -177,6 +177,7 @@ def check_module_size_budgets(errors: list[str]) -> None:
 
     check_glob("src/shared/*.mjs", MAX_LINES_SHARED_MJS)
     check_glob("src/mcp/**/*.mjs", MAX_LINES_MCP_MJS)
+    check_glob("src/panel/modules/*.mjs", MAX_LINES_PANEL_JS)
     check_glob("src/panel/styles/*.css", MAX_LINES_PANEL_CSS, require_numbered=True)
     check_glob("src/panel/js/*.js", MAX_LINES_PANEL_JS, require_numbered=True)
 
@@ -221,7 +222,7 @@ def check_contract_parity(errors: list[str]) -> None:
 
 
 def check_forbidden_patterns(errors: list[str]) -> None:
-    for js_file in sorted((ROOT / "src/panel/js").glob("*.js")):
+    for js_file in sorted([*(ROOT / "src/panel/js").glob("*.js"), *(ROOT / "src/panel/modules").glob("*.mjs")]):
         text = js_file.read_text(encoding="utf-8")
         rel = _rel(js_file)
         if re.search(r'\bdocument\.getElementById\s*=', text):

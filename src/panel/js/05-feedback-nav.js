@@ -1,13 +1,7 @@
       // =========================================================================
       // 2. UI Helpers, Banner & View Navigation
       // =========================================================================
-      function esc(str) {
-        return String(str ?? "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
+      const { esc } = PaperView;
 
       let bannerTimer;
       const banner = document.getElementById("bannerBox");
@@ -193,10 +187,27 @@
 
       document.getElementById("btnBackToList").addEventListener("click", closeDetailView);
       window.addEventListener("keydown", (e) => {
-        if (confirmDialog.open || e.isComposing || e.defaultPrevented) return;
+        if (confirmDialog.open || shortcutDialog.open || e.isComposing || e.defaultPrevented) return;
+        if (e.key === "Escape") {
+          const layer = document.activeElement?.closest?.("details[open]");
+          if (layer && !layer.closest("#configPanel")) {
+            layer.open = false;
+            layer.querySelector("summary")?.focus();
+            e.preventDefault();
+            return;
+          }
+        }
         if (e.key === "Escape" && !document.getElementById("configPanel").classList.contains("hidden")) {
           setConfigOpen(false);
           return;
+        }
+        if (e.key === "Escape") {
+          const preview = document.querySelector("#detailBody .reader-page:not(.hidden) .excerpt-btn[aria-expanded=true]");
+          if (detailReturn && preview) {
+            preview.click();
+            preview.focus();
+            return;
+          }
         }
         if (e.key === "Escape" && !document.getElementById("detailViewContainer").classList.contains("hidden")) {
           closeDetailView();

@@ -79,6 +79,7 @@
       });
 
       onAction(saveConfigButton, "click", async ({ currentTarget }) => {
+        /** @type {Record<string, string>} */
         const fields = {};
         for (const { input, field, saved, secret } of configFields) {
           if (input.value === saved) continue;

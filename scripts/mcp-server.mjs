@@ -4,7 +4,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { constants as fsConstants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, constants as fsConstants, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, delimiter as pathDelimiter, dirname, extname, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -727,6 +727,11 @@ const __mod_src_shared_contracts = (() => {
 
   // Each service owns its status key, save_config argument, aliases, env names,
   // UI editor metadata, and official portal URL.
+  /**
+   * @typedef {{id:string, key:string, field:string, fields:string[], env:string[], label:string,
+   *   description:string, url:string, channel?:string, isEmail?:boolean, stripSpaces?:boolean, credential?:string}} ConfigField
+   * @type {{title:string, items:ConfigField[]}[]}
+   */
   const CONFIG_GROUPS = [
     {
       title: "文献检索",
@@ -946,6 +951,83 @@ const __mod_src_shared_errors = (() => {
     return error;
   }
   return { ERROR_CODES, SanmuError, formatMcpErrorEnvelope };
+})();
+
+// === module: src/shared/panel-model.mjs ===
+const __mod_src_shared_panel_model = (() => {
+  // @ts-check
+  /** @typedef {{paperCount?:number, resultCount?:number, count?:number, action?:string, createdAt?:string|number, timestamp?:string|number, mtimeMs?:number}} Run */
+  /** @typedef {{jobId:string, title?:string, sourceName?:string, input?:{pdfPath?:string}, progress?:{currentPage?:number,extractedPages?:number,totalPages?:number}}} Job */
+  /** @typedef {{index?:number, year?:number, citation_count?:number, venue_rank?:{badges?:string[],cas_up?:string,jcr?:string,ccf?:string,is_top_tier?:boolean,warning?:boolean|string,summary?:string,if?:number}}} Paper */
+
+  /** @param {unknown} value */
+  function countValue(value) {
+    if (typeof value === "string" && /^\d+$/.test(value)) value = Number(value);
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+  }
+
+  /** @param {Run} run */
+  function runSummary(run) {
+    const count = countValue(run.paperCount) ?? countValue(run.resultCount) ?? countValue(run.count)
+      ?? (run.action === "fetch_pdf" ? 1 : 0);
+    let time = 0;
+    for (const raw of [run.createdAt, run.timestamp, run.mtimeMs]) {
+      const ms = typeof raw === "number" ? raw : Date.parse(raw || "");
+      if (Number.isFinite(ms) && ms > 0 && ms <= 8640000000000000) { time = ms; break; }
+    }
+    return { ...run, count, createdAt: time ? new Date(time).toISOString() : null };
+  }
+
+  /** @param {NonNullable<Job["progress"]>} progress */
+  function progressSummary(progress) {
+    const extractedPages = countValue(progress.extractedPages) ?? countValue(progress.currentPage);
+    return { ...progress, extractedPages, totalPages: countValue(progress.totalPages) };
+  }
+
+  /** @param {Job} job */
+  function jobSummary(job) {
+    const title = [job.title, job.sourceName, String(job.input?.pdfPath || "").split(/[/\\]/).pop(), job.jobId]
+      .find(v => typeof v === "string" && v.trim()) || "文档";
+    const progress = job.progress;
+    if (!progress) return { ...job, title };
+    return { ...job, title, progress: progressSummary(progress) };
+  }
+
+  /** @param {{recentRuns?:Run[],doc2mdJobs?:Job[],activeDoc2mdJob?:Job}} data */
+  function normalizePanel(data) {
+    return {
+      ...data,
+      ...(Array.isArray(data.recentRuns) ? { recentRuns: data.recentRuns.map(runSummary) } : {}),
+      ...(Array.isArray(data.doc2mdJobs) ? { doc2mdJobs: data.doc2mdJobs.map(jobSummary) } : {}),
+      ...(data.activeDoc2mdJob ? { activeDoc2mdJob: jobSummary(data.activeDoc2mdJob) } : {})
+    };
+  }
+
+  /** @param {Paper} p */
+  function computePaperRecommendScore(p) {
+    if (!p) return -999;
+    let score = 0;
+    const idx = Math.max(1, Number(p.index) || 1);
+    score += Math.max(0, 18 - (idx - 1) * 0.8);
+    const vr = p.venue_rank || {};
+    const badgesStr = [...(vr.badges || []), vr.cas_up || "", vr.jcr || "", vr.ccf ? `CCF ${vr.ccf}` : ""].join(" ");
+    if (vr.is_top_tier) score += 35;
+    if (/1区|TOP/i.test(badgesStr)) score += 20;
+    else if (/Q1|CCF[\s-]*A/i.test(badgesStr)) score += 14;
+    if (vr.warning) score -= 40;
+    const ifVal = Number(vr.if);
+    if (Number.isFinite(ifVal) && ifVal > 0) {
+      score += Math.min(30, ifVal * 1.1);
+    }
+    const cites = Math.max(0, Number(p.citation_count) || 0);
+    score += Math.log10(cites + 1) * 14;
+    const yr = Number(p.year) || 0;
+    if (yr >= 2000 && yr <= 2030) {
+      score += Math.max(0, (yr - 2015) * 1.4);
+    }
+    return score;
+  }
+  return { runSummary, progressSummary, jobSummary, normalizePanel, computePaperRecommendScore };
 })();
 
 // === module: src/mcp/storage.mjs ===
@@ -1276,6 +1358,13 @@ const __mod_src_mcp_config = (() => {
   const { CONFIG_PATH, DOC2MD_JOBS_DIR, EASYSCHOLAR_CACHE_PATH, OFFICIAL_ZOTERO_KEYS_PATH, RUNS_DIR, ZOTERO_KEYS_PATH, readUserConfigFromEnv, requestScope, resolveDoc2mdScriptsDir, resolveEnvPath, resolveKatexNodeModules, resolvePythonRuntime, workspaceRoot } = __mod_src_mcp_runtime_context;
   const { readJsonSafe, readStoredObject, resolveOutputDir, withFileLockSync, writeJsonSafe } = __mod_src_mcp_storage;
   const { API_PORTAL_URLS, CHANNELS, CHANNEL_BY_FIELD, SECRET_ENV_NAMES, cleanSecretInput, maskCredentialValue } = __mod_src_shared_contracts;
+  // Host data directories differ. Only non-secret appearance preferences cross hosts.
+  function appearancePath() {
+    const root = resolve(workspaceRoot());
+    const id = createHash("sha256").update(process.platform === "win32" ? root.toLowerCase() : root).digest("hex");
+    return join(process.env.SANMU_PREFERENCES_DIR || join(homedir(), ".sanmu", "appearance"), id + ".json");
+  }
+
   function loadPanelConfig() {
     // Defaults are applied after inheritance so an absent panel setting does not hide userConfig.
     return readStoredObject(CONFIG_PATH);
@@ -1283,6 +1372,17 @@ const __mod_src_mcp_config = (() => {
 
 
   function savePanelConfig(patch) {
+    if (patch?.uiPalette !== undefined || patch?.uiLanguage !== undefined) {
+      const path = appearancePath();
+      withFileLockSync(path, () => {
+        const current = readStoredObject(path);
+        writeJsonSafe(path, { uiPalette: patch.uiPalette ?? current.uiPalette, uiLanguage: patch.uiLanguage ?? current.uiLanguage });
+      });
+      patch = { ...patch };
+      delete patch.uiPalette;
+      delete patch.uiLanguage;
+      if (!Object.keys(patch).length) return loadPanelConfig();
+    }
     return withFileLockSync(CONFIG_PATH, () => {
       const current = loadPanelConfig();
       const next = { ...current };
@@ -1428,6 +1528,7 @@ const __mod_src_mcp_config = (() => {
 
   function getEffectiveConfig() {
     const cfg = loadPanelConfig();
+    const appearance = readJsonSafe(appearancePath(), {}) || {};
     let zoteroUrl = "http://127.0.0.1:23119";
     try {
       zoteroUrl = validateZoteroUrl(
@@ -1465,6 +1566,8 @@ const __mod_src_mcp_config = (() => {
         europepmc_public_access: { configured: true, source: "public" }
       },
       settings: {
+        uiPalette: ["warm-paper", "graphite", "slate", "pine"].includes(appearance.uiPalette) ? appearance.uiPalette : null,
+        uiLanguage: appearance.uiLanguage === "en" ? "en" : "zh",
         politeEmail: cfg.politeEmail || "",
         politeEmailConfigured: channels.polite_email.configured,
         politeEmailSource: channels.polite_email.source,
@@ -1619,6 +1722,69 @@ const __mod_src_mcp_state = (() => {
     return recentRuns.find(run => run.runId !== skipId && !["failed", "error", "unknown"].includes(run.status))?.runId ?? null;
   }
   return { legacyMainRun, loadState, projectRunLineage, pruneRunLineage, recordMainRunNavigation, recordRunLineage, sanitizeLineageOrigin, updateStateTransaction };
+})();
+
+// === module: src/mcp/history-index.mjs ===
+const __mod_src_mcp_history_index = (() => {
+  const { computePaperKey } = __mod_src_mcp_paper_identity;
+  const { RUNS_DIR } = __mod_src_mcp_runtime_context;
+  const { loadState } = __mod_src_mcp_state;
+  const { fileStatSignature, isWithin, readJsonSafe, resolveRunDir } = __mod_src_mcp_storage;
+  // Only cache compact records. Join annotations from current state at query time.
+  const batches = new Map();
+  function fold(value) {
+    return String(value).normalize("NFKC").toLowerCase();
+  }
+
+  function indexBatch(id) {
+    const root = realpathSync(resolveRunDir(id));
+    const path = join(root, "papers.json");
+    if (!existsSync(path) || !isWithin(root, realpathSync(path))) return [];
+    const sig = fileStatSignature(path);
+    if (batches.get(id)?.sig === sig) return batches.get(id).rows;
+    const papers = readJsonSafe(path, []);
+    if (!Array.isArray(papers)) return [];
+    const rows = [];
+    for (const paper of papers) {
+      if (!paper?.title || typeof paper.title !== "string") continue;
+      const key = paper.paper_key || computePaperKey(paper);
+      const authors = Array.isArray(paper.authors) ? paper.authors.map(a => a?.name || "").join(" ") : "";
+      const doi = paper.identifiers?.doi?.[0] || "";
+      rows.push({ key, title: paper.title, year: paper.year, runId: id,
+        terms: fold([paper.title, authors, doi, paper.year].join(" ")),
+        tags: paper.user_tags, note: paper.user_note });
+    }
+    batches.set(id, { sig, rows });
+    return rows;
+  }
+
+  function searchHistory(query, offset = 0) {
+    if (!query?.trim() || query.length > 256) throw new Error("请输入 1 至 256 字的检索词。");
+    const words = fold(query).trim().split(/\s+/);
+    const evidence = loadState().evidenceMap || {};
+    const ids = new Set(existsSync(RUNS_DIR) ? readdirSync(RUNS_DIR, { withFileTypes: true })
+      .filter(e => e.isDirectory() && !e.name.startsWith(".")).map(e => e.name).sort().reverse() : []);
+    for (const id of batches.keys()) if (!ids.has(id)) batches.delete(id);
+    const matches = new Map();
+    for (const id of ids) {
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(id)) continue;
+      let rows;
+      try { rows = indexBatch(id); } catch { continue; } // Another host may remove a batch.
+      for (const row of rows) {
+        if (matches.has(row.key)) continue;
+        const ev = evidence[row.key] || {};
+        const tags = ev.user_tags ?? row.tags;
+        const note = ev.user_note ?? row.note;
+        const text = row.terms + " " + fold([tags, note, ev.readingNote].join(" "));
+        if (words.every(word => text.includes(word))) {
+          const { title, key, year, runId } = row;
+          matches.set(key, { title, key, year, runId, tags: Array.isArray(tags) ? tags : [], note: String(note || "").slice(0, 120) });
+        }
+      }
+    }
+    return { total: matches.size, offset, items: [...matches.values()].slice(offset, offset + 30) };
+  }
+  return { searchHistory };
 })();
 
 // === module: src/mcp/pdf-store.mjs ===
@@ -2125,12 +2291,16 @@ const __mod_src_mcp_validation = (() => {
         requiredText("query");
       }
     }
+    if (name === "manage_runs" && input.operation === "search") requiredText("query");
     if (name === "save_config") {
       if (input.zoteroUrl?.trim()) validateZoteroUrl(input.zoteroUrl.trim());
       if (input.clearKeys?.some((key) => !CHANNEL_BY_FIELD.has(key))) throw new Error("clearKeys 只允许清空 API Key 或联系邮箱。");
       if (input.defaultSources?.some((source) => !["openalex", "semantic-scholar", "crossref"].includes(source))) throw new Error("defaultSources 含无效来源。");
     }
     if (name === "manage_basket") {
+      if (input.readingNote !== undefined && (input.action !== "update_evidence" || input.readingNote.length > 4000)) {
+        throw new Error("精读笔记仅支持 update_evidence，最多 4000 字。");
+      }
       const isBatchAdd = input.action === "add" && Array.isArray(input.papers) && input.papers.length > 0;
       if (!isBatchAdd && ["add", "save_to_zotero", "enrich_abstract"].includes(input.action) && (!input.paper || typeof input.paper.title !== "string" || !input.paper.title.trim())) throw new Error("请提供有标题的论文数据。");
       if (["remove", "update_evidence", "set_note_tags"].includes(input.action)) {
@@ -2218,7 +2388,7 @@ const __mod_src_mcp_validation = (() => {
     }
     if (name === "manage_doc2md") {
       const act = input.action || "status";
-      if (["resume", "rebuild", "delete"].includes(act)) {
+      if (["excerpt", "resume", "rebuild", "delete"].includes(act)) {
         requiredText("jobId");
       }
       if (["validate", "preview"].includes(act) && !input.jobId?.trim() && !input.outDir?.trim()) {
@@ -2235,6 +2405,7 @@ const __mod_src_mcp_doc2md_jobs = (() => {
   const { pythonFailure, runPython } = __mod_src_mcp_python_runner;
   const { DOC2MD_JOBS_DIR, prepareDocumentRuntime, resolveDoc2mdScriptsDir, resolveKatexNodeModules, resolvePythonRuntime } = __mod_src_mcp_runtime_context;
   const { assertReadablePath, isProcessAlive, isWithin, openFileInSystem, readJsonSafe, resolveWorkspacePath, withFileLockSync, writeJsonSafe } = __mod_src_mcp_storage;
+  const { progressSummary } = __mod_src_shared_panel_model;
   const { ERROR_CODES, SanmuError } = __mod_src_shared_errors;
   const activeDoc2mdJobs = new Set();
   const activePreviewServers = new Map();
@@ -2409,7 +2580,7 @@ const __mod_src_mcp_doc2md_jobs = (() => {
     if (!jobJson && !statusList) return baseProgress;
     const totalFiles = Array.isArray(jobJson?.files) ? jobJson.files.length : baseProgress.totalFiles || 1;
     let doneFiles = baseProgress.doneFiles || 0;
-    let extractedPages = baseProgress.extractedPages || 0;
+    let extractedPages = progressSummary(baseProgress).extractedPages ?? 0;
     let totalPages =
       (Array.isArray(jobJson?.files) ? jobJson.files.reduce((acc, f) => acc + (Number(f?.pages) || 0), 0) : 0) ||
       baseProgress.totalPages ||
@@ -4679,6 +4850,53 @@ const __mod_src_mcp_doc2md_files = (() => {
   return { formatZoteroBasenameJs, inspectLocalDocumentFile, listZoteroPdfItems, pickSystemPath, sanitizeDoc2mdTitle };
 })();
 
+// === module: src/mcp/document-preview.mjs ===
+const __mod_src_mcp_document_preview = (() => {
+  const { loadDoc2mdJob } = __mod_src_mcp_doc2md_jobs;
+  const { assertReadablePath, isWithin } = __mod_src_mcp_storage;
+  // Only the recorded job output and its local raster figures are eligible.
+  function previewDocument(jobId) {
+    const job = loadDoc2mdJob(jobId);
+    const path = job?.stats?.primaryMarkdownPath;
+    if (job?.status !== "completed" || !job.outDir || !path) throw new Error("该任务暂无可预览的解析稿。");
+    const root = realpathSync(job.outDir);
+    const file = realpathSync(path);
+    if (!isWithin(root, file) || extname(file).toLowerCase() !== ".md" || !statSync(file).isFile()) {
+      throw new Error("无法预览该解析稿。");
+    }
+    assertReadablePath(file);
+    const buffer = Buffer.alloc(24576);
+    const fd = openSync(file, "r");
+    let size;
+    try { size = readSync(fd, buffer); } finally { closeSync(fd); }
+    const markdown = buffer.toString("utf8", 0, size);
+    const figures = [];
+    const links = markdown.matchAll(/!\[[^\]\n]*\]\(([^)\n]+)\)|!\[\[([^\]|\n]+)(?:\|[^\]\n]*)?\]\]/g);
+    let attempts = 0;
+    for (const match of links) {
+      if (++attempts > 16 || figures.length >= 2) break;
+      try {
+        const ref = decodeURIComponent((match[1] || match[2]).trim().replace(/^<|>$/g, ""));
+        if (/^(?:[\\/]|[a-z]+:)/i.test(ref) || !/\.(?:png|jpe?g)$/i.test(ref)) continue;
+        const candidate = resolve(dirname(file), ref);
+        if (!isWithin(root, candidate)) continue;
+        const image = realpathSync(candidate);
+        if (!isWithin(root, image)) continue;
+        assertReadablePath(image);
+        const stat = statSync(image);
+        if (!stat.isFile() || stat.size > 384 * 1024 || stat.size < 8) continue;
+        const bytes = Buffer.alloc(stat.size);
+        const imgFd = openSync(image, "r");
+        try { readSync(imgFd, bytes); } finally { closeSync(imgFd); }
+        const mime = bytes.readUInt32BE(0) === 0x89504e47 ? "png" : bytes.readUInt16BE(0) === 0xffd8 ? "jpeg" : null;
+        if (mime) figures.push("data:image/" + mime + ";base64," + bytes.toString("base64"));
+      } catch { /* Missing or unavailable images do not prevent reading the text. */ }
+    }
+    return { markdown, figures, truncated: statSync(file).size > size };
+  }
+  return { previewDocument };
+})();
+
 // === module: src/mcp/graph.mjs ===
 const __mod_src_mcp_graph = (() => {
   const { computePaperKey, normalizeGraphNodeId } = __mod_src_mcp_paper_identity;
@@ -5110,6 +5328,7 @@ const __mod_src_mcp_runs = (() => {
   const { computePaperKey, countNormalizedResults, normalizeAffiliationsList, normalizeGraphNodeId, samePaperIdentity } = __mod_src_mcp_paper_identity;
   const { createEnrichContext, enrichPapersList, normalizeRawResults } = __mod_src_mcp_papers_enrichment;
   const { recoverRunTransaction } = __mod_src_mcp_python_runner;
+  const { runSummary } = __mod_src_shared_panel_model;
   const { RUNS_DIR } = __mod_src_mcp_runtime_context;
   const { legacyMainRun, loadState, recordMainRunNavigation, recordRunLineage, updateStateTransaction } = __mod_src_mcp_state;
   const { fileStatSignature, isWithin, readJsonSafe, resolveRunDir } = __mod_src_mcp_storage;
@@ -5521,9 +5740,10 @@ const __mod_src_mcp_runs = (() => {
       }
       const runJson = readJsonSafe(join(dir, "run.json"), null);
       const acqJson = readJsonSafe(join(dir, "acquisition.json"), null);
-      const papers = readJsonSafe(join(dir, "papers.json"), []);
+      const papers = readJsonSafe(join(dir, "papers.json"), null);
       const resultsRaw = readJsonSafe(join(dir, "results.json"), null);
-      const paperCount = Array.isArray(papers) ? papers.length : 0;
+      const legacy = runSummary(runJson || {});
+      const paperCount = Array.isArray(papers) ? papers.length : resultsRaw ? 0 : legacy.count;
       const resultCount = countNormalizedResults(resultsRaw);
       const cmd = runJson?.command || runJson?.action || (acqJson ? "fetch_pdf" : "search");
       const human = formatRunHumanSummary(runJson, acqJson, paperCount, resultCount);
@@ -5531,7 +5751,7 @@ const __mod_src_mcp_runs = (() => {
         runId: name,
         runDir: dir,
         mtimeMs,
-        timestamp: runJson?.created_at || runJson?.timestamp || acqJson?.retrieved_at || new Date(mtimeMs).toISOString(),
+        timestamp: runJson?.created_at || legacy.createdAt || acqJson?.retrieved_at || new Date(mtimeMs).toISOString(),
         action: cmd,
         modeLabel: human.modeLabel,
         humanTitle: human.title,
@@ -6212,6 +6432,7 @@ const __mod_src_mcp_doc2md_runner = (() => {
 
 // === module: src/mcp/panel-state.mjs ===
 const __mod_src_mcp_panel_state = (() => {
+  const { runSummary } = __mod_src_shared_panel_model;
   const { getEffectiveConfig } = __mod_src_mcp_config;
   const { listRecentDoc2mdJobs } = __mod_src_mcp_doc2md_jobs;
   const { buildRelationshipGraph } = __mod_src_mcp_graph;
@@ -6226,7 +6447,7 @@ const __mod_src_mcp_panel_state = (() => {
     const state = loadState();
     const eff = getEffectiveConfig();
     const enrichCtx = createEnrichContext(state, eff.settings.resolvedExportDir);
-    const recentRuns = listRecentRuns(35);
+    const recentRuns = listRecentRuns(35).map(runSummary);
     const targetRunId = activeRunId || (state.lastRunId === undefined ? legacyMainRun(recentRuns) : state.lastRunId);
 
     let activeBundle = null;
@@ -6271,7 +6492,7 @@ const __mod_src_mcp_panel_state = (() => {
         action: r.action,
         modeLabel: r.modeLabel,
         humanTitle: r.humanTitle,
-        count: r.paperCount || r.resultCount || 0
+        count: r.count
       }));
     if (activeBundle && !navHistory.some((h) => h.runId === activeBundle.runId)) {
       const curMeta = runById.get(activeBundle.runId);
@@ -6281,7 +6502,7 @@ const __mod_src_mcp_panel_state = (() => {
           action: curMeta.action,
           modeLabel: curMeta.modeLabel,
           humanTitle: curMeta.humanTitle,
-          count: curMeta.paperCount || curMeta.resultCount || 0
+          count: curMeta.count
         });
       }
     }
@@ -6291,6 +6512,7 @@ const __mod_src_mcp_panel_state = (() => {
       if (!ev || typeof ev !== "object") continue;
       const enr = ev.enriched;
       slimEvidenceMap[k] = {
+        ...(ev.readingNote ? { readingNote: ev.readingNote } : {}),
         ...(ev.stage ? { stage: ev.stage } : {}),
         ...(ev.basis ? { basis: ev.basis } : {}),
         ...(ev.reason ? { reason: ev.reason } : {}),
@@ -6904,6 +7126,7 @@ const __mod_src_mcp_actions = (() => {
 // === module: src/mcp/tools/core-tools.mjs ===
 const __mod_src_mcp_tools_core_tools = (() => {
   const { ensureSaveDir, savePanelConfig } = __mod_src_mcp_config;
+  const { searchHistory } = __mod_src_mcp_history_index;
   const { completeRun, getFullPanelState } = __mod_src_mcp_panel_state;
   const { makeRunId, pythonFailure, runPython, runSearchBundle } = __mod_src_mcp_python_runner;
   const { summarizeRunForModel } = __mod_src_mcp_runs;
@@ -6997,13 +7220,15 @@ const __mod_src_mcp_tools_core_tools = (() => {
     {
       name: "save_config",
       description:
-        "在插件私有数据区保存或更新 API 凭证（OpenAlex、Semantic Scholar、Exa、Serper、Polite Pool 邮箱）及默认保存/导出路径配置，保存后无需重启立即生效。",
+        "按工作区保存外观偏好，或在插件私有数据区保存或更新 API 凭证（OpenAlex、Semantic Scholar、Exa、Serper、Polite Pool 邮箱）及默认保存/导出路径配置，保存后无需重启立即生效。",
       visibility: ["app"],
       inputSchema: {
         $schema: "http://json-schema.org/draft-07/schema#",
         type: "object",
         properties: {
           ...Object.fromEntries(Array.from(CHANNEL_BY_FIELD.keys(), field => [field, { type: "string" }])),
+          uiPalette: { type: "string", enum: ["warm-paper", "graphite", "slate", "pine"] },
+          uiLanguage: { type: "string", enum: ["zh", "en"] },
           zoteroUrl: { type: "string" },
           exportSubdir: { type: "string" },
           doc2mdSubdir: { type: "string" },
@@ -7014,6 +7239,9 @@ const __mod_src_mcp_tools_core_tools = (() => {
       },
       execute: async (input) => {
         savePanelConfig(input || {});
+        if (Object.keys(input).length && Object.keys(input).every(key => ["uiPalette", "uiLanguage"].includes(key))) {
+          return { text: "外观偏好已保存。", structured: { appearance: input } };
+        }
         invalidateZoteroProbeCache();
         const panelState = await getFullPanelState();
         return {
@@ -7025,7 +7253,7 @@ const __mod_src_mcp_tools_core_tools = (() => {
     {
       name: "manage_runs",
       description:
-        "管理与操作历史检索批次：支持切换查看指定批次（load）、删除指定历史记录（delete）、一键清空全部历史记录（clear_all）、多批次合并去重（merge）以及前后批次增量对比（diff）。",
+        "管理与操作历史检索批次：支持按标题、DOI、作者、标签或批注跨全部本地批次查找（search），切换查看指定批次（load）、删除指定历史记录（delete）、一键清空全部历史记录（clear_all）、多批次合并去重（merge）以及前后批次增量对比（diff）。",
       visibility: ["model", "app"],
       inputSchema: {
         $schema: "http://json-schema.org/draft-07/schema#",
@@ -7033,9 +7261,11 @@ const __mod_src_mcp_tools_core_tools = (() => {
         properties: {
           operation: {
             type: "string",
-            enum: ["load", "delete", "clear_all", "merge", "diff"],
+            enum: ["search", "load", "delete", "clear_all", "merge", "diff"],
             default: "load"
           },
+          query: { type: "string", description: "search 时必填，空格分隔多个关键词" },
+          offset: { type: "integer", minimum: 0 },
           runId: { type: "string", description: "当 operation=load / delete 时的批次 ID" },
           runIds: {
             type: "array",
@@ -7050,6 +7280,10 @@ const __mod_src_mcp_tools_core_tools = (() => {
       },
       execute: async (input) => {
         const op = input.operation || "load";
+        if (op === "search") {
+          const history = searchHistory(input.query, input.offset);
+          return { text: "本地历史匹配 " + history.total + " 篇。", structured: { history } };
+        }
         if (op === "load") {
           if (input.runId) {
             resolveRunDir(input.runId);
@@ -8739,6 +8973,7 @@ const __mod_src_mcp_tools_basket_tools = (() => {
             items: { type: "string" },
             description: "可选。为该文献保存的课题标签列表（如 ['单原子Ni', '光催化析氢']），存入 Zotero 时自动同步为标签"
           },
+          readingNote: { type: "string", description: "update_evidence 时保存精读笔记 Markdown 摘要，最多 4000 字，空串清除。与个人批注分开保存。" },
           user_note: {
             type: "string",
             description: "可选。为该文献保存的一句话批注或笔记，存入 Zotero 时自动同步创建为子笔记"
@@ -8927,6 +9162,7 @@ const __mod_src_mcp_tools_basket_tools = (() => {
             const prev = latestState.evidenceMap[targetKey] || {};
             latestState.evidenceMap[targetKey] = {
               ...prev,
+              ...(input.readingNote !== undefined ? { readingNote: input.readingNote.trim() } : {}),
               ...(input.stage ? { stage: input.stage } : {}),
               ...(input.basis ? { basis: input.basis } : {}),
               ...(input.reason !== undefined ? { reason: input.reason } : {}),
@@ -8951,6 +9187,7 @@ const __mod_src_mcp_tools_basket_tools = (() => {
 // === module: src/mcp/tools/doc2md-tools.mjs ===
 const __mod_src_mcp_tools_doc2md_tools = (() => {
   const { manageDoc2mdAction, startOrRunDoc2mdJob } = __mod_src_mcp_actions;
+  const { previewDocument } = __mod_src_mcp_document_preview;
   const { listZoteroPdfItems, pickSystemPath } = __mod_src_mcp_doc2md_files;
   const { getFullPanelState } = __mod_src_mcp_panel_state;
   const DOC2MD_TOOLS = [
@@ -9140,7 +9377,7 @@ const __mod_src_mcp_tools_doc2md_tools = (() => {
     {
       name: "manage_doc2md",
       description:
-        "管理文档解析任务与后续操作：支持查询进度 (status)、MinerU 断点续传 (resume，绝不重复新建批次)、修改章节表/修复表后重新装配 (rebuild)、独立执行结构与 KaTeX 公式校验 (validate)、启动/停止本地 KaTeX 渲染预览服务 (preview / stop_preview)、删除任务记录 (delete / clear_all) 及环境自检 (doctor)。",
+        "管理文档解析任务与后续操作：支持按任务读取本地 Markdown 和图片摘要 (excerpt)、查询进度 (status)、MinerU 断点续传 (resume，绝不重复新建批次)、修改章节表/修复表后重新装配 (rebuild)、独立执行结构与 KaTeX 公式校验 (validate)、启动/停止本地 KaTeX 渲染预览服务 (preview / stop_preview)、删除任务记录 (delete / clear_all) 及环境自检 (doctor)。",
       visibility: ["model", "app"],
       inputSchema: {
         $schema: "http://json-schema.org/draft-07/schema#",
@@ -9148,7 +9385,7 @@ const __mod_src_mcp_tools_doc2md_tools = (() => {
         properties: {
           action: {
             type: "string",
-            enum: ["status", "resume", "rebuild", "validate", "preview", "stop_preview", "delete", "clear_all", "doctor"],
+            enum: ["excerpt", "status", "resume", "rebuild", "validate", "preview", "stop_preview", "delete", "clear_all", "doctor"],
             default: "status"
           },
           jobId: { type: "string", description: "目标文档解析任务 ID" },
@@ -9161,6 +9398,9 @@ const __mod_src_mcp_tools_doc2md_tools = (() => {
         }
       },
       execute: async (input) => {
+        if (input.action === "excerpt") {
+          return { text: "已读取解析稿片段。", structured: { excerpt: previewDocument(input.jobId) } };
+        }
         return await manageDoc2mdAction(input || {});
       }
     }
@@ -9217,6 +9457,7 @@ const __mod_src_mcp_protocol = (() => {
   const { TOOLS } = __mod_src_mcp_tools_registry;
   const { validateInput, validateToolInput } = __mod_src_mcp_validation;
   const { HTML_MIME, PANEL_URI, SURFACE_ID } = __mod_src_shared_contracts;
+  const { normalizePanel } = __mod_src_shared_panel_model;
   const { formatMcpErrorEnvelope } = __mod_src_shared_errors;
   function buildToolsList() {
     return TOOLS.map((t) => ({
@@ -9297,7 +9538,8 @@ const __mod_src_mcp_protocol = (() => {
         result: {
           ...(out.isError ? { isError: true } : {}),
           content: [{ type: "text", text: out.text || "OK" }],
-          structuredContent: out.structured || {}
+          structuredContent: (out.structured?.recentRuns || out.structured?.doc2mdJobs || out.structured?.activeDoc2mdJob)
+            ? normalizePanel(out.structured) : out.structured || {}
         }
       });
     } catch (err) {

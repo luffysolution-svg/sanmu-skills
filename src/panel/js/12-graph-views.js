@@ -205,11 +205,42 @@
         });
       }
 
+      const graphFocus = document.getElementById("graphFocus");
+      let focusCenter = null;
+      let focusRun = null;
+      let fullLayout = null;
+      graphFocus.addEventListener("change", () => {
+        focusCenter = graphFocus.checked ? state.graphSelectedNodeId : null;
+        focusRun = state.panelData?.activeRun?.runId;
+        if (focusCenter) fullLayout = new Map(graphSim.nodeById);
+        graphSim.autoFit = true;
+        renderRelationshipGraph(state.panelData);
+      });
+      const graphColor = document.getElementById("graphColor");
+      graphColor.addEventListener("change", () => renderRelationshipGraph(state.panelData));
+
       function renderRelationshipGraph(data) {
+        const legend = Workbench.legend(graphColor.value);
+        document.getElementById("graphRoles").innerHTML = legend.length
+          ? legend.map(({ label, color }) => `<span><i class="legend-dot" style="background:${color}"></i>${label}</span>`).join("")
+          : Object.keys(graphRoles).map(graphRoleLabel).join("");
         const gData = data?.graphData || buildClientFallbackGraph(data);
-        const incomingNodes = gData.nodes || [];
-        const allEdges = gData.edges || [];
+        let incomingNodes = gData.nodes || [];
+        let allEdges = gData.edges || [];
         setTabCount("tabCountGraph", incomingNodes.length);
+        if (focusRun !== data?.activeRun?.runId || !incomingNodes.some(n => n.id === focusCenter)) {
+          focusCenter = null;
+          graphFocus.checked = false;
+        }
+        if (focusCenter) {
+          const keep = new Set([focusCenter]);
+          for (const edge of allEdges) {
+            if (edge.source === focusCenter) keep.add(edge.target);
+            if (edge.target === focusCenter) keep.add(edge.source);
+          }
+          incomingNodes = incomingNodes.filter(n => keep.has(n.id));
+          allEdges = allEdges.filter(e => keep.has(e.source) && keep.has(e.target));
+        }
         document.getElementById("tab-graph").classList.toggle("no-graph", !incomingNodes.length);
         const empty = document.getElementById("graphEmpty");
         empty.innerHTML = incomingNodes.length ? "" : emptyLibrary("network", "暂无关联文献", "检索文献或展开参考文献后，可在这里查看关联。");
@@ -273,11 +304,13 @@
         }
 
         // Preserve existing node positions & velocities so the graph flows continuously without jumping!
-        const prevNodeMap = graphSim.nodeById;
-        const centerId =
+        const prevNodeMap = !focusCenter && fullLayout && focusRun === data?.activeRun?.runId
+          ? new Map([...fullLayout, ...graphSim.nodeById]) : graphSim.nodeById;
+        if (!focusCenter) fullLayout = null;
+        const centerId = focusCenter || (
           gData.centerNodeId && incomingNodes.some((n) => n.id === gData.centerNodeId)
             ? gData.centerNodeId
-            : incomingNodes[0].id;
+            : incomingNodes[0].id);
         graphSim.centerId = centerId;
 
         let addedNewNodes = false;
@@ -361,8 +394,13 @@
           });
         });
 
+        const hint = document.getElementById("graphHint");
+        hint.classList.toggle("hidden", nextEdges.length > 0 && nextNodes.length > 3);
+        hint.textContent = !nextEdges.length && allEdges.length
+          ? "当前筛选隐藏了关系，可在筛选中重新勾选。"
+          : "选择文献，在「扩展图谱」中加入参考文献或施引文献。";
         const filters = document.querySelectorAll(".graph-edge-chk");
-        const filtered = enabledEdgeTypes.size < filters.length;
+        const filtered = !!focusCenter || legend.length > 0 || enabledEdgeTypes.size < filters.length;
         document.getElementById("graphFilterState").textContent = filtered ? "已筛选" : "筛选";
         document.getElementById("graphFilterToggle").classList.toggle("filtered", filtered);
         for (const filter of filters) {
@@ -394,7 +432,9 @@
 
         const nodesDomHtml = nextNodes
           .map((n) => {
-            const fill = graphRole(n.role)[1];
+            const group = legend[Workbench.groupIndex(graphColor.value, n)];
+            n.colorLabel = group?.label;
+            const fill = group?.color || graphRole(n.role)[1];
             const badgeIcon = n.role === "seed" ? "◎" : n.inBasket ? "★" : n.inZotero ? "Z" : "";
             const intelHaloHtml =
               n.isBridgeNode

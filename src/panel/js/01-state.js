@@ -136,17 +136,4 @@
         return document.getElementById("globalZoteroColSelect")?.value || "";
       }
 
-      function safeJournalStr(paper) {
-        if (!paper) return "";
-        if (typeof paper.journal === "string" && paper.journal.trim()) return paper.journal.trim();
-        if (paper.journal && typeof paper.journal === "object" && paper.journal.name) return String(paper.journal.name).trim();
-        if (typeof paper.venue === "string" && paper.venue.trim()) return paper.venue.trim();
-        return "";
-      }
-
-      function safeTldrStr(paper) {
-        if (!paper?.tldr) return "";
-        if (typeof paper.tldr === "string") return paper.tldr.trim();
-        if (typeof paper.tldr === "object" && paper.tldr.text) return String(paper.tldr.text).trim();
-        return "";
-      }
+      const { safeJournalStr, safeTldrStr } = PaperView;

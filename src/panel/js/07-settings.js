@@ -87,6 +87,9 @@
       const configPanel = document.getElementById("configPanel");
       const saveConfigButton = document.getElementById("btnSaveConfig");
       const PALETTE_LABELS = { "warm-paper": "暖纸", graphite: "石墨", slate: "月白", pine: "松烟" };
+      function paletteCacheKey(settings) {
+        return settings?.workspaceRoot ? "sanmu_ui_palette:" + settings.workspaceRoot : "sanmu_ui_palette";
+      }
       function applyUiPalette(choice, persist = true) {
         const key = Object.hasOwn(PALETTE_LABELS, choice) ? choice : "warm-paper";
         if (key === "warm-paper") delete document.documentElement.dataset.palette;
@@ -100,12 +103,15 @@
           btn.setAttribute("aria-pressed", String(btn.dataset.paletteChoice === key));
         });
         if (persist) {
-          try { window.localStorage?.setItem("sanmu_ui_palette", key); } catch {}
+          try { window.localStorage?.setItem(paletteCacheKey(state.panelData?.settings), key); } catch {}
         }
         drawLandscape();
       }
       document.querySelectorAll(".palette-chip").forEach((btn) => {
-        btn.addEventListener("click", () => applyUiPalette(btn.dataset.paletteChoice, true));
+        btn.addEventListener("click", () => {
+          applyUiPalette(btn.dataset.paletteChoice, true);
+          saveAppearance({ uiPalette: btn.dataset.paletteChoice });
+        });
       });
       try {
         const savedPalette = window.localStorage?.getItem("sanmu_ui_palette");
@@ -113,9 +119,9 @@
       } catch {}
       const configFields = [
         ...API_FIELDS.map(item => ({ id: "cfg" + item.id, field: item.field, secret: item.isEmail ? null : item })),
-        { id: "cfgZoteroUrl", field: "zoteroUrl" },
-        { id: "globalSaveDirInput", field: "exportSubdir" },
-        { id: "cfgDoc2mdSubdirInput", field: "doc2mdSubdir" }
+        { id: "cfgZoteroUrl", field: "zoteroUrl", secret: null },
+        { id: "globalSaveDirInput", field: "exportSubdir", secret: null },
+        { id: "cfgDoc2mdSubdirInput", field: "doc2mdSubdir", secret: null }
       ].map(({ id, field, secret }) => {
         const input = document.getElementById(id);
         return { input, field, secret, saved: input.value, row: input.closest(".config-item") };

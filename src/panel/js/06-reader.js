@@ -1,30 +1,7 @@
       // =========================================================================
       // 3. In-Panel Detail Views (Paper / Raw Serper Item / File)
       // =========================================================================
-      // Earlier runs can lack normalized candidates. The row, filters, details and
-      // batch actions must agree on which HTTPS links can be offered as PDFs.
-      function paperPdfUrls(paper) {
-        if (!paper) return [];
-        const urls = [paper.primary_pdf_url, ...(paper.candidate_pdf_urls || [])];
-        const arxiv = paper.identifiers?.arxiv?.[0];
-        if (arxiv) urls.push(`https://arxiv.org/pdf/${String(arxiv).replace(/\.pdf$/i, "")}.pdf`);
-        if (paper.pdfUrl) urls.push(paper.pdfUrl);
-        for (const { url } of paper.oa_locations || []) {
-          if (url && !/(doi\.org|pubmed\.ncbi\.nlm\.nih\.gov|doaj\.org)\//i.test(url) &&
-              (/\.pdf(\?.*)?$/i.test(url) || /\/(pdf|pdfdirect|articlepdf|article-pdf|bitstreams)\//i.test(url))) {
-            urls.push(url);
-          }
-        }
-        for (const link of paper.clickable_links || []) {
-          if (link.isDirectPdf || link.kind === "pdf") urls.push(link.url);
-        }
-        return [...new Set(urls.map(url => safeWebUrl(url, true)).filter(Boolean))];
-      }
-
-      function hasDeepReadFiles(paper) {
-        return Boolean(paper.doc2md_out_dir || paper.local_pdf_path || paper.epmc_saved_dir ||
-          paper.sciverse_saved_dir || paper.epmc_suppl_files?.length || paper.sciverse_figure_files?.length);
-      }
+      const { paperPdfUrls, hasDeepReadFiles } = PaperView;
 
       function renderReadingList(paper) {
         const queue = document.getElementById("readerQueue");
@@ -139,6 +116,7 @@
         ].filter(([, path]) => path).map(([kind, path, buttons]) =>
           `<div class="source-row"><div>${kind}<code>${esc(path)}</code></div><div class="task-items">${buttons}</div></div>`).join("");
         const abstract = String(paper.abstract || "").trim();
+        const note = state.panelData?.evidenceMap?.[paper.paper_key]?.readingNote;
         const pages = [["read", "摘要"], ["related", "引文与作者"], ["files", "全文与解析"], ["record", "题录与批注"]];
         const html = `
           <div class="paper-meta">${paperFacts(paper)}${paperNotices(paper)}</div>
@@ -181,6 +159,11 @@
                 </details>`).join("")}` : "<p>未提供作者信息。</p>"}
           </section>
           <section class="reader-page" id="reader-files">
+            <div class="task-items">
+              <span class="parse-meta">${paper.local_pdf_path ? "PDF 已下载" : "无本地 PDF"} · ${paper.doc2md_md_path ? "已解析" : "未关联解析稿"} · ${note ? "已有精读笔记" : "未关联精读笔记"}</span>
+              ${paper.doc2md_job_id && paper.doc2md_md_path ? inlinePreview(paper.doc2md_job_id) : ""}
+            </div>
+            ${note ? `<details><summary>精读笔记摘要</summary><div class="document-excerpt note">${esc(note)}</div></details>` : ""}
             ${actionGroup("获取全文", fileActions)}
             ${actionGroup("Zotero", libraryActions)}
             ${actionGroup("解析与精读", analysisActions)}
@@ -214,6 +197,7 @@
           const stillReading = () => detailReturn && mount === container.querySelector("#drwInlineRelatedMount");
           const refreshDetail = (updated) => { if (stillReading()) inspectPaper(updated); };
           renderReadingList(paper);
+          bindPreviews(container);
           const changeSection = (next, focus = false) => {
             if (detailReturn.section !== next) stopLookup();
             detailReturn.section = next;

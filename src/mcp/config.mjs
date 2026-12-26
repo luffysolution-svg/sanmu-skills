@@ -1,9 +1,17 @@
+import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter as pathDelimiter, join } from "node:path";
+import { delimiter as pathDelimiter, join, resolve } from "node:path";
 import { CONFIG_PATH, DOC2MD_JOBS_DIR, EASYSCHOLAR_CACHE_PATH, OFFICIAL_ZOTERO_KEYS_PATH, RUNS_DIR, ZOTERO_KEYS_PATH, readUserConfigFromEnv, requestScope, resolveDoc2mdScriptsDir, resolveEnvPath, resolveKatexNodeModules, resolvePythonRuntime, workspaceRoot } from "./runtime-context.mjs";
 import { readJsonSafe, readStoredObject, resolveOutputDir, withFileLockSync, writeJsonSafe } from "./storage.mjs";
 import { API_PORTAL_URLS, CHANNELS, CHANNEL_BY_FIELD, SECRET_ENV_NAMES, cleanSecretInput, maskCredentialValue } from "../shared/contracts.mjs";
+
+// Host data directories differ. Only non-secret appearance preferences cross hosts.
+function appearancePath() {
+  const root = resolve(workspaceRoot());
+  const id = createHash("sha256").update(process.platform === "win32" ? root.toLowerCase() : root).digest("hex");
+  return join(process.env.SANMU_PREFERENCES_DIR || join(homedir(), ".sanmu", "appearance"), id + ".json");
+}
 
 function loadPanelConfig() {
   // Defaults are applied after inheritance so an absent panel setting does not hide userConfig.
@@ -12,6 +20,17 @@ function loadPanelConfig() {
 
 
 function savePanelConfig(patch) {
+  if (patch?.uiPalette !== undefined || patch?.uiLanguage !== undefined) {
+    const path = appearancePath();
+    withFileLockSync(path, () => {
+      const current = readStoredObject(path);
+      writeJsonSafe(path, { uiPalette: patch.uiPalette ?? current.uiPalette, uiLanguage: patch.uiLanguage ?? current.uiLanguage });
+    });
+    patch = { ...patch };
+    delete patch.uiPalette;
+    delete patch.uiLanguage;
+    if (!Object.keys(patch).length) return loadPanelConfig();
+  }
   return withFileLockSync(CONFIG_PATH, () => {
     const current = loadPanelConfig();
     const next = { ...current };
@@ -157,6 +176,7 @@ function applyChannelConfig(cfg, childEnv) {
 
 function getEffectiveConfig() {
   const cfg = loadPanelConfig();
+  const appearance = readJsonSafe(appearancePath(), {}) || {};
   let zoteroUrl = "http://127.0.0.1:23119";
   try {
     zoteroUrl = validateZoteroUrl(
@@ -194,6 +214,8 @@ function getEffectiveConfig() {
       europepmc_public_access: { configured: true, source: "public" }
     },
     settings: {
+      uiPalette: ["warm-paper", "graphite", "slate", "pine"].includes(appearance.uiPalette) ? appearance.uiPalette : null,
+      uiLanguage: appearance.uiLanguage === "en" ? "en" : "zh",
       politeEmail: cfg.politeEmail || "",
       politeEmailConfigured: channels.polite_email.configured,
       politeEmailSource: channels.polite_email.source,

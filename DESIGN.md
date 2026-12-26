@@ -85,7 +85,7 @@
 
 | 用途 | 单一来源和试排值 | 适用范围 |
 | --- | --- | --- |
-| 颜色 | 默认 **暖纸松烟**（浅色 `--paper-bg` `#FAF9F5`、`--paper-surface` `#F2F0E9`、`--paper-elevated` `#FFFFFF`、`--paper-ink` `#2B2A27`、`--paper-ink-muted` `#646057`、`--accent` `#35614E`、`--seal` `#B65A3E`；深色暖炭 `--paper-bg` `#1F1E1C`、`--paper-surface` `#272623`、`--paper-ink` `#E4E0D8`、`--accent` `#8DC0A6`、`--seal` `#D89077`） | 放弃刺眼纯白/纯黑与高饱和钴蓝。设置提供 `暖纸 / 石墨 / 月白 / 松烟` 四套低饱和护眼色板（持久化于 `localStorage`）。焦点仅在 `:focus-visible` 呈现克制的 `--focus-ring` 柔和光环，指针点击不出现粗蓝框。成功、警告、错误与图谱角色统一使用低饱和编校语义色。宿主 `--color-*` 优先；DSH 浅色三层同白时自动剥离重复两层，保持主输入区与纸面层次清晰 |
+| 颜色 | 默认 **暖纸松烟**（浅色 `--paper-bg` `#FAF9F5`、`--paper-surface` `#F2F0E9`、`--paper-elevated` `#FFFFFF`、`--paper-ink` `#2B2A27`、`--paper-ink-muted` `#646057`、`--accent` `#35614E`、`--seal` `#B65A3E`；深色暖炭 `--paper-bg` `#1F1E1C`、`--paper-surface` `#272623`、`--paper-ink` `#E4E0D8`、`--accent` `#8DC0A6`、`--seal` `#D89077`） | 放弃刺眼纯白/纯黑与高饱和钴蓝。设置提供 `暖纸 / 石墨 / 月白 / 松烟` 四套低饱和护眼色板（按工作区保存于用户外观配置，`localStorage` 兼容旧选择）。焦点仅在 `:focus-visible` 呈现克制的 `--focus-ring` 柔和光环，指针点击不出现粗蓝框。成功、警告、错误与图谱角色统一使用低饱和编校语义色。宿主 `--color-*` 优先；DSH 浅色三层同白时自动剥离重复两层，保持主输入区与纸面层次清晰 |
 | 字体 | `--font-sans` Geist、Inter、系统字体与中文字体回退，`--font-serif` Source Serif 4 / Newsreader / Noto Serif SC，`--font-mono` SF Mono、JetBrains Mono 及系统等宽字体 | 内嵌 @fontsource-variable/geist 6.0.0 拉丁可变字重 100–900，WOFF2 原文件 28,384 字节，[上游及 OFL 1.1](https://github.com/vercel/geist-font)，许可在 HTML 内。DSH 指定字体时优先用宿主值。年份与计数使用等宽数字 |
 | 层级 | `--type-caption/meta/body/reading/input/heading/title/display` 依次 12、13、14、15、16、16、18、23 | 计数、元信息、正文、摘要、输入、分组、论文列表标题和阅读标题。正文 400，操作 500，标题 600。阅读正文上限 72ch、行高 1.82，列表摘要行高 1.68。内容可换行 |
 | 主栅格 | `--rail` 188、`--column-gap` 32、`--reading-max` 760、`--content-max` 1040 | 主视图整体居中，图谱可用更宽工作区，文献切换区 `--index-size` 280，与正文相隔 40。窄窗悬浮导航上限 `--nav-max` 640，七等列；桌面 `>= 1024px` 转为无框透明左栏与发丝右分隔线 |
@@ -96,6 +96,14 @@
 | 限高与反馈 | `--query-max` 148、`--preview-max` 360、`--toast-max` 360、`--dialog-max` 560、`--canvas-min/max` 14rem / 32rem | 长检索词、文件片段、非阻塞提示（3px 左侧语义条 + 液态玻璃）、不透明确认对话框和图谱。引文请求在 300ms 后显示等待状态，1 秒更新一次耗时。停止等待只解除本地请求与显示，远程已派发任务可能继续，稍后查看历史。路径关系通过 `state.runLineage` 持久化 |
 | 材质与动效 | `--glass-fill/popover/edge/rim/active/shadow`、`--motion` 170ms、`--motion-slow` 260ms、`--ease` `cubic-bezier(0.22, 0.82, 0.28, 1)`，透镜阻尼时间 52ms | 常规状态淡入和 3px 位移，按下缩放 .98。悬浮玻璃层支持模糊 20–22px 与饱和度增强，透镜有交互才重绘。无 WebGL2、上下文丢失或减少动态时保留 CSS 选中态。减少透明度或强制色下悬浮层退回实底，桌面左栏保持无框透明。正文和图标在 DOM 保持可选、可读，取消闲置循环 |
 | 图标与组件 | `.ui-icon` 18、描线 1.5，按下区域独立。Lucide 静态子集 1.96.0 | 保留项目已许可的 SVG。额外库与 React 运行时不适用于离线 iframe。复用原生 popover、details、dialog、progress 与现有通知栏。保留按钮可访问名称，不能只依赖颜色或鼠标悬停 |
+
+## 跨批次阅读与键盘操作
+
+沿用上表 [Fluent 2 Layout 的 Responsive design / Reflow](https://fluent2.microsoft.design/layout) 与项目已有断点。历史搜索是原生输入框与按钮，使用 `--field-min` 和 `.task-items` 换行，避免在禁用表单提交的宿主里触发导航。按标题、作者、DOI、标签或批注反查时，结果从本地批次读取，点选后进入原论文。清除检索恢复批次列表。
+
+阅读器「全文与解析」沿用 `.parse-meta`、`.task-items` 和 `--preview-max`，只在明确点击后读 Markdown 片段和图片。个人批注与精读摘要分开。图谱在「筛选」内设置角色、年份、JCR 分区、收藏状态和一跳邻域，沿用已有图例颜色、可访问名称和图谱选中状态。无边时在画布上方提示如何扩展。
+
+在结果或收藏列表用 `j`、`k` 聚焦标题，`Enter` 使用标题按钮原生行为，`s` 切换收藏。阅读器内 `j`、`k` 切换队列。`/` 回到主题检索，`?` 打开原生 dialog，`Esc` 关闭弹层、预览或详情。可编辑区域、输入法合成期间和带修饰键的输入保留给宿主或控件。弹层宽度使用 `--dialog-max`。
 
 ## 变更与验收
 

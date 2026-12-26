@@ -42,12 +42,16 @@ function validateToolInput(name, input) {
       requiredText("query");
     }
   }
+  if (name === "manage_runs" && input.operation === "search") requiredText("query");
   if (name === "save_config") {
     if (input.zoteroUrl?.trim()) validateZoteroUrl(input.zoteroUrl.trim());
     if (input.clearKeys?.some((key) => !CHANNEL_BY_FIELD.has(key))) throw new Error("clearKeys 只允许清空 API Key 或联系邮箱。");
     if (input.defaultSources?.some((source) => !["openalex", "semantic-scholar", "crossref"].includes(source))) throw new Error("defaultSources 含无效来源。");
   }
   if (name === "manage_basket") {
+    if (input.readingNote !== undefined && (input.action !== "update_evidence" || input.readingNote.length > 4000)) {
+      throw new Error("精读笔记仅支持 update_evidence，最多 4000 字。");
+    }
     const isBatchAdd = input.action === "add" && Array.isArray(input.papers) && input.papers.length > 0;
     if (!isBatchAdd && ["add", "save_to_zotero", "enrich_abstract"].includes(input.action) && (!input.paper || typeof input.paper.title !== "string" || !input.paper.title.trim())) throw new Error("请提供有标题的论文数据。");
     if (["remove", "update_evidence", "set_note_tags"].includes(input.action)) {
@@ -135,7 +139,7 @@ function validateToolInput(name, input) {
   }
   if (name === "manage_doc2md") {
     const act = input.action || "status";
-    if (["resume", "rebuild", "delete"].includes(act)) {
+    if (["excerpt", "resume", "rebuild", "delete"].includes(act)) {
       requiredText("jobId");
     }
     if (["validate", "preview"].includes(act) && !input.jobId?.trim() && !input.outDir?.trim()) {

@@ -29,6 +29,11 @@ export const DEFAULT_SETTINGS = {
 
 // Each service owns its status key, save_config argument, aliases, env names,
 // UI editor metadata, and official portal URL.
+/**
+ * @typedef {{id:string, key:string, field:string, fields:string[], env:string[], label:string,
+ *   description:string, url:string, channel?:string, isEmail?:boolean, stripSpaces?:boolean, credential?:string}} ConfigField
+ * @type {{title:string, items:ConfigField[]}[]}
+ */
 export const CONFIG_GROUPS = [
   {
     title: "文献检索",

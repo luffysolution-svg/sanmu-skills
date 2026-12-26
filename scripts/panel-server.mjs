@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { gzipSync } from "node:zlib";
 import { createServer } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -467,7 +468,13 @@ export async function startPanelServer({
   });
   function respond(request, response, status, body = "", contentType = "text/plain; charset=utf-8") {
     if (response.destroyed || response.writableEnded) return;
+    const html = contentType.startsWith("text/html");
+    const gzip = html && (request.headers["accept-encoding"] || "").split(",")
+      .some(item => /^\s*gzip\s*(?:;\s*q=(?:1(?:\.0*)?|0\.\d*[1-9]\d*))?\s*$/i.test(item));
+    if (gzip) body = gzipSync(body);
     response.writeHead(status, {
+      ...(html ? { Vary: "Accept-Encoding" } : {}),
+      ...(gzip ? { "Content-Encoding": "gzip" } : {}),
       "Content-Type": contentType, "Content-Length": Buffer.byteLength(body),
       "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",

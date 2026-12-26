@@ -418,7 +418,7 @@
           const isSelected = n.id === state.graphSelectedNodeId;
           gEl.setAttribute("aria-pressed", String(isSelected));
           gEl.setAttribute("tabindex", isSelected ? "0" : "-1");
-          gEl.setAttribute("aria-label", `${graphRole(n.role)[0]}，${n.title || n.shortLabel}${n.pinned ? "，已固定" : ""}`);
+          gEl.setAttribute("aria-label", `${n.colorLabel || graphRole(n.role)[0]}，${n.title || n.shortLabel}${n.pinned ? "，已固定" : ""}`);
           const isHovered = n.id === graphSim.hoveredNodeId;
           const isNeighborOfHover = focusNeighbors ? focusNeighbors.has(n.id) : false;
           const matchesYearFilter = !yearFilter || n.timelineYearKey === yearFilter;
