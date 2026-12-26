@@ -2678,15 +2678,22 @@ SOFTWARE.
         return new Promise(resolve => { pendingConfirmation = resolve; });
       }
 
+      const themeOverrides = new Set();
       function applyHostContext(ctx) {
         if (!ctx) return;
         const root = document.documentElement;
-        if (ctx.theme) root.dataset.theme = ctx.theme;
+        if (ctx.theme && root.dataset.theme !== ctx.theme) {
+          // A theme-only notification must not mix old host colours with the new palette.
+          for (const key of themeOverrides) root.style.setProperty(key, "");
+          themeOverrides.clear();
+          root.dataset.theme = ctx.theme;
+        }
         if (ctx.locale) root.lang = ctx.locale;
         const vars = ctx.styles?.variables || {};
         for (const [k, v] of Object.entries(vars)) {
           if (typeof v !== "string") continue;
           // Some hosts map every light surface to white. Preserve the contrast of borderless controls.
+          if (k.startsWith("--color-")) themeOverrides.add(k);
           const surface = k === "--color-background-secondary" || k === "--color-background-tertiary";
           root.style.setProperty(k, surface && v === vars["--color-background-primary"] ? "" : v);
         }

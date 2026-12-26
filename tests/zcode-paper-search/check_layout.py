@@ -116,6 +116,24 @@ def check_navigation(page, frame):
         count.evaluate("(n, value) => n.textContent = value", initial)
 
 
+def check_theme(frame, dark):
+    # Compare rendered text with its actual surface after a partial host theme update.
+    frame.locator("body").evaluate("""body => Promise.allSettled(
+        body.getAnimations({subtree:true}).filter(a => a instanceof CSSTransition).map(a => a.finished)
+    )""")
+    measured = frame.locator("body").evaluate("""body => {
+        function luminance(rgb) {
+            const linear = rgb.match(/[0-9.]+/g).slice(0,3).map(v => v / 255)
+                .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+            return .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2];
+        }
+        const bg = luminance(getComputedStyle(body).backgroundColor);
+        const fg = [body, document.querySelector(".batch-paper")].map(e => luminance(getComputedStyle(e).color));
+        return {dark: bg < fg[0], ratio: Math.min(...fg.map(v => (Math.max(v, bg) + .05) / (Math.min(v, bg) + .05)))};
+    }""")
+    assert measured["dark"] == dark and measured["ratio"] >= 4.5, measured
+
+
 def check_interactions(page, frame, out):
     page.set_viewport_size({"width": 390, "height": 580})
     frame.locator("[data-tab=search]").click()
@@ -236,6 +254,7 @@ def main():
             page.evaluate("""frame.contentWindow.postMessage({jsonrpc:'2.0', method:'ui/notifications/host-context-changed',
                 params:{theme:'dark'}}, '*')""")
             frame.locator('[data-theme="dark"]').wait_for()
+            check_theme(frame, dark=True)
             page.screenshot(path=args.out / "search-dark-1440.png", animations="disabled")
             assert frame.locator(".tabs").evaluate("n => getComputedStyle(n).backdropFilter !== 'none'")
             transparency("reduce")
@@ -247,6 +266,8 @@ def main():
             transparency("no-preference")
             page.evaluate("""frame.contentWindow.postMessage({jsonrpc:'2.0', method:'ui/notifications/host-context-changed',
                 params:{theme:'light'}}, '*')""")
+            frame.locator('[data-theme="light"]').wait_for()
+            check_theme(frame, dark=False)
             check_interactions(page, frame, args.out)
         browser.close()
     print(json.dumps(metrics, ensure_ascii=False, indent=2))
