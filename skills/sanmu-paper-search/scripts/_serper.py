@@ -7,7 +7,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request
 
-from _core import InputError, RUN_EXIT_CODES, now, prepare_out, write_bundle
+from _core import InputError, MAX_YEAR, MIN_YEAR, RUN_EXIT_CODES, now, prepare_out, write_bundle
 from _providers import SourceError
 
 MODES = ("search", "images", "news", "maps", "places", "videos", "shopping", "scholar",
@@ -28,8 +28,8 @@ ROWS = {"search": "organic", "images": "images", "news": "news", "maps": "places
         "places": "places", "videos": "videos", "shopping": "shopping", "scholar": "organic",
         "patents": "organic", "autocomplete": "suggestions", "reviews": "reviews", "lens": "organic"}
 BOOLS = {"autocorrect", "includeMarkdown", "includeImages", "includeLinks", "includeVideos"}
-INTS = {"num": (1, 100), "page": (1, 100), "as_ylo": (1000, 9999),
-        "as_yhi": (1000, 9999), "scisbd": (0, 1)}
+INTS = {"num": (1, 100), "page": (1, 100), "as_ylo": (MIN_YEAR, MAX_YEAR),
+        "as_yhi": (MIN_YEAR, MAX_YEAR), "scisbd": (0, 1)}
 MAX_RESPONSE = 16 * 1024 * 1024
 
 
@@ -103,7 +103,7 @@ def validate(mode, params):
             raise InputError("scholar requires a query or an experimental cites/cluster selector")
         if "scisbd" in params and any(key in params for key in ("as_ylo", "as_yhi")):
             raise InputError("scisbd with scholar year filters is unreliable and is not supported")
-        if params.get("as_ylo", 1000) > params.get("as_yhi", 9999):
+        if params.get("as_ylo", MIN_YEAR) > params.get("as_yhi", MAX_YEAR):
             raise InputError("Scholar start year must not exceed end year")
     elif not params.get("q"):
         raise InputError(mode + " requires a query")

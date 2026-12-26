@@ -7,7 +7,7 @@ import re
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
-from _core import InputError, RUN_EXIT_CODES, deduplicate, ids, now, prepare_out, record, write_bundle
+from _core import InputError, RUN_EXIT_CODES, deduplicate, ids, now, paper_years, prepare_out, record, write_bundle
 from _providers import RequestBudget, SourceError
 
 ENDPOINT = "https://api.exa.ai/search"
@@ -21,11 +21,7 @@ def plan(args, client):
         raise InputError("Search query must not be empty")
     if not 0 <= args.text_chars <= 10000:
         raise InputError("--text-chars must be between 0 and 10000")
-    years = (args.year_from, args.year_to)
-    if any(year is not None and not 1000 <= year <= 9999 for year in years):
-        raise InputError("Years must be between 1000 and 9999")
-    if all(year is not None for year in years) and args.year_from > args.year_to:
-        raise InputError("--year-from must not exceed --year-to")
+    y_from, y_to = paper_years(args)
     payload = {"query": args.query.strip(), "type": args.type,
                "category": "publication", "numResults": args.limit}
     for flag, values in (("includeDomains", args.include_domain), ("excludeDomains", args.exclude_domain)):
@@ -36,10 +32,10 @@ def plan(args, client):
             raise InputError(flag + " entries must be domain names or domain/path prefixes")
         if values:
             payload[flag] = list(dict.fromkeys(values))
-    if args.year_from:
-        payload["startPublishedDate"] = f"{args.year_from:04d}-01-01T00:00:00.000Z"
-    if args.year_to:
-        payload["endPublishedDate"] = f"{args.year_to:04d}-12-31T23:59:59.999Z"
+    if y_from:
+        payload["startPublishedDate"] = f"{y_from:04d}-01-01T00:00:00.000Z"
+    if y_to:
+        payload["endPublishedDate"] = f"{y_to:04d}-12-31T23:59:59.999Z"
     if args.text_chars:
         payload["contents"] = {"text": {"maxCharacters": args.text_chars}}
     return payload

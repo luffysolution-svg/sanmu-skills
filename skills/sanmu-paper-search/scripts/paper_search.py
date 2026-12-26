@@ -26,7 +26,7 @@ import zipfile
 from pathlib import Path
 
 from _core import (InputError, PROVIDERS, RUN_EXIT_CODES, SCHEMA, Redactor, check_bundle, deduplicate, dumps,
-                   load_papers, prepare_out, unique, write_bundle, zotero_records)
+                   load_papers, paper_years, prepare_out, unique, write_bundle, zotero_records)
 from _providers import Client, Providers, SourceError, parse_id
 from _serper import MODES, execute as execute_serper, page_budget, positive_page
 
@@ -338,12 +338,8 @@ def execute(args, client):
         return execute_sciverse(args, client)
     # Input errors are diagnosed before reserving a directory or issuing a request.
     command = args.command
-    year_from, year_to = getattr(args, "year_from", None), getattr(args, "year_to", None)
+    year_from, year_to = paper_years(args)
     year_filter = year_from is not None or year_to is not None
-    if any(year is not None and not 1000 <= year <= 9999 for year in (year_from, year_to)):
-        raise InputError("Years must be between 1000 and 9999")
-    if year_from is not None and year_to is not None and year_from > year_to:
-        raise InputError("--year-from must not exceed --year-to")
     if command == "author" and year_filter and not (args.author_id or args.from_paper):
         raise InputError("Year filters require --author-id or --from-paper")
     if command in ("lookup", "related"):

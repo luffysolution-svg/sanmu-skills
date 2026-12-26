@@ -45,6 +45,26 @@ class CoreTests(unittest.TestCase):
             code = main(argv, client)
         return code, json.loads(output.getvalue())
 
+    def test_year_errors_precede_requests_and_directory_creation_for_all_paper_commands(self):
+        env = {"EXA_API_KEY": "fake-exa", "SCIVERSE_API_KEY": "fake-sci", "AI4SCHOLAR_API_KEY": "fake-ai"}
+        def unexpected(*args, **kwargs):
+            self.fail("invalid years should not contact providers")
+
+        with tempfile.TemporaryDirectory() as directory:
+            for command in ("search", "author", "epmc", "exa", "ai4scholar", "sciverse"):
+                for bounds, message in [(("999", "1000"), "Years must be between 1000 and 9999"),
+                                        (("9999", "10000"), "Years must be between 1000 and 9999"),
+                                        (("2026", "2024"), "--year-from must not exceed --year-to")]:
+                    with self.subTest(command=command, bounds=bounds):
+                        out = Path(directory) / command
+                        args = [command, "query", "--year-from", bounds[0], "--year-to", bounds[1], "--out", str(out)]
+                        if command == "author":
+                            args.extend(["--provider", "openalex"])
+                        code, result = self.invoke(args, Client(env, unexpected))
+                        self.assertEqual(code, 2)
+                        self.assertEqual(result["error"], {"kind": "input", "message": message})
+                        self.assertFalse(out.exists())
+
     def test_reused_client_preserves_history_but_bundles_only_this_run(self):
         with tempfile.TemporaryDirectory() as directory:
             env = {"AI4SCHOLAR_API_KEY": "fixture-ai", "SCIVERSE_API_KEY": "fixture-sci",

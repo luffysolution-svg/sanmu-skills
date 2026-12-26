@@ -70,3 +70,9 @@ evidence_tools / topic_tools / benchmark_collector / si_probe / extract_si_figur
 | Serper、分区、独立 PDF | 各自保持原有约定 | 不继承上述四个适配器的 HTTP 规则 |
 
 [测试](../../tests/sanmu-paper-search/test_rate_limit.py) 先在旧实现确认策略，再检查等待总量、零值响应头、无效输入、超预算、最后一次冷却、网络错误与单次计费动作。Exa 与 Europe PMC 统一在 `finally` 记录每次尝试。
+
+### 4. 检索年份范围在同一位置预检
+
+通用检索、作者、Europe PMC、Exa、AI4Scholar、SciVerse 的年份上下限与倒序校验统一在 `_core.paper_years`，保留各命令的参数校验顺序、缺省值和上游日期格式。Serper 的批量 JSON 还校验字段类型及字段组合，复用上下限常量并保留自己的诊断。响应中论文年份的容错解析属于入站数据清洗。Europe PMC 直接使用预检生成的查询，保留 `build_query` 返回查询串和布尔值的接口。
+
+[六个命令的参数矩阵](../../tests/sanmu-paper-search/test_core.py) 覆盖低于最小值、高于最大值和逆序。断言输入错误仍为退出码 2，未发起请求也未预占输出目录。

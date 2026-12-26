@@ -12,6 +12,7 @@ from urllib.parse import unquote, urlsplit, urlunsplit, parse_qsl, urlencode, qu
 SCHEMA = "sanmu-paper-search/v1"
 RUN_EXIT_CODES = {"success": 0, "partial": 1, "failed": 3}
 RESULT_COMMANDS = ("serper", "exa", "epmc", "ai4scholar", "rank", "sciverse")
+MIN_YEAR, MAX_YEAR = 1000, 9999
 PROVIDERS = ("openalex", "semantic-scholar", "crossref")
 SECRET_NAMES = ("S2_API_KEY", "SEMANTIC_SCHOLAR_API_KEY", "OPENALEX_API_KEY",
                 "UNPAYWALL_EMAIL", "CROSSREF_EMAIL", "SERPER_API_KEY", "EXA_API_KEY", "OPENALEX_EMAIL", "POLITE_EMAIL",
@@ -38,6 +39,16 @@ def dumps(value):
 
 class InputError(ValueError):
     pass
+
+
+def paper_years(args):
+    """Read the optional inclusive publication window before reserving any output."""
+    start, end = getattr(args, "year_from", None), getattr(args, "year_to", None)
+    if any(year is not None and not MIN_YEAR <= year <= MAX_YEAR for year in (start, end)):
+        raise InputError(f"Years must be between {MIN_YEAR} and {MAX_YEAR}")
+    if start is not None and end is not None and start > end:
+        raise InputError("--year-from must not exceed --year-to")
+    return start, end
 
 
 class Redactor:

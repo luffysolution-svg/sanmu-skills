@@ -13,7 +13,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request
 
-from _core import InputError, RUN_EXIT_CODES, deduplicate, doi, ids, location, now, prepare_out, record, unique, write_bundle
+from _core import (InputError, RUN_EXIT_CODES, deduplicate, doi, ids, location, now,
+                   paper_years, prepare_out, record, unique, write_bundle)
 from _providers import RequestBudget, SourceError, plain_text
 
 DEFAULT_BASE_URL = "https://api.sciverse.space"
@@ -700,12 +701,7 @@ def execute(args, client):
     if not isinstance(limit, int) or not 1 <= limit <= 100:
         raise InputError("--limit must be between 1 and 100")
 
-    y_from = getattr(args, "year_from", None)
-    y_to = getattr(args, "year_to", None)
-    if any(y is not None and not 1000 <= y <= 9999 for y in (y_from, y_to)):
-        raise InputError("Years must be between 1000 and 9999")
-    if y_from is not None and y_to is not None and y_from > y_to:
-        raise InputError("--year-from must not exceed --year-to")
+    y_from, y_to = paper_years(args)
 
     filters_adv = None
     if getattr(args, "filters", None):

@@ -13,7 +13,8 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request
 from xml.etree import ElementTree
 
-from _core import InputError, RUN_EXIT_CODES, deduplicate, ids, location, now, prepare_out, record, write_bundle
+from _core import (InputError, MAX_YEAR, MIN_YEAR, RUN_EXIT_CODES, deduplicate, ids, location,
+                   now, paper_years, prepare_out, record, write_bundle)
 from _providers import RequestBudget, SourceError, parse_id, plain_text
 
 ENDPOINT = "https://www.ebi.ac.uk/europepmc/webservices/rest"
@@ -31,16 +32,12 @@ def plan(args):
     has_query = bool(getattr(args, "query", None) and str(args.query).strip())
     if not has_id and not has_query:
         raise InputError("Provide a search query or --id")
-    years = (getattr(args, "year_from", None), getattr(args, "year_to", None))
-    if any(year is not None and not 1000 <= year <= 9999 for year in years):
-        raise InputError("Years must be between 1000 and 9999")
-    if all(year is not None for year in years) and args.year_from > args.year_to:
-        raise InputError("--year-from must not exceed --year-to")
+    paper_years(args)
     if getattr(args, "limit", None) is not None and not 1 <= args.limit <= 20:
         raise InputError("limit must be between 1 and 20")
     if has_id and has_query:
         raise InputError("Specify either a search query or --id, not both")
-    build_query(args)  # Reject unsupported explicit IDs before reserving output.
+    return build_query(args)  # Reject unsupported explicit IDs before reserving output.
 
 
 def lookup_id(args):
@@ -79,7 +76,7 @@ def build_query(args):
         filters.append("HAS_FT:y")
     y_from, y_to = getattr(args, "year_from", None), getattr(args, "year_to", None)
     if y_from is not None or y_to is not None:
-        filters.append(f"(PUB_YEAR:[{y_from or 1000} TO {y_to or 9999}])")
+        filters.append(f"(PUB_YEAR:[{y_from or MIN_YEAR} TO {y_to or MAX_YEAR}])")
     combined = query_text
     if filters:
         combined = f"({query_text}) AND " + " AND ".join(filters)
@@ -364,9 +361,8 @@ def safe_extract_zip(zip_bytes, target_dir):
 
 
 def execute(args, client):
-    plan(args)
-    query_str, is_id_lookup = build_query(args)
-    identity = lookup_id(args)
+    query_str, is_id_lookup = plan(args)
+    identity = lookup_id(args) if is_id_lookup else None
     out = prepare_out(args.out)
     params = {
         "query": query_str,
