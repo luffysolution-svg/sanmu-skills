@@ -1,0 +1,138 @@
+"""Offline Chromium check of the real srcDoc workbench, with a synthetic RPC host."""
+import argparse
+import json
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[2]
+PANEL = ROOT / "assets/panel.html"
+HOST = """<!doctype html><style>body{margin:0}iframe{display:block;width:100%;height:100vh;border:0}</style>
+<iframe title="Workbench"></iframe><script>
+const frame = document.querySelector("iframe");
+const papers = [
+  "Single-atom nickel sites for visible-light photocatalytic hydrogen evolution",
+  "Charge transfer at semiconductor interfaces for solar water splitting",
+  "Photocatalytic water splitting with earth-abundant cocatalysts"
+].map((title, i) => ({paper_key: 'sample-' + i, title, year: 2025 - i,
+  authors: [{name: "A. Lin"}, {name: "Y. Wang"}], venue: "Journal of Materials Chemistry A",
+  abstract: "The study compares the effects of coordination environment and light intensity on hydrogen evolution."}));
+const data = {
+  configStatus: {zotero_local: {online: true}, openalex_api_key: {configured: true}},
+  settings: {zoteroCollections: [{key: 'sample', fullName: 'Literature / Photocatalysis'}]},
+  activeRun: {runId: 'example', papers, run: {humanSummary: {title: 'Photocatalytic water splitting'}}},
+  recentRuns: [], basket: [papers[0]], graphData: {nodes: [], edges: []}
+};
+addEventListener("message", ({source, data: req}) => {
+  if (source !== frame.contentWindow || req.id == null) return;
+  const result = req.method === "ui/initialize" ? {hostContext: {theme: "light"}} : {structuredContent: data};
+  source.postMessage({jsonrpc: "2.0", id: req.id, result}, "*");
+});
+</script>"""
+MEASURE = """() => {
+  const rect = selector => document.querySelector(selector).getBoundingClientRect();
+  const edge = rect('#tab-search .card');
+  const controls = ['#qTopicSort', '#qSearchYearFrom', '#qSearchYearTo', '#qSearchLimit', '#btnExecSearch'];
+  const buttons = [...document.querySelectorAll('.tab-btn, #searchModeBar button, #btnExecSearch')];
+  return {
+    overflow: document.documentElement.scrollWidth - innerWidth,
+    margins: [edge.left, innerWidth - edge.right],
+    rowBottoms: controls.map(s => rect(s).bottom),
+    heights: controls.map(s => rect(s).height),
+    clipped: buttons.filter(b => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1)
+                    .map(b => b.textContent.trim()),
+    font: getComputedStyle(document.body).fontFamily,
+    wrapped: buttons.filter(b => [...b.childNodes].some(n => {
+      if (n.nodeType !== Node.TEXT_NODE || !n.textContent.trim()) return false;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      return range.getClientRects().length > 1;
+    })).map(b => b.textContent.trim()),
+    navScroll: document.querySelector('.tabs').scrollWidth - document.querySelector('.tabs').clientWidth
+  };
+}"""
+
+
+def check_views(frame, width):
+    for action in ("[data-tab=search]", "[data-mode=serper]", "[data-mode=author]", "[data-mode=epmc]",
+                   "[data-mode=ai4s-studio]", "[data-mode=search]", "[data-tab=results]", "[data-tab=graph]",
+                   "[data-tab=basket]", "[data-tab=runs]", "[data-tab=doc2md]", "#btnToggleConfig", "#btnCloseConfig"):
+        trigger = frame.locator(action).first
+        trigger.click()
+        if action.startswith("[data-"):
+            assert trigger.get_attribute("aria-pressed") == "true", (width, action)
+        overflow = frame.locator("body").evaluate("() => document.documentElement.scrollWidth - innerWidth")
+        assert overflow == 0, (width, action, overflow)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=ROOT / "dist/layout")
+    parser.add_argument("--panel", type=Path, default=PANEL)
+    parser.add_argument("--measure-only", action="store_true", help="Capture a pre-change baseline")
+    args = parser.parse_args()
+    args.out.mkdir(exist_ok=True, parents=True)
+    errors = []
+    metrics = {}
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chromium", headless=True,
+                                             args=["--disable-lcd-text", "--font-render-hinting=none"])
+        page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="zh-CN")
+        cdp = page.context.new_cdp_session(page)
+
+        def transparency(value):
+            cdp.send("Emulation.setEmulatedMedia", {"features": [
+                {"name": "prefers-reduced-transparency", "value": value}
+            ]})
+
+        transparency("no-preference")
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.route("**/*", lambda route: route.abort())
+        page.set_content(HOST)
+        page.locator("iframe").evaluate("(el, html) => el.srcdoc = html", args.panel.read_text(encoding="utf-8"))
+        frame = page.frame_locator("iframe")
+        frame.locator("#btnJumpFullResults").wait_for()
+        frame.locator("#qSearch").fill("single atom nickel photocatalytic hydrogen evolution")
+        for width in (1440, 960, 959, 768, 720, 719, 390, 320):
+            page.set_viewport_size({"width": width, "height": 900})
+            metrics[width] = frame.locator("body").evaluate(MEASURE)
+            if width in (1440, 390):
+                page.screenshot(path=args.out / f"search-{width}.png", animations="disabled")
+        if not args.measure_only:
+            page.set_viewport_size({"width": 1440, "height": 900})
+            frame.locator("#btnJumpFullResults").press("Enter")
+            frame.locator("#mainPapersList").wait_for()
+            page.screenshot(path=args.out / "results-1440.png", animations="disabled")
+            frame.locator("[data-tab=search]").press("Space")
+            frame.locator(".batch-paper").first.press("Enter")
+            frame.locator("#btnBackToList").press("Escape")
+            frame.locator("#qSearch").focus()
+            page.evaluate("""frame.contentWindow.postMessage({jsonrpc:'2.0', method:'ui/notifications/host-context-changed',
+                params:{theme:'dark'}}, '*')""")
+            frame.locator('[data-theme="dark"]').wait_for()
+            page.screenshot(path=args.out / "search-dark-1440.png", animations="disabled")
+            assert frame.locator(".tabs").evaluate("n => getComputedStyle(n).backdropFilter !== 'none'")
+            transparency("reduce")
+            assert frame.locator(".tabs").evaluate("n => getComputedStyle(n).backdropFilter === 'none'")
+            page.screenshot(path=args.out / "reduced-1440.png", animations="disabled")
+            for width in (320, 390, 720, 960, 1440):
+                page.set_viewport_size({"width": width, "height": 900})
+                check_views(frame, width)
+        browser.close()
+    print(json.dumps(metrics, ensure_ascii=False, indent=2))
+    (args.out / "metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    assert not errors, errors
+    if not args.measure_only:
+        for width, row in metrics.items():
+            left, right = row["margins"]
+            assert abs(left - right) < 1 and left >= 12, (width, row)
+            assert row["overflow"] == row["navScroll"] == 0 and not row["clipped"] and not row["wrapped"], (width, row)
+            assert min(row["heights"]) >= 36, (width, row)
+            assert "Times New Roman" not in row["font"], (width, row)
+            if width >= 720:
+                assert max(row["rowBottoms"]) - min(row["rowBottoms"]) < 1, (width, row)
+
+
+if __name__ == "__main__":
+    main()

@@ -28,8 +28,32 @@
       --radius-sm: 6px;
       --radius-md: 8px;
       --radius-lg: 10px;
-      --font-sans: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
-      --font-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --type-caption: 12px;
+      --type-body: 13px;
+      --type-input: 14px;
+      --type-heading: 16px;
+      --type-title: 18px;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --control-sm: 32px;
+      --control: 36px;
+      --control-lg: 44px;
+      --gutter: var(--space-6);
+      --panel-pad: var(--space-6);
+      --content-max: 1160px;
+      --mode-width: 208px;
+      --on-accent: #fff;
+      --glass-radius: 20px;
+      --glass-fill: rgba(205, 221, 237, .44);
+      --glass-edge: rgba(255, 255, 255, .92);
+      --glass-active: rgba(255, 255, 255, .72);
+      --glass-shadow: rgba(36, 73, 112, .14);
     }
     [data-theme="dark"] {
       --bg-primary: var(--color-background-primary, #0d1117);
@@ -41,6 +65,12 @@
       --border-primary: var(--color-border-primary, #30363d);
       --border-secondary: var(--color-border-secondary, #21262d);
       --accent: #58a6ff;
+      --on-accent: #0d1117;
+      --glass-fill: rgba(35, 49, 66, .62);
+      --glass-edge: rgba(222, 240, 255, .17);
+      --glass-active: rgba(50, 69, 91, .78);
+      --glass-shadow: rgba(0, 0, 0, .32);
+      color-scheme: dark;
       --accent-soft: rgba(88, 166, 255, 0.15);
       --success: #3fb950;
       --success-soft: rgba(63, 185, 80, 0.16);
@@ -54,52 +84,81 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 0;
-      font-family: var(--font-sans);
-      font-size: 13px;
-      line-height: 1.5;
+      font: var(--type-body)/1.5 var(--font-sans);
       color: var(--text-primary);
       background: var(--bg-primary);
+    }
+    button { font: inherit; }
+    button:focus-visible, a:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .ui-icon {
+      flex: none;
+      width: 17px;
+      height: 17px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
     .app-shell {
       display: flex;
       flex-direction: column;
       min-height: 100vh;
-      padding: 10px 12px 28px;
-      gap: 8px;
+      max-width: calc(var(--content-max) + 2 * var(--gutter));
+      margin-inline: auto;
+      padding: var(--space-6) var(--gutter);
+      gap: var(--space-5);
+      overflow-wrap: anywhere;
     }
-    .topbar {
+    .topbar, .brand, .status-strip, .save-dir-bar, #zoteroTargetColWrap {
       display: flex;
+      align-items: center;
+      gap: var(--space-2);
       flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--border-primary);
+      min-width: 0;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .brand-title {
-      font-size: 14.5px;
-      font-weight: 700;
-      margin: 0;
-    }
-    .brand-sub {
-      font-size: 11px;
+    .topbar { gap: var(--space-4); }
+    .brand { margin-right: auto; }
+    .brand-logo { width: 32px; height: 32px; }
+    .brand-title { font-size: var(--type-title); margin: 0; }
+    .brand-sub, .save-dir-bar {
+      font-size: var(--type-caption);
       color: var(--text-secondary);
-      background: var(--bg-secondary);
-      padding: 1px 6px;
-      border-radius: 99px;
-      border: 1px solid var(--border-primary);
     }
-    .status-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
+    #statusStrip button, .save-dir-bar button {
+      display: inline-flex;
       align-items: center;
+      gap: var(--space-1);
+      border: none;
+      background: transparent;
+      padding: var(--space-1);
+      min-height: var(--control-sm);
+      color: var(--text-secondary);
+      font-size: var(--type-caption);
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+    }
+    #statusStrip button:hover, .save-dir-bar button:hover, #statusStrip [aria-expanded="true"] {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    #statusStrip #pythonStatus { color: var(--danger); }
+    #zoteroStatus::before {
+      content: "";
+      height: 7px;
+      width: 7px;
+      background: var(--text-tertiary);
+      border-radius: 50%;
+    }
+    #zoteroStatus.ok::before { background: var(--success); }
+    #globalZoteroColSelect {
+      width: auto;
+      max-width: min(100%, 200px);
+      min-height: var(--control-sm);
+      font-size: var(--type-caption);
     }
     .pill {
       display: inline-flex;
@@ -147,117 +206,186 @@
       color: var(--purple);
       border-color: rgba(130, 80, 223, 0.35);
     }
-    .save-dir-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-primary);
-      border-radius: var(--radius-md);
-      padding: 6px 10px;
-      font-size: 11.5px;
-    }
-    .save-dir-bar input {
-      flex: 1;
-      min-width: 150px;
-      padding: 4px 7px;
-      font-size: 12px;
-    }
+    /* A single glass navigation layer. The text and form surfaces stay opaque. */
     .tabs {
-      display: flex;
-      gap: 4px;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: var(--space-1);
+      margin-bottom: var(--space-6);
+      padding: var(--space-1);
       background: var(--bg-secondary);
-      padding: 4px;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--border-primary);
-      overflow-x: auto;
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--glass-radius);
+    }
+    .tab-btn, .mode-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      padding: var(--space-2);
+      color: var(--text-secondary);
+      background: transparent;
+      cursor: pointer;
+      min-width: 0;
+      font-size: var(--type-body);
+      font-weight: 600;
+      border: 1px solid transparent;
+      transition: background-color .16s, color .16s, box-shadow .16s;
     }
     .tab-btn {
-      flex: 1;
-      min-width: max-content;
-      padding: 5px 8px;
-      font-size: 12px;
-      font-weight: 600;
-      border: none;
-      border-radius: var(--radius-sm);
-      background: transparent;
-      color: var(--text-secondary);
-      cursor: pointer;
-      transition: all 0.15s;
+      min-height: var(--control-lg);
+      border-radius: calc(var(--glass-radius) - var(--space-1));
     }
-    .tab-btn.active {
-      background: var(--bg-primary);
+    .tab-btn span {
+      font-size: var(--type-caption);
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+    }
+    .tab-btn:hover, .mode-chip:hover { color: var(--text-primary); background-color: var(--bg-tertiary); }
+    .tab-btn.active, .mode-chip.active {
       color: var(--accent);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+      background-color: var(--bg-primary);
+      border-color: var(--border-primary);
+    }
+    @supports (backdrop-filter: blur(1px)) {
+      .tabs {
+        background: linear-gradient(115deg, var(--glass-edge), transparent 26%, var(--glass-fill) 72%, transparent),
+                    linear-gradient(176deg, transparent 50%, var(--glass-edge) 80%, transparent),
+                    var(--glass-fill);
+        backdrop-filter: blur(18px) saturate(140%);
+        border-color: var(--glass-edge);
+        box-shadow: 0 0 0 1px var(--glass-shadow), 0 5px 16px -7px var(--glass-shadow),
+                    inset 0 -2px 4px var(--glass-shadow), inset 0 2px 2px var(--glass-edge);
+      }
+      .tab-btn.active, .mode-chip.active {
+        background: linear-gradient(160deg, var(--glass-edge), transparent 46%, var(--glass-active)),
+                    var(--glass-active);
+        border-color: var(--glass-edge);
+        box-shadow: 0 1px 4px var(--glass-shadow), inset 0 1px 2px var(--glass-edge),
+                    inset 0 -1px 2px var(--glass-shadow);
+      }
     }
     .card {
       background: var(--bg-secondary);
-      border: 1px solid var(--border-primary);
+      border: 1px solid var(--border-secondary);
       border-radius: var(--radius-md);
-      padding: 10px 12px;
+      padding: var(--space-3);
     }
     .card-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
+      gap: var(--space-2);
+      margin-bottom: var(--space-2);
       flex-wrap: wrap;
     }
-    .card-title {
-      font-size: 13px;
-      font-weight: 700;
-      margin: 0;
+    .card-title { font-size: var(--type-body); font-weight: 700; margin: 0; }
+    .search-layout {
+      display: grid;
+      grid-template-columns: var(--mode-width) minmax(0, 1fr);
+      padding: 0;
+      border-radius: var(--radius-lg);
+      background: var(--bg-primary);
     }
     .mode-bar {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6px;
-      margin-bottom: 10px;
+      gap: var(--space-1);
+      align-content: start;
+      margin-bottom: var(--space-2);
     }
-    .mode-chip {
-      padding: 6px 8px;
-      font-size: 12px;
+    #searchModeBar {
+      background: var(--bg-secondary);
+      border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+      border-right: 1px solid var(--border-secondary);
+      padding: var(--space-4);
+      margin: 0;
+    }
+    .mode-chip { border-radius: var(--radius-md); min-height: var(--control); }
+    #searchModeBar .mode-chip {
       text-align: left;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-primary);
-      background: var(--bg-primary);
-      color: var(--text-secondary);
+      justify-content: flex-start;
+      padding: var(--space-3);
+    }
+    .mode-form { padding: var(--panel-pad); min-width: 0; align-self: center; }
+    #form-search .form-grid { gap: var(--space-5); }
+    .query-heading {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: var(--space-1) var(--space-3);
+      margin-bottom: var(--space-2);
+    }
+    .field .query-heading label { color: var(--text-primary); font-weight: 700; font-size: var(--type-heading); }
+    .query-heading span { color: var(--text-secondary); font-size: var(--type-caption); }
+    #qSearch { font-size: var(--type-input); min-height: var(--control-lg); padding-inline: var(--space-3); }
+    .search-filters {
+      display: grid;
+      gap: var(--space-3);
+      grid-template-columns: minmax(128px, 1.4fr) repeat(3, minmax(0, 1fr)) auto;
+      align-items: end;
+    }
+    .search-filters .field { min-width: 0; }
+    .search-filters input, .search-filters select, #btnExecSearch { min-height: var(--control); }
+    #btnExecSearch { padding-inline: var(--space-5); gap: var(--space-2); }
+    .source-label { color: var(--text-secondary); font-size: var(--type-caption); font-weight: 600; }
+    #quickStatusBarCard {
+      margin-top: var(--space-6);
       cursor: pointer;
-      transition: all 0.15s;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding-bottom: var(--space-3);
+      border-bottom: 1px solid var(--border-primary);
     }
-    .mode-chip:hover {
-      border-color: var(--accent);
+    .batch-links, .batch-title {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+    .batch-title strong { font-size: var(--type-heading); }
+    .batch-title span, .batch-paper span { font-size: var(--type-caption); color: var(--text-secondary); }
+    .batch-paper {
+      width: 100%;
+      display: grid;
+      align-items: baseline;
+      grid-template-columns: 4ch minmax(0, 1fr) minmax(0, 26%);
+      text-align: left;
+      gap: var(--space-5);
+      padding: var(--space-4) 0;
+      border: 0;
+      border-bottom: 1px solid var(--border-secondary);
+      background: transparent;
+      cursor: pointer;
       color: var(--text-primary);
+      font-size: var(--type-input);
     }
-    .mode-chip.active {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: var(--accent);
-      font-weight: 600;
-    }
+    .batch-paper:hover, .batch-paper:focus-visible { color: var(--accent); }
+    .batch-paper span:last-child { text-align: right; }
+    .batch-paper span:first-child { font-variant-numeric: tabular-nums; }
     .form-grid {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: var(--space-2);
     }
     .form-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: var(--space-2);
       align-items: center;
     }
     .field {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 4px;
+      gap: var(--space-1);
       flex: 1;
-      min-width: 110px;
+      min-width: min(110px, 100%);
     }
     .field label {
-      font-size: 11px;
+      font-size: var(--type-caption);
       font-weight: 600;
       color: var(--text-secondary);
       cursor: pointer;
@@ -266,7 +394,7 @@
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 4px;
+      gap: var(--space-1);
     }
     .field-meta-row {
       display: flex;
@@ -282,7 +410,7 @@
       flex: 0 0 auto;
       width: fit-content;
       gap: 3px;
-      font-size: 11px;
+      font-size: var(--type-caption);
       font-weight: 600;
       color: var(--accent);
       background: var(--accent-soft);
@@ -296,18 +424,18 @@
     }
     .api-link-btn:hover {
       background: var(--accent);
-      color: #ffffff;
+      color: var(--on-accent);
       border-color: var(--accent);
     }
     .api-fields {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-      gap: 16px;
+      gap: var(--space-4);
     }
     .api-input-group {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: var(--space-2);
       width: 100%;
     }
     .api-input-group input {
@@ -331,7 +459,9 @@
     textarea {
       width: 100%;
       padding: 6px 8px;
-      font-size: 12.5px;
+      min-height: var(--control);
+      min-width: 0;
+      font-size: var(--type-body);
       font-family: var(--font-sans);
       color: var(--text-primary);
       background: var(--bg-primary);
@@ -346,14 +476,15 @@
     .checkbox-group {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: var(--space-3);
       align-items: center;
     }
+    .checkbox-label input { margin: 0; accent-color: var(--accent); }
     .checkbox-label {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      font-size: 12px;
+      gap: var(--space-1);
+      font-size: var(--type-caption);
       cursor: pointer;
       user-select: none;
     }
@@ -361,9 +492,10 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      padding: 6px 11px;
-      font-size: 12px;
+      gap: var(--space-1);
+      padding: var(--space-1) var(--space-3);
+      min-height: var(--control);
+      font-size: var(--type-body);
       font-weight: 600;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border-primary);
@@ -384,16 +516,17 @@
     }
     .btn.primary {
       background: var(--accent);
-      color: #ffffff;
+      color: var(--on-accent);
       border-color: var(--accent);
     }
     .btn.primary:hover:not(:disabled) {
       opacity: 0.92;
-      color: #ffffff;
+      color: var(--on-accent);
     }
     .btn.sm {
-      padding: 3px 8px;
-      font-size: 11.5px;
+      min-height: var(--control-sm);
+      padding: var(--space-1) var(--space-2);
+      font-size: var(--type-caption);
     }
     .btn.success {
       background: var(--success-soft);
@@ -919,15 +1052,126 @@
       flex-wrap: wrap;
       gap: 6px;
     }
+    @media (min-width: 720px) and (min-height: 600px) {
+      .tabs { position: sticky; top: var(--space-2); z-index: 5; }
+      html { scroll-padding-top: 72px; }
+    }
+    @media (max-width: 959px) {
+      .search-layout { grid-template-columns: minmax(0, 1fr); }
+      #searchModeBar {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+        border-right: 0;
+        border-bottom: 1px solid var(--border-secondary);
+        padding: var(--space-2);
+      }
+      #searchModeBar .mode-chip { justify-content: center; padding: var(--space-2) var(--space-1); }
+      #searchModeBar .ui-icon { display: none; }
+      .topbar { gap: var(--space-2); }
+      .save-dir-bar { order: 1; width: 100%; justify-content: space-between; }
+    }
+    @media (max-width: 719px) {
+      :root { --gutter: var(--space-3); --panel-pad: var(--space-3); }
+      .app-shell { padding-block: var(--space-3); gap: var(--space-3); }
+      .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: var(--space-4); }
+      .tab-btn { padding: var(--space-1) 0; gap: var(--space-1); font-size: var(--type-caption); }
+      .tab-btn .ui-icon { display: none; }
+      #form-search .checkbox-group { gap: var(--space-2); }
+      #form-search .source-label { flex-basis: 100%; }
+      #searchModeBar, .search-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #searchModeBar .mode-chip:last-child, #btnExecSearch { grid-column: 1 / -1; }
+      #statusStrip, .save-dir-bar { width: 100%; justify-content: space-between; gap: var(--space-1); }
+      #globalZoteroColSelect { max-width: min(142px, 42vw); }
+      #form-search .form-grid { gap: var(--space-3); }
+      .batch-paper { grid-template-columns: 4ch minmax(0, 1fr); gap: var(--space-1) var(--space-3); }
+      .batch-paper span:last-child { grid-column: 2; text-align: left; }
+      .btn { white-space: normal; max-width: 100%; }
+    }
+    @media (pointer: coarse) {
+      .tab-btn, .mode-chip, .search-filters :is(button, input, select), #btnExecSearch,
+      #statusStrip button, .save-dir-bar button, #globalZoteroColSelect { min-height: var(--control-lg); }
+    }
+    @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+      .tabs, .tab-btn.active, .mode-chip.active {
+        backdrop-filter: none;
+        box-shadow: none;
+        background: var(--bg-secondary);
+        border-color: var(--border-primary);
+      }
+      .tab-btn.active, .mode-chip.active { background: var(--bg-primary); border-color: currentColor; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
+  <!-- Lucide static 1.96.0, navigation icon subset.
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+  -->
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="ui-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol>
+    <symbol id="ui-files" viewBox="0 0 24 24"><path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" /> <path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z" /> <path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1" /></symbol>
+    <symbol id="ui-network" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1" /> <rect x="2" y="16" width="6" height="6" rx="1" /> <rect x="9" y="2" width="6" height="6" rx="1" /> <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" /> <path d="M12 12V8" /></symbol>
+    <symbol id="ui-bookmark" viewBox="0 0 24 24"><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z" /></symbol>
+    <symbol id="ui-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> <path d="M12 7v5l4 2" /></symbol>
+    <symbol id="ui-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol>
+    <symbol id="ui-scan-search" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> <circle cx="12" cy="12" r="3" /> <path d="m16 16-1.9-1.9" /></symbol>
+    <symbol id="ui-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /> <path d="M2 12h20" /></symbol>
+    <symbol id="ui-user-round" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" /></symbol>
+    <symbol id="ui-paperclip" viewBox="0 0 24 24"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551" /></symbol>
+    <symbol id="ui-pen-tool" viewBox="0 0 24 24"><path d="m18 13-.654-4.736a4 4 0 0 0-2.756-3.266l-9.163-2.9a2 2 0 0 0-2.017.493l-.82.819a2 2 0 0 0-.492 2.017l2.9 9.163a4 4 0 0 0 3.266 2.756L13 18" /> <path d="M18.648 12.352a1.205 1.205 0 0 1 1.704 0l1.296 1.296a1.205 1.205 0 0 1 0 1.704l-6.296 6.296a1.205 1.205 0 0 1-1.704 0l-1.296-1.296a1.205 1.205 0 0 1 0-1.704z" /> <path d="m3 3 6.586 6.586" /> <circle cx="11" cy="11" r="2" /></symbol>
+    <symbol id="ui-settings-2" viewBox="0 0 24 24"><path d="M14 17H5" /> <path d="M19 7h-9" /> <circle cx="17" cy="17" r="3" /> <circle cx="7" cy="7" r="3" /></symbol>
+    <symbol id="ui-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol>
+  </svg>
   <div class="app-shell" id="appRoot">
     <!-- Top Header & Compact Status Strip -->
-    <div class="topbar">
+    <header class="topbar">
       <div class="brand">
-        <svg class="brand-logo" viewBox="0 0 512 512" width="22" height="22" style="border-radius:6px; flex-shrink:0; box-shadow:0 1px 3px rgba(0,0,0,0.12);" aria-label="Logo">
+        <svg class="brand-logo" viewBox="0 0 512 512" width="32" height="32" aria-hidden="true">
           <rect x="16" y="16" width="480" height="480" rx="108" fill="#0F172A" stroke="#38BDF8" stroke-width="8"/>
           <path d="M 256 368 C 210 338, 140 334, 96 352 C 92 280, 96 220, 100 216 C 146 198, 214 204, 256 236 Z" fill="#2563EB"/>
           <path d="M 256 368 C 302 338, 372 334, 416 352 C 420 280, 416 220, 412 216 C 366 198, 298 204, 256 236 Z" fill="#1D4ED8"/>
@@ -940,33 +1184,31 @@
         <h1 class="brand-title">三木文献检索</h1>
         <span class="brand-sub">v1.10.4</span>
       </div>
-      <div class="status-strip" id="statusStrip">
-        <button class="pill err hidden" data-cfg-pill="1" aria-controls="configPanel" aria-expanded="false" id="pythonStatus">缺少 Python</button>
-        <button class="pill" data-cfg-pill="1" aria-controls="configPanel" aria-expanded="false" id="apiStatus">数据源</button>
-        <button class="pill" data-cfg-pill="1" aria-controls="configPanel" aria-expanded="false" id="zoteroStatus">Zotero</button>
-        <button class="btn sm" data-cfg-pill="1" aria-controls="configPanel" aria-expanded="false" id="btnToggleConfig">设置</button>
+      <div class="save-dir-bar">
+        <div id="zoteroTargetColWrap">
+          <label for="globalZoteroColSelect">Zotero 分类</label>
+          <select id="globalZoteroColSelect">
+            <option value="">我的文库 (根目录)</option>
+          </select>
+          <button class="hidden" id="btnGlobalUndoZotero" title="撤销最近一次导入到 Zotero 的文献条目">撤销上次导入</button>
+        </div>
+        <button id="btnOpenSaveDir" title="在系统资源管理器中打开 PDF/SI 默认下载目录"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-folder-open"/></svg>下载目录</button>
       </div>
-    </div>
-
-    <!-- Global Zotero Target Selector & Quick Open Download Directory Bar -->
-    <div class="save-dir-bar" style="justify-content:space-between;">
-      <span id="zoteroTargetColWrap" style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
-        <span style="font-weight:600; color:var(--text-secondary);">📚 Zotero入库分类:</span>
-        <select id="globalZoteroColSelect" style="width:auto; min-width:125px; padding:3px 6px; font-size:11.5px;">
-          <option value="">我的文库 (根目录)</option>
-        </select>
-        <button class="btn sm danger hidden" id="btnGlobalUndoZotero" title="撤销最近一次导入到 Zotero 的文献条目">↩ 撤销上次导入</button>
-      </span>
-      <button class="btn sm" id="btnOpenSaveDir" title="在系统资源管理器中打开 PDF/SI 默认下载目录">📂 打开下载目录</button>
-    </div>
+      <div class="status-strip" id="statusStrip">
+        <button class="hidden" data-cfg-pill="1" aria-controls="configPanel" aria-expanded="false" id="pythonStatus">缺少 Python</button>
+        <button data-cfg-pill="1" aria-controls="configPanel" aria-expanded="false" id="apiStatus">数据源</button>
+        <button data-cfg-pill="1" aria-controls="configPanel" aria-expanded="false" id="zoteroStatus">Zotero</button>
+        <button data-cfg-pill="1" aria-controls="configPanel" aria-expanded="false" id="btnToggleConfig"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-settings-2"/></svg>设置</button>
+      </div>
+    </header>
 
     <!-- Notification / Loading Banner -->
-    <div id="bannerBox" class="notice hidden">
+    <div id="bannerBox" role="status" class="notice hidden">
       <span id="bannerText" style="flex:1;"></span>
       <div style="display:flex; gap:4px; align-items:center;">
         <button class="btn sm danger hidden" id="btnBannerUndoZotero">↩ 撤销导入</button>
         <button class="btn sm hidden" id="btnBannerOpenAction">📂 打开文件/目录</button>
-        <button class="btn sm" id="btnDismissBanner" style="padding:1px 6px;">✕</button>
+        <button class="btn sm" id="btnDismissBanner" aria-label="关闭通知" style="padding:1px 6px;">✕</button>
       </div>
     </div>
 
@@ -980,7 +1222,7 @@
         <div class="api-fields" id="apiFields"></div>
         <div class="form-row">
           <div class="field">
-            <label for="cfgDoc2mdSubdirInput">📝 文档解析默认存放目录（支持工作区相对路径或本地绝对路径）</label>
+            <label for="cfgDoc2mdSubdirInput"> 文档解析默认存放目录（支持工作区相对路径或本地绝对路径）</label>
             <input type="text" id="cfgDoc2mdSubdirInput" value="00-收件箱-待整理/文献解析" placeholder="如 00-收件箱-待整理/文献解析 或 D:\知识库\文献解析" />
           </div>
         </div>
@@ -1009,32 +1251,35 @@
     <!-- MainView vs In-Panel DetailView -->
     <div id="mainViewContainer">
       <!-- Main Navigation Tabs -->
-      <div class="tabs" style="margin-bottom: 10px;">
-        <button class="tab-btn active" data-tab="search">🔍 检索发现</button>
-        <button class="tab-btn" data-tab="results">📄 检索结果 (<span id="tabCountResults">0</span>)</button>
-        <button class="tab-btn" data-tab="graph">🕸 关系图谱 (<span id="tabCountGraph">0</span>)</button>
-        <button class="tab-btn" data-tab="basket">⭐ 收藏篮 (<span id="tabCountBasket">0</span>)</button>
-        <button class="tab-btn" data-tab="runs">🕒 搜索历史 (<span id="tabCountRuns">0</span>)</button>
-        <button class="tab-btn" data-tab="doc2md">📝 文档解析 (<span id="tabCountDoc2md">0</span>)</button>
-      </div>
+      <nav class="tabs" aria-label="文献工作台">
+        <button class="tab-btn active" data-tab="search" aria-pressed="true" aria-controls="tab-search"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-search"/></svg>检索发现</button>
+        <button class="tab-btn" data-tab="results" aria-pressed="false" aria-controls="tab-results"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-files"/></svg>检索结果 <span id="tabCountResults">0</span></button>
+        <button class="tab-btn" data-tab="graph" aria-pressed="false" aria-controls="tab-graph"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-network"/></svg>关系图谱 <span id="tabCountGraph">0</span></button>
+        <button class="tab-btn" data-tab="basket" aria-pressed="false" aria-controls="tab-basket"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-bookmark"/></svg>收藏篮 <span id="tabCountBasket">0</span></button>
+        <button class="tab-btn" data-tab="runs" aria-pressed="false" aria-controls="tab-runs"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-history"/></svg>搜索历史 <span id="tabCountRuns">0</span></button>
+        <button class="tab-btn" data-tab="doc2md" aria-pressed="false" aria-controls="tab-doc2md"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-file-text"/></svg>文档解析 <span id="tabCountDoc2md">0</span></button>
+      </nav>
 
       <!-- TAB 1: SEARCH & DISCOVERY -->
       <div id="tab-search" class="tab-pane">
-        <div class="card">
-          <div class="mode-bar" id="searchModeBar">
-            <button class="mode-chip active" data-mode="search">🔍 1. 主题与 DOI 检索</button>
-            <button class="mode-chip" data-mode="serper">🌐 2. SciVerse / 谷歌学术 / 专利 / AI语义</button>
-            <button class="mode-chip" data-mode="author">👤 3. 学者查代表作</button>
-            <button class="mode-chip" data-mode="epmc">🧬 4. 全文与 SI 抓包 (EPMC)</button>
-            <button class="mode-chip" data-mode="ai4s-studio">🎨 5. 科研绘图与自动引文</button>
+        <div class="card search-layout">
+          <div class="mode-bar" id="searchModeBar" role="group" aria-label="检索方式">
+            <button class="mode-chip active" data-mode="search" aria-pressed="true" aria-controls="form-search" title="关键词与 DOI、arXiv、PMID 等论文标识符"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-scan-search"/></svg>主题与 DOI</button>
+            <button class="mode-chip" data-mode="serper" aria-pressed="false" aria-controls="form-serper" title="SciVerse、谷歌学术、专利与 AI 语义检索"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-globe"/></svg>扩展检索</button>
+            <button class="mode-chip" data-mode="author" aria-pressed="false" aria-controls="form-author" title="按学者或论文查找代表作"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-user-round"/></svg>学者代表作</button>
+            <button class="mode-chip" data-mode="epmc" aria-pressed="false" aria-controls="form-epmc" title="通过 Europe PMC 获取全文与 SI"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-paperclip"/></svg>全文与补充材料</button>
+            <button class="mode-chip" data-mode="ai4s-studio" aria-pressed="false" aria-controls="form-ai4s-studio" title="科研绘图与自动引文"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-pen-tool"/></svg>绘图与自动引文</button>
           </div>
 
           <!-- Mode 1: Smart Unified Topic Search & DOI/ID Lookup -->
           <div class="mode-form" id="form-search">
             <div class="form-grid">
               <div class="field">
-                <label>输入英文检索词，或直接粘贴论文 DOI / arXiv / PMID（按 Enter 直接搜索）</label>
-                <input type="text" id="qSearch" placeholder="例如: single atom Ni photocatalytic hydrogen 或 10.1002/adma.202313513" />
+                <div class="query-heading">
+                  <label for="qSearch">检索文献</label>
+                  <span id="queryHelp">输入英文关键词、DOI、arXiv 或 PMID，按 Enter 检索</span>
+                </div>
+                <input type="text" id="qSearch" aria-describedby="queryHelp" placeholder="例如 photocatalytic water splitting" />
               </div>
               <div id="zhQueryNotice" class="notice warn hidden" style="margin-top:2px;">
                 <span style="flex:1; font-size:11.5px;">💡 检测到中文检索词：OpenAlex / S2 / Crossref 以英文题录为主，直接搜中文易漏检。建议：</span>
@@ -1044,38 +1289,35 @@
                 </div>
               </div>
               <div class="form-row">
-                <div class="checkbox-group">
-                  <span style="font-size:11px;font-weight:600;color:var(--text-secondary);">免费学术源:</span>
+                <div class="checkbox-group" role="group" aria-label="检索来源">
+                  <span class="source-label">检索来源</span>
                   <label class="checkbox-label"><input type="checkbox" class="src-chk" value="openalex" checked /> OpenAlex</label>
                   <label class="checkbox-label"><input type="checkbox" class="src-chk" value="semantic-scholar" checked /> Semantic Scholar</label>
                   <label class="checkbox-label"><input type="checkbox" class="src-chk" value="crossref" checked /> Crossref</label>
                 </div>
               </div>
-              <div class="form-row">
+              <div class="search-filters">
                 <div class="field">
-                  <label>召回排序</label>
+                  <label for="qTopicSort">排序方式</label>
                   <select id="qTopicSort">
-                    <option value="relevance">🎯 默认相关性</option>
-                    <option value="cited">🔥 历史高被引优先</option>
-                    <option value="date">📅 最新发表优先</option>
+                    <option value="relevance">相关性优先</option>
+                    <option value="cited">高被引优先</option>
+                    <option value="date">最新发表优先</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label>起始年份</label>
+                  <label for="qSearchYearFrom">起始年份</label>
                   <input type="number" id="qSearchYearFrom" placeholder="如 2021" />
                 </div>
                 <div class="field">
-                  <label>结束年份</label>
+                  <label for="qSearchYearTo">结束年份</label>
                   <input type="number" id="qSearchYearTo" placeholder="如 2026" />
                 </div>
                 <div class="field">
-                  <label>每源条数 (1-20)</label>
+                  <label for="qSearchLimit">每源条数 (1-20)</label>
                   <input type="number" id="qSearchLimit" value="10" min="1" max="20" />
                 </div>
-                <div class="field" style="flex:0 0 auto;justify-content:flex-end;">
-                  <label>&nbsp;</label>
-                  <button class="btn primary exec-btn" id="btnExecSearch">🚀 开始检索</button>
-                </div>
+                <button class="btn primary exec-btn" id="btnExecSearch"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-search"/></svg>开始检索</button>
               </div>
             </div>
           </div>
@@ -2421,6 +2663,7 @@
         state.activeTab = tabId;
         document.querySelectorAll(".tab-btn").forEach((btn) => {
           btn.classList.toggle("active", btn.dataset.tab === tabId);
+          btn.setAttribute("aria-pressed", String(btn.dataset.tab === tabId));
         });
         document.querySelectorAll(".tab-pane").forEach((pane) => {
           pane.classList.toggle("hidden", pane.id !== `tab-${tabId}`);
@@ -2433,6 +2676,7 @@
         state.searchMode = mode;
         document.querySelectorAll("#searchModeBar .mode-chip").forEach((chip) => {
           chip.classList.toggle("active", chip.dataset.mode === mode);
+          chip.setAttribute("aria-pressed", String(chip.dataset.mode === mode));
         });
         document.querySelectorAll(".mode-form").forEach((form) => {
           form.classList.toggle("hidden", form.id !== `form-${mode}`);
@@ -5385,24 +5629,38 @@
           });
         });
 
-        // Compact single-line status bar under Search tab (no duplicate 5-card rendering)
+        // Keep the full action card and draft editors in the results view only.
         if (totalCount > 0) {
+          const preview = papers.slice(0, 3);
           quickEl.innerHTML = `
-            <div class="card" id="quickStatusBarCard" style="margin-top:8px; padding:7px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; cursor:pointer;" title="点击切换到检索结果标签页">
-              <div style="font-size:12px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <span class="pill ok static">✅ 当前批次</span>
+            <div id="quickStatusBarCard" title="切换到检索结果">
+              <div class="batch-title">
+                <span>当前批次</span>
                 <strong>${esc(human.title || bundle.runId)}</strong>
-                <span style="color:var(--text-secondary);">（共 ${totalCount} 条结果）</span>
               </div>
-              <div style="display:flex; gap:6px;" onclick="event.stopPropagation();">
-                <button class="btn sm" id="btnJumpGraphQuick">🕸 关系图谱</button>
-                <button class="btn sm primary" id="btnJumpFullResults">📄 查看结果 (${totalCount}) ➔</button>
+              <div class="batch-links">
+                <button class="btn sm" id="btnJumpGraphQuick">关系图谱</button>
+                <button class="btn sm" id="btnJumpFullResults">查看结果 (${totalCount})</button>
               </div>
             </div>
+            ${preview.map(paper => `<button class="batch-paper" type="button">
+              <span>${esc(paper.year || "—")}</span>
+              ${esc(paper.title || "无标题")}
+              <span>${esc(safeJournalStr(paper))}</span>
+            </button>`).join("")}
           `;
+          quickEl.querySelectorAll(".batch-paper").forEach((button, index) => {
+            button.addEventListener("click", () => inspectPaper(preview[index]));
+          });
           quickEl.querySelector("#quickStatusBarCard")?.addEventListener("click", () => switchTab("results"));
-          quickEl.querySelector("#btnJumpFullResults")?.addEventListener("click", () => switchTab("results"));
-          quickEl.querySelector("#btnJumpGraphQuick")?.addEventListener("click", () => switchTab("graph"));
+          quickEl.querySelector("#btnJumpFullResults")?.addEventListener("click", e => {
+            e.stopPropagation();
+            switchTab("results");
+          });
+          quickEl.querySelector("#btnJumpGraphQuick")?.addEventListener("click", e => {
+            e.stopPropagation();
+            switchTab("graph");
+          });
         } else {
           quickEl.innerHTML = "";
         }
