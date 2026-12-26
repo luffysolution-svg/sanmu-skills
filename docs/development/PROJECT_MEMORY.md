@@ -60,8 +60,8 @@
 ## 三、各宿主技术架构与挂载机制
 
 ### 1. DeepSeek Harness (DSH) 桌面端
-- **运行环境**：DSH `>=0.2.1-rc.3 <0.3.0`，Node.js `>=22.20.0`。
-  - 桌面版实测捆绑：Electron `44.7.0` + Node `24.21.0`。
+- **运行环境**：DSH 兼容范围以根 `package.json` 的 `engines.dsh` 为准，0.2 和 0.3 RC 的能力差异、验证版本及限制见 [DSH 适配记录](DSH.md)，Node.js `>=22.20.0`。
+  - 0.3.0-rc.5 桌面包内置 Electron 44.11.5 和 Node 24.22.3，已在隔离 Node 模式验证。
   - 关键适配：`resolveNodeInvocation` 必须将 Electron 进程环境变量设为 `ELECTRON_RUN_AS_NODE=1`，且包管理器的 `pnpm` 参数不能当成 Node 参数传给运行时。
 - **宿主与客户端配对**：
   - Host 适配器：`distribution/zcode/sanmu-paper-search/scripts/dsh-plugin.mjs`。
@@ -69,13 +69,13 @@
   - Cordis 补丁：`cordis.patch.yml` 必须使用**包名**（合集为 `sanmu-skills`，独立外壳为 `sanmu-paper-search`），不能写相对路径，以便 DSH 客户端发现 `./client` 导出与 locale 元数据。
 - **1:1 原生 UI 还原架构**：
   - 原生 React 容器挂载于右侧栏 `sidebar.right.pane.tab`（Kind `sanmu-paper-search`）并在会话操作栏 `conversation.session.header.actions` 注册快捷按钮。
-  - **不启动额外的 HTTP 监听器/端口**：通过既有认证连接的 `sanmuWorkbench/request` RPC 获取完整 `panel.html`，经 Agent lookup 绑定会话、权限和工作区；不经过命令日志。只读 `GET /sanmu-paper-search/workbench` 保留兼容入口，仍校验同源签名 Cookie。
+  - **不启动额外的 HTTP 监听器/端口**：通过既有认证连接的 `sanmuWorkbench/request` RPC 获取完整 `panel.html`，经 Agent lookup 绑定会话、权限和工作区；不经过命令日志。只读 `GET /sanmu-paper-search/workbench` 保留兼容入口，按宿主版本校验请求或已认证的 owner peer。
   - 原生容器使用 `iframe srcDoc` 加载该完整文档，完全保留 ZCode 相同的 DOM 结构、CSS 样式、力导向物理引擎、时间轴与全部交互。
 - **受控消息桥接（Message Bridge）**：
-  - `tools/call`：通过上述 RPC 调用 `tools.execute({ calls: [{ id, name, arguments: JSON.stringify(args) }], agent, signal })`，读取 `results[0].result`。保留会话与工具策略检查及 `workingDirectory` 绑定；面板操作不写入聊天日志。
+  - `tools/call` 经 RPC 进入宿主策略流水线。新注册表按 Agent 发现并绑定定义，批量接口读取首个结果，旧版单次接口按能力在调用前选择，禁止失败后切换签名重放。工具绑定工作区，操作不写聊天日志。
   - `ui/message`：通过 DSH `ctx.remote.session.prompt` 提交，直接进入当前活跃会话，避免在命令日志中堆积大文本。
   - **上下文消费防串染原则**：会话交接（sendToChat）在 dispatch 时立即消费当前 `modelContext` snapshot 并清空，失败不恢复全局缓存，防止前一篇论文的元数据残留至下一条无关消息。
-  - **主题与字体同步**：从宿主 `document.body` 读取计算样式（`--dsw-alias-bg-base`、`--dsw-font-family`），通过 `theme/change` 在 `requestAnimationFrame` 之后同步至 iframe，确保深色/浅色与正文字体无缝跟随。
+  - **主题与字体同步**：从宿主 `document.body` 的计算样式获取主题及正文字体、代码字体，兼容新旧变量名，在动画帧后同步到 iframe。详见 [DSH 适配记录](DSH.md)。
 - **避坑红线**：
   - 曾安装的单文件旧插件 `dsh-plugin-sanmu-sidebar`（硬编码 55497 端口）必须在 profile 中保持禁用，严禁重复启用。
 
@@ -107,16 +107,7 @@
 发布新版本是一项严肃的工程操作，必须严格遵循以下步骤与约束，**不得跳步**：
 
 ### 1. 发布前准备与版本号对齐
-所有涉及版本号的文件必须保持完全一致（当前版本以 `distribution/manifest.json` 为准）：
-- `distribution/manifest.json` (`version` 与 `workbuddyVersion`)
-- `package.json` 与 `distribution/zcode/sanmu-paper-search/package.json`
-- `plugin.json`、`.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`、`.zcode-plugin/plugin.json`、`distribution/zcode/sanmu-paper-search/.claude-plugin/plugin.json`、`distribution/zcode/sanmu-paper-search/.zcode-plugin/plugin.json`
-- `marketplace.json`、`.claude-plugin/marketplace.json`、`.agents/plugins/marketplace.json`
-- `scripts/sanmu.mjs`、`scripts/mcp-server.mjs`、`scripts/panel-server.mjs`、`scripts/dsh-client.js`、`assets/panel.html` 及对应独立外壳副本
-- 运行同步脚本确保外壳客户端与语言包完全同步：
-  ```bash
-  python dist/harness-repair-20261029/sync-native.py  # 或执行对应复制
-  ```
+发布版本由 `distribution/manifest.json` 的 `version` 决定。调整后运行 `python distribution/build.py sync-versions`，检查 WorkBuddy、宿主清单、带版本的市场条目、运行文件及镜像差异。该命令保留文件换行，不改 DeepSeek 固定提交索引。仅改共享源时使用 `sync-shell`。两条命令后均需校验并将生成文件纳入提交。文档中描述历史版本的段落单独核对。
 
 ### 2. Git 跟踪原则（严防静默漏包）
 `distribution/build.py` 的核心设计机制是**只打包 Git 已跟踪（tracked / staged）的文件**。

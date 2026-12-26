@@ -232,7 +232,7 @@ class DistributionTests(unittest.TestCase):
                     self.assertTrue(package["dsh"]["client"]["immediately"])
                     client = entries["scripts/dsh-client.js"].decode("utf-8")
                     self.assertIn("window.__ModuleLoader__.load", client)
-                    self.assertRegex(client, rf"\bid:\s*['\"]{package['name']}['\"]")
+                    self.assertRegex(client, rf"__ModuleLoader__\.load\(\s*\{{\s*id:\s*['\"]{package['name']}['\"]")
                     self.assertIn("srcDoc", client)
                     self.assertIn("sanmuWorkbench/request", client)
                     self.assertIn("ctx.connection.rpc.call", client)
@@ -349,7 +349,7 @@ class DistributionTests(unittest.TestCase):
             panel = root / build.ZCODE_SHELL_DIR / "assets/panel.html"
             original = panel.read_text(encoding="utf-8")
             panel.write_text(original.replace('class="brand-sub">v', 'class="brand-sub">v0.0.0-'), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "server/panel version"):
+            with self.assertRaisesRegex(ValueError, "sync-shell"):
                 build.validate(root)
             panel.write_text(original, encoding="utf-8")
             subprocess.run(["git", "-C", str(root), "update-index", "--force-remove", "--", f"{build.ZCODE_SHELL_DIR}/assets/panel.html"],
@@ -360,6 +360,27 @@ class DistributionTests(unittest.TestCase):
             panel.unlink()
             with self.assertRaisesRegex(ValueError, "Missing or invalid ZCode|not a regular file"):
                 build.validate(root)
+
+    def test_client_loader_identity_is_scoped_and_version_must_be_complete(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.fixture(root)
+            client = root / "scripts/dsh-client.js"
+            data = client.read_bytes().replace(b"'sanmu-skills'", b'"sanmu-skills"', 1)
+            client.write_bytes(data + b"\n// 'sanmu-skills'")
+            build.sync_shell(root)
+            mirror = (root / build.ZCODE_SHELL_DIR / "scripts/dsh-client.js").read_bytes()
+            self.assertIn(b'id: "sanmu-paper-search"', mirror)
+            self.assertTrue(mirror.endswith(b"// 'sanmu-skills'"))
+            build.validate(root)
+            version = build.read_json(root / "distribution/manifest.json")["version"].encode()
+            client.write_bytes(data.replace(version, version + b"+other"))
+            build.sync_shell(root)
+            with self.assertRaisesRegex(ValueError, "version markers"):
+                build.validate(root)
+            client.write_bytes(data.replace(b'"sanmu-skills"', b'"bad-loader"'))
+            with self.assertRaisesRegex(ValueError, "package registration"):
+                build.sync_shell(root)
 
     def test_shell_drift_is_rejected_and_sync_is_scoped_and_idempotent(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -398,6 +419,45 @@ class DistributionTests(unittest.TestCase):
                         self.assertEqual(archive.read("scripts/" + suffix), archive.read(path))
                 metadata = json.loads(archive.read(".zcode-plugin/plugin.json"))
                 self.assertEqual(metadata["version"], build.read_json(build.ROOT / "distribution/manifest.json")["version"])
+
+    def test_version_sync_covers_runtime_and_shell_without_changing_the_market_pin(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.fixture(root)
+            index = root / "distribution/deepseek/index.json"
+            index.parent.mkdir()
+            index.write_bytes(b"pinned")
+            manifest = root / "distribution/manifest.json"
+            release = build.read_json(manifest)
+            release["version"] = "9.8.7-rc.6"
+            manifest.write_text(json.dumps(release), encoding="utf-8")
+            before = (root / "assets/panel.html").read_bytes()
+            build.sync_versions(root)
+            self.assertEqual(build.read_json(manifest)["workbuddyVersion"], release["version"])
+            self.assertEqual(index.read_bytes(), b"pinned")
+            self.assertEqual(before.count(b"\r\n"), (root / "assets/panel.html").read_bytes().count(b"\r\n"))
+            self.assertEqual(build.sync_versions(root), [])
+            build.validate(root)
+            for name in ("scripts/sanmu.mjs", "scripts/panel-server.mjs", "scripts/dsh-client.js"):
+                with self.subTest(path=name):
+                    path = root / name
+                    data = path.read_bytes()
+                    self.assertIn(b"9.8.7-rc.6", data)
+                    path.write_bytes(data.replace(b"9.8.7-rc.6", b"9.8.6", 1))
+                    with self.assertRaisesRegex(ValueError, "version differs"):
+                        build.validate(root)
+                    path.write_bytes(data)
+
+    def test_dsh_peers_must_use_the_host_engine_range(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.fixture(root)
+            package = root / build.ZCODE_SHELL_DIR / "package.json"
+            spec = build.read_json(package)
+            spec["peerDependencies"]["@deepseek-ai/dsh-mcp-client"] = "*"
+            package.write_text(json.dumps(spec), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "DeepSeek version"):
+                build.validate(root)
 
     def test_all_host_and_marketplace_versions_must_match_release(self):
         with tempfile.TemporaryDirectory() as temporary:

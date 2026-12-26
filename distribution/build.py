@@ -247,6 +247,69 @@ def validate_client(root, package, files, label):
             raise ValueError(f"Missing localized DeepSeek display metadata: {label}: {language}")
 
 
+# The shell and offline files must work without reading the root manifest at
+# runtime. Rewrite only the published version markers, preserving original EOLs.
+SEMVER = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?"
+HOST_MANIFESTS = ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json",
+                  ".zcode-plugin/plugin.json", "package.json")
+SHELL_MANIFESTS = (".zcode-plugin/plugin.json", ".claude-plugin/plugin.json", "package.json")
+MARKETPLACES = (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json", "marketplace.json")
+RUNTIME_MARKERS = {
+    "scripts/sanmu.mjs": (r'const version = "', 1),
+    "scripts/dsh-client.js": (r"const VERSION = '", 1),
+    "scripts/mcp-server.mjs": (r'\bversion:\s*"', 1),
+    "scripts/panel-server.mjs": (r'name: "sanmu-browser", version: "', 2),
+    "assets/panel.html": (r'class="brand-sub">v|name: "sanmu-paper-search", version: "', 2),
+}
+
+
+def version_changes(root, version, markers):
+    if not isinstance(version, str) or not re.fullmatch(SEMVER, version):
+        raise ValueError("Expected a semantic release version")
+    changes = {}
+    for path, (prefix, count) in markers.items():
+        file = root / path
+        if file.resolve() != root.resolve() / path:
+            raise ValueError(f"Refusing linked version input: {path}")
+        original = file.read_bytes().decode("utf-8")
+        pattern = rf"""({prefix}){SEMVER}(?=["'<])"""
+        updated, found = re.subn(pattern, lambda m: m[1] + version, original)
+        if found != count:
+            raise ValueError(f"Expected {count} version markers in {path}, found {found}")
+        if updated != original:
+            changes[path] = updated.encode("utf-8")
+    return changes
+
+
+def sync_versions(root=ROOT):
+    release = read_json(root / "distribution/manifest.json")
+    markers = dict(RUNTIME_MARKERS)
+    if "workbuddyVersion" in release:
+        markers["distribution/manifest.json"] = (r'"workbuddyVersion"\s*:\s*"', 1)
+    manifests = [*HOST_MANIFESTS, *(f"{ZCODE_SHELL_DIR}/{name}" for name in SHELL_MANIFESTS)]
+    for path in MARKETPLACES:
+        if "version" in read_json(root / path)["plugins"][0]:
+            manifests.append(path)
+    for path in manifests:
+        markers[path] = (r'"version"\s*:\s*"', 1)
+    changes = version_changes(root, release["version"], markers)
+    for path, data in changes.items():
+        (root / path).write_bytes(data)
+    return [*changes, *(f"{ZCODE_SHELL_DIR}/{path}" for path in sync_shell(root))]
+
+
+def shell_client(data):
+    # Only package identities vary. Keep the workbench kind and unrelated text intact.
+    for registration in (rb"window\.__ModuleLoader__\.load\(\s*\{\s*id",
+                         rb"ctx\.sidebarRightTabs\.register\(\s*\{\s*id",
+                         rb"""ctx\.slots\.register\(\s*\{\s*name:\s*["']sidebar\.right\.pane\.tab["'],\s*key"""):
+        pattern = rb"""(""" + registration + rb"""\s*:\s*)(['"])sanmu-skills\2"""
+        data, count = re.subn(pattern, rb"\1\2sanmu-paper-search\2", data)
+        if count != 1:
+            raise ValueError(f"Expected one DeepSeek package registration for {registration!r}")
+    return data
+
+
 def sync_shell(root=ROOT, *, check=False):
     """Refresh tracked shell copies, or reject drift without touching the checkout."""
     changed = []
@@ -258,7 +321,7 @@ def sync_shell(root=ROOT, *, check=False):
                 raise ValueError(f"Refusing linked shell input or output: {file}")
         data = source.read_bytes()
         if path == "scripts/dsh-client.js":
-            data = data.replace(b"'sanmu-skills'", b"'sanmu-paper-search'")
+            data = shell_client(data)
         if target.is_file() and target.read_bytes() == data:
             continue
         changed.append(path)
@@ -287,8 +350,7 @@ def zcode_sources(files):
 
 def validate_hosts(root, release, files):
     version = release["version"]
-    manifests = ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".zcode-plugin/plugin.json", "package.json")
-    for path in manifests:
+    for path in HOST_MANIFESTS:
         plugin = read_json(root / path)
         if plugin.get("name") != release["name"] or plugin.get("version") != version:
             raise ValueError(f"Plugin name/version differs from release manifest: {path}")
@@ -308,7 +370,7 @@ def validate_hosts(root, release, files):
         if path == "mcp.json" and config.get("$schema") != "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json":
             raise ValueError("Invalid portable MCP schema: mcp.json")
         validate_mcp(config, files, path, variable, "scripts/sanmu.mjs", cli=True)
-    for path in (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json", "marketplace.json"):
+    for path in MARKETPLACES:
         market = read_json(root / path)
         entries = market.get("plugins", [])
         if market.get("name") != release["name"] or [p.get("name") for p in entries] != [release["name"]]:
@@ -344,7 +406,7 @@ def validate(root=ROOT):
     release = read_json(root / "distribution/manifest.json")
     version = release["version"]
     for value in (version, release.get("workbuddyVersion", version)):
-        if not isinstance(value, str) or not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", value):
+        if not isinstance(value, str) or not re.fullmatch(SEMVER, value):
             raise ValueError("Release and WorkBuddy versions must be semantic versions")
     if release.get("workbuddyVersion", version) != version:
         raise ValueError("WorkBuddy version differs from release manifest")
@@ -412,7 +474,7 @@ def validate(root=ROOT):
             raise ValueError(f"Missing or invalid ZCode plugin shell file: {ZCODE_SHELL_DIR}/{rel}")
         if f"{ZCODE_SHELL_DIR}/{rel}" not in files:
             raise ValueError(f"ZCode plugin shell file must be tracked in Git: {rel}")
-    for rel_manifest in (".zcode-plugin/plugin.json", ".claude-plugin/plugin.json", "package.json"):
+    for rel_manifest in SHELL_MANIFESTS:
         zcode_plugin = read_json(zcode_shell_root / rel_manifest)
         if zcode_plugin.get("name") != "sanmu-paper-search" or zcode_plugin.get("version") != version:
             raise ValueError(f"ZCode plugin name/version differs from release manifest: {rel_manifest}")
@@ -430,12 +492,16 @@ def validate(root=ROOT):
     if require_path(patch, zcode_files, "ZCode package.json dsh.bundle.patch") != "cordis.patch.yml":
         raise ValueError("Unexpected DeepSeek patch path: ZCode package.json")
     validate_patch(zcode_shell_root, "cordis.patch.yml", zcode_files)
-    server_text = (zcode_shell_root / "scripts/mcp-server.mjs").read_text(encoding="utf-8")
-    panel_text = (zcode_shell_root / "assets/panel.html").read_text(encoding="utf-8")
-    server_versions = re.findall(r'\bversion:\s*"(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)"', server_text)
-    panel_versions = re.findall(r'(?:\bversion:\s*"|class="brand-sub">v)(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)', panel_text)
-    if not server_versions or not panel_versions or any(value != version for value in server_versions + panel_versions):
-        raise ValueError("ZCode server/panel version differs from release manifest")
+    main_package = read_json(root / "package.json")
+    engine = main_package.get("engines", {}).get("dsh")
+    for spec in (main_package, package):
+        peers = spec.get("peerDependencies", {})
+        if (not engine or spec.get("engines", {}).get("dsh") != engine
+                or any(peers.get("@deepseek-ai/" + name) != engine for name in ("dsh-mcp-client", "dsh-skill-filesystem"))):
+            raise ValueError("DeepSeek version differs between root engine, shell and peers")
+    stale = version_changes(root, version, RUNTIME_MARKERS)
+    if stale:
+        raise ValueError(f"Runtime version differs from release manifest: {', '.join(stale)}. Run sync-versions")
     sync_shell(root, check=True)
     budget = release.get("packageBudget", {"maxFiles": 200, "maxBytes": 5 * 1024 * 1024})
     for key in ("maxFiles", "maxBytes"):
@@ -577,10 +643,13 @@ def build(output, root=ROOT):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("check", "build", "sync-shell"))
+    parser.add_argument("command", choices=("check", "build", "sync-shell", "sync-versions"))
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
-    if args.command == "sync-shell":
+    if args.command == "sync-versions":
+        for path in sync_versions():
+            print(f"Updated {path}")
+    elif args.command == "sync-shell":
         for path in sync_shell():
             print(f"Updated {ZCODE_SHELL_DIR}/{path}")
     elif args.command == "check":

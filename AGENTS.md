@@ -22,7 +22,7 @@
   - Host 适配器：`distribution/zcode/sanmu-paper-search/scripts/dsh-plugin.mjs`。
   - Client 适配器：`scripts/dsh-client.js`（独立外壳为 `distribution/zcode/sanmu-paper-search/scripts/dsh-client.js`）。
   - 通过既有认证连接的 `sanmuWorkbench/request` RPC 提供 HTML，由原生 React 容器以 `iframe srcDoc` 呈现，不启动额外 HTTP 服务/端口；原只读路由保留兼容。
-  - 面板工具调用走上述 RPC 和宿主批量工具接口，经过会话策略流水线并绑定工作区，不写入聊天日志；会话消息通过受控 `postMessage` 提交到当前会话；主题与字体从 `document.body` 自动同步。
+  - 面板工具调用走上述 RPC 和宿主工具接口（按能力选用批量或旧版单次签名），经过会话策略流水线并绑定工作区，不写入聊天日志；会话消息通过受控 `postMessage` 提交到当前会话；主题与字体从 `document.body` 自动同步。
   - 必须保持旧的 `dsh-plugin-sanmu-sidebar` 处于禁用状态。
 - **ZCode 挂载机制**：通过 `.zcode-plugin/plugin.json` 挂载 `ui://sanmu-paper-search/panel.html`，MCP Server 键名严格保持单一 `sanmu`。用户现有 ZCode 插件缓存与配置严禁破坏。
 
@@ -53,7 +53,7 @@ python -m unittest discover -s tests/sanmu-paper-reader -v
 
 ## 4. 版本发布严格工作流
 
-1. **版本号对齐**：更新 `distribution/manifest.json`、根/外壳 `package.json`、各宿主 `plugin.json`、`marketplace.json`、CLI 及工作台版本标识。
+1. **版本号对齐**：只修改 `distribution/manifest.json` 的 `version`，执行 `python distribution/build.py sync-versions` 生成渠道版本、运行标识与外壳。检查差异后执行 `check`。市场提交索引在第二阶段单独生成。
 2. **Git 跟踪要求**：构建工具**只打包 Git 已跟踪（tracked / staged）的文件**。所有新增文件必须先 `git add`！
 3. **正式构建**：
    ```bash
@@ -68,7 +68,7 @@ python -m unittest discover -s tests/sanmu-paper-reader -v
    git tag -a v<version> -m "sanmu-skills v<version> release"
    git push --atomic origin main refs/tags/v<version>
    ```
-6. **GitHub Release 发布**：平铺上传 10 项资产并附带详细 Release Notes。
+6. **GitHub Release 发布**：平铺上传 11 项资产并附带详细 Release Notes。
 7. **同步副克隆**：进入 `C:\Users\Administrator\.agents\repos\wusen-skills`，执行 `git merge --ff-only origin/main` 保持双仓同步。
 
 ---
