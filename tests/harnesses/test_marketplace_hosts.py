@@ -122,7 +122,10 @@ class MarketplaceHosts(unittest.TestCase):
             process.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "initialized"}) + "\n")
             process.stdin.flush()
             skills = request("skills/list", {"cwds": [str(self.sandbox)], "forceReload": True})
-            self.assertIn("sanmu-paper-reader", json.dumps(skills))
+            discovered = {skill["name"] for group in skills["data"] for skill in group["skills"]
+                          if skill["enabled"] and skill["name"].startswith("sanmu-skills:")}
+            self.assertEqual(discovered, {"sanmu-skills:sanmu-doc2md", "sanmu-skills:sanmu-paper-reader",
+                                          "sanmu-skills:sanmu-paper-search"})
             thread = request("thread/start", {"cwd": str(self.sandbox), "approvalPolicy": "never", "sandbox": "read-only", "experimentalRawEvents": False})
             thread_id = thread["thread"]["id"]
             status = request("mcpServerStatus/list", {"threadId": thread_id, "detail": "toolsAndAuthOnly"})

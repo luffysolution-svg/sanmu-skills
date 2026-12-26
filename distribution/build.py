@@ -196,15 +196,29 @@ def npm_files(root, files):
 
 def validate_mcp(config, files, label, variable, entrypoint, cli=False):
     servers = config.get("mcpServers")
-    if not isinstance(servers, dict) or not servers:
-        raise ValueError(f"Missing MCP server configuration: {label}")
-    for server in servers.values():
-        args = server.get("args", []) if isinstance(server, dict) else []
-        expected = [f"${{{variable}}}/{entrypoint}", *(["mcp"] if cli else [])]
-        if (not isinstance(server, dict) or server.get("command") != "node"
-                or server.get("type", "stdio") != "stdio" or args != expected):
-            raise ValueError(f"Invalid packaged MCP command: {label}")
-        require_path(entrypoint, files, label)
+    if not isinstance(servers, dict) or set(servers) != {"sanmu"}:
+        raise ValueError(f"Expected exactly one MCP server named sanmu: {label}")
+    server = servers["sanmu"]
+    prefix = f"${{{variable}}}" if variable else "."
+    expected = [f"{prefix}/{entrypoint}", *(["mcp"] if cli else [])]
+    if (not isinstance(server, dict) or server.get("command") != "node"
+            or server.get("type", "stdio") != "stdio" or server.get("args") != expected):
+        raise ValueError(f"Invalid packaged MCP command: {label}")
+    require_path(entrypoint, files, label)
+
+
+def validate_sidebar(plugin, files, label, *, standalone):
+    if require_path(plugin.get("skills"), files, label, directory=True) != "skills":
+        raise ValueError(f"ZCode plugin must expose all three skills: {label}")
+    if standalone:
+        require_path(plugin.get("commands"), files, label, directory=True)
+    entry = "scripts/mcp-server.mjs" if standalone else "scripts/sanmu.mjs"
+    validate_mcp(plugin, files, label, "CLAUDE_PLUGIN_ROOT", entry, cli=not standalone)
+    surfaces = plugin.get("ui", {}).get("surfaces", [])
+    if (len(surfaces) != 1 or surfaces[0].get("server") != "sanmu"
+            or surfaces[0].get("resourceUri") != "ui://sanmu-paper-search/panel.html"
+            or surfaces[0].get("id") != "sanmu-paper-search"):
+        raise ValueError(f"Invalid ZCode workbench binding: {label}")
 
 
 def validate_patch(root, path, files):
@@ -252,7 +266,7 @@ def validate_client(root, package, files, label):
 SEMVER = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?"
 HOST_MANIFESTS = ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json",
                   ".zcode-plugin/plugin.json", "package.json")
-SHELL_MANIFESTS = (".zcode-plugin/plugin.json", ".claude-plugin/plugin.json", "package.json")
+SHELL_MANIFESTS = (".zcode-plugin/plugin.json", "package.json")
 MARKETPLACES = (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json", "marketplace.json")
 RUNTIME_MARKERS = {
     "scripts/sanmu.mjs": (r'const version = "', 1),
@@ -313,8 +327,10 @@ def shell_client(data):
 def sync_shell(root=ROOT, *, check=False):
     """Refresh tracked shell copies, or reject drift without touching the checkout."""
     changed = []
-    for path in SHELL_MIRRORS:
-        source = root / path
+    sources = {path: root / path for path in SHELL_MIRRORS}
+    # Standalone ZCode ships both manifest paths with the same contract.
+    sources[".claude-plugin/plugin.json"] = root / ZCODE_SHELL_DIR / ".zcode-plugin/plugin.json"
+    for path, source in sources.items():
         target = root / ZCODE_SHELL_DIR / path
         for file in (source, target):
             if file.is_symlink() or file.resolve() != root.resolve() / file.relative_to(root):
@@ -365,7 +381,10 @@ def validate_hosts(root, release, files):
             raise ValueError(f"Plugin must expose all three skills: {path}")
         if require_path(plugin.get("mcpServers"), files, path) != mcp:
             raise ValueError(f"Unexpected MCP manifest path: {path}")
-    for path, variable in (("mcp.json", "PLUGIN_ROOT"), (".mcp.json", "CLAUDE_PLUGIN_ROOT")):
+    sidebar = ".zcode-plugin/plugin.json"
+    validate_sidebar(read_json(root / sidebar), files, sidebar, standalone=False)
+    for path, variable in (("mcp.json", "PLUGIN_ROOT"), (".mcp.json", "CLAUDE_PLUGIN_ROOT"),
+                           (".codex-plugin/mcp-env.json", None)):
         config = read_json(root / path)
         if path == "mcp.json" and config.get("$schema") != "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json":
             raise ValueError("Invalid portable MCP schema: mcp.json")
@@ -474,17 +493,13 @@ def validate(root=ROOT):
             raise ValueError(f"Missing or invalid ZCode plugin shell file: {ZCODE_SHELL_DIR}/{rel}")
         if f"{ZCODE_SHELL_DIR}/{rel}" not in files:
             raise ValueError(f"ZCode plugin shell file must be tracked in Git: {rel}")
-    for rel_manifest in SHELL_MANIFESTS:
+    for rel_manifest in (*SHELL_MANIFESTS, ".claude-plugin/plugin.json"):
         zcode_plugin = read_json(zcode_shell_root / rel_manifest)
         if zcode_plugin.get("name") != "sanmu-paper-search" or zcode_plugin.get("version") != version:
             raise ValueError(f"ZCode plugin name/version differs from release manifest: {rel_manifest}")
     zcode_files = zcode_sources(selected)
-    for path in (".zcode-plugin/plugin.json", ".claude-plugin/plugin.json"):
-        plugin = read_json(zcode_shell_root / path)
-        if require_path(plugin.get("skills"), zcode_files, path, directory=True) != "skills":
-            raise ValueError(f"ZCode plugin must expose all three skills: {path}")
-        require_path(plugin.get("commands"), zcode_files, path, directory=True)
-        validate_mcp(plugin, zcode_files, path, "CLAUDE_PLUGIN_ROOT", "scripts/mcp-server.mjs")
+    sidebar = ".zcode-plugin/plugin.json"
+    validate_sidebar(read_json(zcode_shell_root / sidebar), zcode_files, sidebar, standalone=True)
     package = read_json(zcode_shell_root / "package.json")
     require_path(package.get("main"), zcode_files, "ZCode package.json main")
     validate_client(zcode_shell_root, package, zcode_files, "ZCode package.json")

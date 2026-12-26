@@ -415,6 +415,12 @@ class DistributionTests(unittest.TestCase):
                     self.assertEqual(target.read_bytes(), original)
                     self.assertEqual(build.sync_shell(root), [name])
                     self.assertEqual(target.read_bytes(), original + b" ")
+            alias = shell / ".claude-plugin/plugin.json"
+            alias.write_bytes(alias.read_bytes() + b" ")
+            with self.assertRaisesRegex(ValueError, "sync-shell"):
+                build.validate(root)
+            self.assertEqual(build.sync_shell(root), [".claude-plugin/plugin.json"])
+            self.assertEqual(alias.read_bytes(), (shell / ".zcode-plugin/plugin.json").read_bytes())
             self.assertEqual(build.sync_shell(root), [])
             self.assertEqual(plugin.read_bytes(), host)
             build.validate(root)
@@ -506,6 +512,10 @@ class DistributionTests(unittest.TestCase):
             root = Path(temporary)
             self.fixture(root)
             mutations = [
+                (".zcode-plugin/plugin.json", lambda data: data["mcpServers"].update({"extra": data["mcpServers"]["sanmu"]})),
+                (".zcode-plugin/plugin.json", lambda data: data["ui"]["surfaces"][0].update({"server": "missing"})),
+                (".codex-plugin/mcp-env.json", lambda data: data["mcpServers"]["sanmu"].update({"args": ["missing"]})),
+                (f"{build.ZCODE_SHELL_DIR}/.zcode-plugin/plugin.json", lambda data: data["ui"]["surfaces"][0].update({"resourceUri": "ui://missing"})),
                 ("plugin.json", lambda data: data.update({"$schema": "https://example.org/invalid"})),
                 ("mcp.json", lambda data: data.update({"$schema": "https://example.org/invalid"})),
                 ("mcp.json", lambda data: next(iter(data["mcpServers"].values())).update({"args": ["missing.mjs"]})),
