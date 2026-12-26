@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -167,16 +168,22 @@ export async function apply(ctx, config = {}) {
   function visibleTools(agent) {
     return (registry ? tools.getAll(agent) : tools.schemas(agent)).filter(tool => tool.name.startsWith(toolPrefix));
   }
+  const currentWorkspace = agent => resolveWorkspace(ctx, config, process.env, agent);
+  // Host policy may await approval before tools/execute runs. Carry the original
+  // workspace through that wait without adding private fields to the wire call.
+  const submitted = new AsyncLocalStorage();
   async function executeTool(agent, signal, callId, name, args) {
+    const request = { agent, callId, workspace: currentWorkspace(agent) };
+    const dispatch = input => submitted.run(request, () => tools.execute({ ...input, agent, signal }));
     // 0.2.1 predates batch execution. Choose by capability before dispatch:
     // retrying a rejected operation with another signature can repeat a write.
     if (!registry && typeof tools.executionMode === 'function' && typeof tools.setExecutor !== 'function') {
-      return tools.execute({ agent, signal, callId, name, arguments: args });
+      return dispatch({ callId, name, arguments: args });
     }
     // Registry hosts select the exact definition before policy and hooks.
     // Bind first, then let the host run its full policy pipeline without a log.
-    if (registry) await inSession(agent, signal, state => ensure(state, signal));
-    const batch = await tools.execute({ calls: [{ id: callId, name, arguments: JSON.stringify(args) }], agent, signal });
+    if (registry) await inSession(agent, signal, { workspace: request.workspace });
+    const batch = await dispatch({ calls: [{ id: callId, name, arguments: JSON.stringify(args) }] });
     return batch.results[0]?.result;
   }
   const children = new Set();
@@ -248,21 +255,29 @@ export async function apply(ctx, config = {}) {
     }, 'sanmu-skills.session');
     return state;
   }
-  function inSession(agent, signal, operation) {
+  function inSession(agent, signal, { retry = false, workspace = currentWorkspace(agent) } = {}, operation) {
     const state = sessionState(agent);
-    const result = state.queue.then(async () => {
+    const checkSession = () => {
       check(signal);
       if (state.closed) throw new Error('sanmu-skills: the invoking Session is disposed.');
-      return await operation(state);
+      if (currentWorkspace(agent) !== workspace) {
+        throw new Error('sanmu-skills: the workspace changed while the request was pending; retry in the intended workspace.');
+      }
+    };
+    const result = state.queue.then(async () => {
+      checkSession();
+      if (retry && startupError) initialize = initializeHost();
+      await initialize;
+      checkSession();
+      if (startupError) throw unavailable(startupError);
+      const bridge = await ensure(state, workspace, retry, checkSession);
+      checkSession();
+      return operation?.(bridge);
     });
     state.queue = result.catch(() => {});
     return result;
   }
-  async function ensure(state, signal, retry = false) {
-    await initialize;
-    check(signal);
-    if (startupError) throw unavailable(startupError);
-    const workspace = resolveWorkspace(ctx, config, process.env, state.agent);
+  async function ensure(state, workspace, retry, checkSession) {
     // Oldest scopes first: a nested agent can share its parent's bridge when
     // the inherited tool definitions already target the same directory.
     for (const bridge of bridges) refresh(bridge);
@@ -270,6 +285,7 @@ export async function apply(ctx, config = {}) {
       await disposeChild(state.own.child);
       bridges.delete(state.own);
       state.own = undefined;
+      checkSession();
     }
     if (!state.own && !retry) {
       for (const schema of visibleTools(state.agent)) {
@@ -279,7 +295,6 @@ export async function apply(ctx, config = {}) {
       if (globalBridge?.workspace === workspace && !globalBridge.names.length) throw unavailable(globalBridge.error);
     }
     if (!state.own) state.own = await startBridge(state.agent.ctx, state.agent);
-    check(signal);
     if (state.closed) {
       await disposeChild(state.own.child);
       throw new Error('sanmu-skills: the invoking Session is disposed.');
@@ -295,6 +310,7 @@ export async function apply(ctx, config = {}) {
     await Promise.allSettled(activeSessions.map(state => state.queue));
     sessions.clear();
     bridges.clear();
+    submitted.disable();
   }, 'sanmu-skills.children');
 
   const command = {
@@ -315,17 +331,12 @@ export async function apply(ctx, config = {}) {
             check(signal);
             return { kind: 'success', text: JSON.stringify(panel) };
           }
-          const result = await inSession(agent, signal, async state => {
-            if (request.action === 'retry' && startupError) {
-              initialize = initializeHost();
-              await initialize;
-            }
-            await ensure(state, signal, request.action === 'retry');
-            return request.action === 'retry' ? { ready: true, workspaceRoot: resolveWorkspace(ctx, config, process.env, agent) }
-              : { tools: visibleTools(agent).map(tool => ({
-                name: tool.name.slice(toolPrefix.length), description: tool.description, inputSchema: tool.parameters
-              })) };
-          });
+          const retry = request.action === 'retry';
+          const result = await inSession(agent, signal, { retry }, bridge => retry
+            ? { ready: true, workspaceRoot: bridge.workspace }
+            : { tools: visibleTools(agent).map(tool => ({
+              name: tool.name.slice(toolPrefix.length), description: tool.description, inputSchema: tool.parameters
+            })) });
           return { kind: 'success', text: JSON.stringify(result) };
         }
         if (typeof request.name !== 'string' || !/^[A-Za-z0-9_-]+$/.test(request.name)
@@ -399,8 +410,9 @@ export async function apply(ctx, config = {}) {
   }));
   ctx.on('tools/execute', async (exec, next) => {
     if (!exec.name.startsWith(toolPrefix) || !exec.agent) return next();
-    return inSession(exec.agent, exec.signal, async state => {
-      await ensure(state, exec.signal);
+    const request = submitted.getStore();
+    const workspace = request?.agent === exec.agent && request.callId === exec.callId ? request.workspace : undefined;
+    return inSession(exec.agent, exec.signal, { workspace }, () => {
       if (registry && exec.definition && tools.get(exec.name, exec.agent) !== exec.definition) {
         throw new Error('sanmu-skills: the workspace or tool binding changed after selection; retry the call.');
       }
@@ -408,7 +420,7 @@ export async function apply(ctx, config = {}) {
     });
   });
   ctx.on('agent/created', async ({ agent, signal }) => {
-    try { await inSession(agent, signal, state => ensure(state, signal)); }
+    try { await inSession(agent, signal); }
     catch (error) { if (!signal?.aborted && !stopped) ctx.logger?.warn?.(errorText(error)); }
   });
 

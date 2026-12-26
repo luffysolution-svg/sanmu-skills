@@ -517,6 +517,76 @@ test('DSH 0.3 prepares workspace bindings before batch selection and refuses a s
   assert.deepEqual(await open(), { kind: 'error', text: 'denied' });
 });
 
+for (const registry of [false, true]) {
+  const host = registry ? 'DSH 0.3 registry' : 'DSH 0.2 batch';
+  test(host + ' refuses queued relative paths after a Session moves, then accepts a fresh request', { timeout: 5000 }, async t => {
+    const directory = await temporary(t);
+    const adapter = await fixturePackage(directory);
+    const ctx = fixtureContext({ registry });
+    ctx.profileContext = { cwd: directory };
+    t.after(() => ctx.unload());
+    await adapter.apply(ctx);
+    const agent = ctx.agent(join(directory, 'workspace-a'));
+    await ctx.announce(agent);
+    const entered = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    const handled = [];
+    ctx.respond = async (args, exec, config) => {
+      handled.push({ id: exec.callId, cwd: config.cwd, args });
+      if (exec.callId === 'search') {
+        entered.resolve();
+        await release.promise;
+      }
+      return { content: [] };
+    };
+    const search = ctx.command({ name: 'search_papers' }, agent, { commandId: 'search' });
+    await entered.promise;
+    const request = { name: 'doc2md', arguments: { input: 'paper.pdf' } };
+    const document = ctx.command(request, agent, { commandId: 'queued' });
+    await new Promise(setImmediate);
+    agent.session.currentCwd = join(directory, 'workspace-b');
+    release.resolve();
+    assert.equal((await search).kind, 'success');
+    const rejected = await document;
+    assert.equal(rejected.kind, 'error');
+    assert.match(rejected.text, /workspace.*retry/i);
+    assert.deepEqual(handled, [{ id: 'search', cwd: agent.session.header.cwd, args: {} }]);
+    const retry = await ctx.command(request, agent, { commandId: 'fresh' });
+    assert.equal(retry.kind, 'success');
+    assert.equal(handled.length, 2);
+    assert.deepEqual(handled[1], { id: 'fresh', cwd: agent.session.currentCwd, args: request.arguments });
+  });
+
+  test(host + ' preserves the submitted directory while awaiting host policy', { timeout: 5000 }, async t => {
+    const directory = await temporary(t);
+    const adapter = await fixturePackage(directory);
+    const ctx = fixtureContext({ registry });
+    ctx.profileContext = { cwd: directory };
+    t.after(() => ctx.unload());
+    await adapter.apply(ctx);
+    const agent = ctx.agent(directory);
+    const entered = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    const execute = ctx.tools.execute;
+    ctx.tools.execute = async batch => {
+      entered.resolve();
+      await release.promise;
+      return execute(batch);
+    };
+    let handled = 0;
+    ctx.respond = async () => { handled++; return { content: [] }; };
+    const operation = ctx.command({ name: 'doc2md', arguments: { input: 'paper.pdf' } }, agent);
+    await entered.promise;
+    agent.session.currentCwd = join(directory, 'moved-during-policy');
+    release.resolve();
+    const result = await operation;
+    assert.equal(result.kind, 'error');
+    assert.match(result.text, /workspace.*retry/i);
+    assert.equal(handled, 0);
+    assert.equal(ctx.executions.length, 1);
+  });
+}
+
 test('retry waits for the current Session operation; unload removes command, scoped bridges and children', async t => {
   const directory = await temporary(t);
   const adapter = await fixturePackage(directory);
@@ -788,6 +858,24 @@ test('official runtime discovers packaged skills, executes real MCP via native c
         if (request.action === 'panel/read') assert.match(value.html, /<!doctype html>/i);
         if (request.name) assert.equal(value.structuredContent.settings.workspaceRoot, ${JSON.stringify(secondWorkspace)});
       }
+      const entered = Promise.withResolvers();
+      const release = Promise.withResolvers();
+      const waitForPolicy = ctx.on('tools/pre-execute', async (exec, next) => {
+        if (exec.name === name) {
+          entered.resolve();
+          await release.promise;
+        }
+        return next();
+      });
+      const pending = rpc({ name: 'open_panel', arguments: {} });
+      await entered.promise;
+      cwdOf.set(second.session, ${JSON.stringify(changedWorkspace)});
+      release.resolve();
+      const stale = await pending;
+      assert.equal(stale.value.result.kind, 'error');
+      assert.match(stale.value.result.text, /workspace.*retry/i);
+      waitForPolicy();
+      cwdOf.set(second.session, ${JSON.stringify(secondWorkspace)});
       const denyUi = ctx.tools.guard(exec => exec.name === '${prefix}save_config' ? 'UI policy denial' : undefined);
       const deniedUi = await rpc({ name: 'save_config', arguments: {} });
       assert.equal(deniedUi.value.result.kind, 'error');
