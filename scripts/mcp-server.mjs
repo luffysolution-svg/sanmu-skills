@@ -4475,7 +4475,7 @@ function loadDoc2mdJob(jobId) {
   const meta = readJsonSafe(join(jobDir, "job-meta.json"), null);
   if (!meta) throw new Error(`解析任务元数据损坏或不存在: ${jobId}`);
   const progress = readDoc2mdLiveProgress(jobDir, meta.progress || {});
-  const previewEntry = meta.outDir ? activePreviewServers.get(resolve(meta.outDir)) : null;
+  const previewEntry = meta.outDir ? activePreviewServers.get(resolveWorkspacePath(meta.outDir)) : null;
   const previewAlive = Boolean(previewEntry && previewEntry.child && previewEntry.child.exitCode === null);
   return {
     ...meta,
@@ -5450,9 +5450,10 @@ async function startKatexPreviewServer(outDir, requestedPort = 8766, openInBrows
 }
 
 function stopKatexPreviewServer(outDir = null) {
+  const target = outDir ? resolveWorkspacePath(outDir) : null;
   let stopped = 0;
   for (const [key, entry] of [...activePreviewServers.entries()]) {
-    if (!outDir || key === resolve(outDir)) {
+    if (!target || key === target) {
       try {
         entry.child.kill();
       } catch {}
@@ -5792,6 +5793,7 @@ async function manageDoc2mdAction(input = {}) {
   if (act === "stop_preview") {
     const job = input.jobId ? loadDoc2mdJob(input.jobId) : null;
     const targetOut = input.outDir || job?.outDir || null;
+    if (job && !targetOut) throw new Error("此任务没有可停止预览的输出目录。");
     const count = stopKatexPreviewServer(targetOut);
     const panelState = await getFullPanelState();
     return {

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { after, test } from "node:test";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startMcpServer } from "./mcp-driver.mjs";
 import { makePanel } from "./panel-harness.mjs";
@@ -1262,7 +1262,10 @@ sys.exit("fixture assembly stopped")
     const prevRes = await call("manage_doc2md", { action: "preview", jobId: job.jobId, openInBrowser: false });
     assert.equal(prevRes.isError, undefined);
     assert.ok(prevRes.structuredContent.previewServer?.url?.startsWith("http://127.0.0.1:"));
-    const stopRes = await call("manage_doc2md", { action: "stop_preview", jobId: job.jobId });
+    const fromWorkspace = relative(workspace, prevRes.structuredContent.previewServer.outDir);
+    const stopRes = await call("manage_doc2md", { action: "stop_preview", outDir: fromWorkspace });
+    const cleanup = await call("manage_doc2md", { action: "stop_preview", jobId: job.jobId });
+    assert.equal(cleanup.structuredContent.stoppedPreviews, 0);
     assert.equal(stopRes.isError, undefined);
     assert.equal(stopRes.structuredContent.stoppedPreviews, 1);
 
