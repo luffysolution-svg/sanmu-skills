@@ -1023,11 +1023,16 @@ test('filter counters and normalized rows agree on exclusions, PDF sources and b
     { ...paper('A'), venue_rank: { is_top_tier: true }, local_pdf_path: 'sample.pdf' },
     { ...paper('B'), candidate_pdf_urls: ['https://example.org/file.pdf'], abstract: '   ', zotero_match: { matched: true } },
     { ...paper('C'), primary_pdf_url: 'https://example.org/c.pdf' },
+    { ...paper('arxiv'), identifiers: { arxiv: ['2501.12345'] } },
+    { ...paper('legacy'), pdfUrl: 'https://example.org/legacy.pdf' },
+    { ...paper('oa'), oa_locations: [{url: 'https://example.org/article-pdf/full'}] },
     { ...paper('D'), venue_rank: { is_top_tier: true }, handoff_stage: 'excluded', local_pdf_path: 'skipped.pdf' },
   ];
   p.updatePanelData({ ...emptyState(), activeRun: { runId: 'example', papers } });
-  const expected = { top_tier: ['A'], has_pdf: ['A', 'B', 'C'], not_in_zotero: ['A', 'C'],
-    has_abstract: ['A', 'C'], excluded: ['D'], all: ['A', 'B', 'C', 'D'] };
+  const available = ['A', 'B', 'C', 'arxiv', 'legacy', 'oa'];
+  const unlinked = available.filter(key => key !== 'B');
+  const expected = { top_tier: ['A'], has_pdf: available, not_in_zotero: unlinked,
+    has_abstract: unlinked, excluded: ['D'], all: [...available, 'D'] };
   for (const [key, shown] of Object.entries(expected)) {
     const control = p.document.querySelector(`.filter-chip[data-flt="${key}"]`);
     assert.ok(control.textContent.includes(`(${shown.length})`));
@@ -1037,6 +1042,11 @@ test('filter counters and normalized rows agree on exclusions, PDF sources and b
     assert.equal(control.tagName, 'BUTTON');
     assert.equal(control.getAttribute('aria-pressed'), 'true');
   }
+  p.state.selectedPapers.add('arxiv');
+  await click(p, 'btnBatchDownloadPdf');
+  assert.equal(tools(p).at(-1).params.arguments.pdfUrl, 'https://arxiv.org/pdf/2501.12345.pdf');
+  answer(p, {});
+  await flush();
   const first = p.document.querySelector('.batch-paper');
   first.click();
   assert.equal(p.document.getElementById('detailTitle').textContent, 'Title A');

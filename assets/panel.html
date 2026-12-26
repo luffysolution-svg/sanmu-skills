@@ -1063,7 +1063,8 @@
         padding: var(--space-2);
       }
       #searchModeBar .mode-chip { justify-content: center; padding: var(--space-2) var(--space-1); }
-      #searchModeBar .ui-icon { display: none; }
+      #searchModeBar .ui-icon, .tab-btn .ui-icon { display: none; }
+      .tab-btn { padding-inline: var(--space-1); gap: var(--space-1); }
       .topbar { gap: var(--space-2); }
       .save-dir-bar { order: 1; width: 100%; justify-content: space-between; }
     }
@@ -1072,7 +1073,6 @@
       .app-shell { padding-block: var(--space-3); gap: var(--space-3); }
       .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: var(--space-4); }
       .tab-btn { padding: var(--space-1) 0; gap: var(--space-1); font-size: var(--type-caption); }
-      .tab-btn .ui-icon { display: none; }
       #form-search .checkbox-group { gap: var(--space-2); }
       #form-search .source-label { flex-basis: 100%; }
       #searchModeBar, .search-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2618,7 +2618,12 @@ SOFTWARE.
         });
       });
 
+      let detailReturn = null;
+
       function openDetailView(kindLabel, title, bodyHtml, afterMount) {
+        // Refreshing the same detail after a tool call must keep its original return point.
+        const entering = document.getElementById("detailViewContainer").classList.contains("hidden");
+        if (entering) detailReturn = { origin: document.activeElement, scroll: window.scrollY };
         const backBtn = document.getElementById("btnBackToList");
         if (backBtn) {
           const backLabels = {
@@ -2637,7 +2642,10 @@ SOFTWARE.
         bodyEl.innerHTML = bodyHtml;
         document.getElementById("mainViewContainer").classList.add("hidden");
         document.getElementById("detailViewContainer").classList.remove("hidden");
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        if (entering) {
+          window.scrollTo({ top: 0 });
+          backBtn?.focus({ preventScroll: true });
+        }
         stopGraphPhysics();
         if (typeof afterMount === "function") afterMount(bodyEl);
       }
@@ -2645,6 +2653,13 @@ SOFTWARE.
       function closeDetailView() {
         document.getElementById("detailViewContainer").classList.add("hidden");
         document.getElementById("mainViewContainer").classList.remove("hidden");
+        if (detailReturn) {
+          const { origin, scroll } = detailReturn;
+          detailReturn = null;
+          const target = origin?.isConnected && origin !== document.body ? origin : document.querySelector(".tab-btn.active");
+          target?.focus({ preventScroll: true });
+          window.scrollTo({ top: scroll });
+        }
         if (state.activeTab === "graph") startGraphPhysics(0.2);
       }
 
@@ -2656,6 +2671,8 @@ SOFTWARE.
       });
 
       function switchTab(tabId) {
+        const changed = tabId !== state.activeTab;
+        detailReturn = null;
         closeDetailView();
         state.activeTab = tabId;
         document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -2665,6 +2682,10 @@ SOFTWARE.
         document.querySelectorAll(".tab-pane").forEach((pane) => {
           pane.classList.toggle("hidden", pane.id !== `tab-${tabId}`);
         });
+        if (changed) {
+          window.scrollTo({ top: 0 });
+          document.querySelector(".tab-btn.active")?.focus({ preventScroll: true });
+        }
         if (tabId === "graph") startGraphPhysics(0.45);
         else stopGraphPhysics();
       }
@@ -2788,6 +2809,31 @@ SOFTWARE.
       // =========================================================================
       // 3. In-Panel Detail Views (Paper / Raw Serper Item / File)
       // =========================================================================
+      // Earlier runs can lack normalized candidates. The row, filters, details and
+      // batch actions must agree on which HTTPS links can be offered as PDFs.
+      function paperPdfUrls(paper) {
+        if (!paper) return [];
+        const urls = [paper.primary_pdf_url, ...(paper.candidate_pdf_urls || [])];
+        const arxiv = paper.identifiers?.arxiv?.[0];
+        if (arxiv) urls.push(`https://arxiv.org/pdf/${String(arxiv).replace(/\.pdf$/i, "")}.pdf`);
+        if (paper.pdfUrl) urls.push(paper.pdfUrl);
+        for (const { url } of paper.oa_locations || []) {
+          if (url && !/(doi\.org|pubmed\.ncbi\.nlm\.nih\.gov|doaj\.org)\//i.test(url) &&
+              (/\.pdf(\?.*)?$/i.test(url) || /\/(pdf|pdfdirect|articlepdf|article-pdf|bitstreams)\//i.test(url))) {
+            urls.push(url);
+          }
+        }
+        for (const link of paper.clickable_links || []) {
+          if (link.isDirectPdf || link.kind === "pdf") urls.push(link.url);
+        }
+        return [...new Set(urls.map(url => safeWebUrl(url, true)).filter(Boolean))];
+      }
+
+      function hasDeepReadFiles(paper) {
+        return Boolean(paper.doc2md_out_dir || paper.local_pdf_path || paper.epmc_saved_dir ||
+          paper.sciverse_saved_dir || paper.epmc_suppl_files?.length || paper.sciverse_figure_files?.length);
+      }
+
       function inspectPaper(paper) {
         if (!paper) return;
         const doi = paper.identifiers?.doi?.[0] || "";
@@ -2798,14 +2844,8 @@ SOFTWARE.
         const tldrStr = safeTldrStr(paper);
         const zMatch = paper.zotero_match;
         const zOnline = Boolean(state.panelData?.configStatus?.zotero_local?.online);
-        const fallbackPdfJson = esc(JSON.stringify(paper.candidate_pdf_urls || []));
-        const hasDeepReadFiles = Boolean(
-          paper.local_pdf_path ||
-          paper.epmc_saved_dir ||
-          (Array.isArray(paper.epmc_suppl_files) && paper.epmc_suppl_files.length > 0) ||
-          paper.sciverse_saved_dir ||
-          (Array.isArray(paper.sciverse_figure_files) && paper.sciverse_figure_files.length > 0)
-        );
+        const pdfUrls = paperPdfUrls(paper);
+        const fallbackPdfJson = esc(JSON.stringify(pdfUrls));
         const sciverseConfigured = Boolean(state.panelData?.configStatus?.sciverse_api_key?.configured);
         const svDocId = paper.sciverse_doc_id || paper.identifiers?.sciverse_doc?.[0] || "";
         const svSchemaId = paper.sciverse_schema_id || paper.identifiers?.sciverse_schema?.[0] || "";
@@ -2844,7 +2884,7 @@ SOFTWARE.
 
         const oaLocsHtml = (paper.oa_locations || [])
           .map((loc) => {
-            const isPdf = (paper.candidate_pdf_urls || []).some((u) => u === loc.url || loc.url?.includes("/pdf"));
+            const isPdf = pdfUrls.includes(safeWebUrl(loc.url, true));
             return `<div style="font-size:11.5px; padding:5px 0; border-bottom:1px dashed var(--border-secondary); display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
               <span>来源: <strong>${esc(loc.provider || "OA")}</strong> · 类型: ${isPdf ? "PDF全文流" : loc.license_status === "open" ? "开放获取网页" : "来源页"}</span>
               <div style="display:flex; gap:4px;">
@@ -2922,7 +2962,7 @@ SOFTWARE.
               <button class="btn sm ${paper.in_basket ? "success" : "primary"}" id="drwToggleBasket">${paper.in_basket ? "⭐ 已在收藏篮 (点击移出)" : "⭐ 加入收藏篮"}</button>
               <button class="btn sm primary" id="drwJumpToDoc2md" title="将该文献带入「📝 文档解析」工作台，一键转换为保留 LaTeX 公式与高清原图的 Obsidian Markdown 知识库">📝 转 Markdown 知识库</button>
               ${paper.doc2md_out_dir ? `<button class="btn sm success" id="drwOpenDoc2mdDir" title="打开已解析的 Markdown 知识库目录">📂 打开已解析 Markdown</button>` : ""}
-              ${hasDeepReadFiles || paper.doc2md_out_dir ? `<button class="btn sm primary deep-read-handoff-btn" id="drwDeepReadHandoff" data-paper-key="${esc(paper.paper_key)}" title="调用 /sanmu-paper-reader 对已落盘 PDF/解析稿与 SI 执行双模图文精读和实验复现充分性探针">🔬 启动三木精读 / 复现评估</button>` : ""}
+              ${hasDeepReadFiles(paper) ? `<button class="btn sm primary deep-read-handoff-btn" id="drwDeepReadHandoff" data-paper-key="${esc(paper.paper_key)}" title="调用 /sanmu-paper-reader 对已落盘 PDF/解析稿与 SI 执行双模图文精读和实验复现充分性探针">🔬 启动三木精读 / 复现评估</button>` : ""}
               <button class="btn sm" id="drwCopySingleCite" title="复制该篇文献的 GB/T 7714 标准参考文献格式">📋 复制单篇引用</button>
               ${
                 zMatch?.matched
@@ -3101,7 +3141,7 @@ SOFTWARE.
                 title: paper.title || undefined,
                 year: paper.year || undefined,
                 paperKey: paper.paper_key,
-                fallbackUrls: paper.candidate_pdf_urls || [],
+                fallbackUrls: pdfUrls,
                 saveDir
               },
               `正在通过 Unpaywall / AI4Scholar / 出版商规则智能解析 DOI (${doi}) 并下载 PDF...`,
@@ -3495,7 +3535,7 @@ SOFTWARE.
             );
             const updated = findUpdatedPaper(paper.paper_key, res?.subRun?.papers?.[0] || paper);
             const oaCount = updated?.oa_locations?.length || 0;
-            const pdfCount = updated?.candidate_pdf_urls?.length || 0;
+            const pdfCount = paperPdfUrls(updated).length;
             showBanner(
               pdfCount > 0
                 ? `✅ 已定位到 ${pdfCount} 个免费 OA PDF 直链，可直接点击下载！`
@@ -3977,25 +4017,7 @@ SOFTWARE.
                 ? `<span class="pill static ok" style="flex-shrink:0;">✅ 已存PDF</span>`
                 : "";
 
-        const arxId = p.identifiers?.arxiv?.[0];
-        const fallbackCands =
-          p.candidate_pdf_urls ||
-          [
-            ...(arxId ? [`https://arxiv.org/pdf/${String(arxId).replace(/\.pdf$/i, "")}.pdf`] : []),
-            ...(p.pdfUrl ? [p.pdfUrl] : []),
-            ...((p.oa_locations || [])
-              .map((l) => l.url)
-              .filter(
-                (u) =>
-                  u &&
-                  u.startsWith("https://") &&
-                  !u.includes("doi.org/") &&
-                  !u.includes("pubmed.ncbi.nlm.nih.gov") &&
-                  !u.includes("doaj.org/") &&
-                  (/\.pdf(\?.*)?$/i.test(u) || /\/pdf\/|\/pdfdirect\/|\/articlepdf\/|\/article-pdf\/|\/bitstreams\//i.test(u))
-              ))
-          ];
-        const firstOaPdf = p.primary_pdf_url || fallbackCands[0] || "";
+        const [firstOaPdf, ...fallbackCands] = paperPdfUrls(p);
         const fallbackPdfJson = esc(JSON.stringify(fallbackCands));
         const zMatch = p.zotero_match;
         const zOnline = Boolean(state.panelData?.configStatus?.zotero_local?.online);
@@ -4012,13 +4034,6 @@ SOFTWARE.
         const isAbsExpanded = isAbstractExpanded(p.paper_key);
         const hasLongAbstract = Boolean(p.abstract && p.abstract.length > 160);
         const isChecked = state.selectedPapers.has(p.paper_key);
-        const hasDeepReadFiles = Boolean(
-          p.local_pdf_path ||
-          p.epmc_saved_dir ||
-          (Array.isArray(p.epmc_suppl_files) && p.epmc_suppl_files.length > 0) ||
-          p.sciverse_saved_dir ||
-          (Array.isArray(p.sciverse_figure_files) && p.sciverse_figure_files.length > 0)
-        );
         const userTagsList = Array.isArray(p.user_tags) ? p.user_tags : [];
         const userNoteStr = p.user_note || "";
         const committedTagsStr = userTagsList.join(", ");
@@ -4117,7 +4132,7 @@ SOFTWARE.
             ${
               p.abstract
                 ? `<div class="snippet-wrap">
-                    <div class="snippet-box ${isAbsExpanded ? "expanded" : ""}" id="abs-box-${esc(p.paper_key)}"><strong>摘要:</strong> ${esc(p.abstract)}</div>
+                    <div class="snippet-box ${isAbsExpanded || !hasLongAbstract ? "expanded" : ""}" id="abs-box-${esc(p.paper_key)}"><strong>摘要:</strong> ${esc(p.abstract)}</div>
                     ${hasLongAbstract ? `<button type="button" class="abs-toggle-link" data-abs-key="${esc(p.paper_key)}" aria-expanded="${isAbsExpanded}">${isAbsExpanded ? "▴ 收起摘要" : "▾ 展开完整摘要"}</button>` : ""}
                   </div>`
                 : `<div class="snippet-wrap" style="font-size:11.5px; color:var(--text-tertiary); margin:4px 0;">
@@ -4134,7 +4149,7 @@ SOFTWARE.
               <button class="btn sm basket-toggle-btn ${p.in_basket ? "success" : "primary"}" data-paper-key="${esc(p.paper_key)}">${p.in_basket ? "已收藏" : "收藏"}</button>
               ${p.doc2md_out_dir ? `<button class="btn sm success card-open-doc2md-btn" data-path="${esc(p.doc2md_md_path || p.doc2md_out_dir)}" title="打开已解析的 Markdown 知识库">打开Markdown</button>` : ""}
               ${(p.local_pdf_path || zMatch?.matched || p.doc2md_out_dir || (Array.isArray(p.epmc_suppl_files) && p.epmc_suppl_files.length)) ? `<button class="btn sm primary card-to-doc2md-btn" data-paper-key="${esc(p.paper_key)}" title="将该文献带入「文档解析」工作台，转换为保留 LaTeX 公式与高清原图的 Obsidian Markdown 知识库">转Markdown入库</button>` : ""}
-              ${hasDeepReadFiles || p.doc2md_out_dir ? `<button class="btn sm primary deep-read-handoff-btn" data-paper-key="${esc(p.paper_key)}" title="调用 /sanmu-paper-reader 对已落盘 PDF 与 SI 执行双模图文精读和实验复现充分性探针">启动三木精读 / 复现评估</button>` : ""}
+              ${hasDeepReadFiles(p) ? `<button class="btn sm primary deep-read-handoff-btn" data-paper-key="${esc(p.paper_key)}" title="调用 /sanmu-paper-reader 对已落盘 PDF 与 SI 执行双模图文精读和实验复现充分性探针">启动三木精读 / 复现评估</button>` : ""}
               ${
                 zMatch?.matched
                   ? `<button class="btn sm success zotero-open-btn" data-zkey="${esc(zMatch.itemKey)}" title="在 Zotero 桌面端直接定位此文献">Zotero定位</button>
@@ -4835,7 +4850,7 @@ SOFTWARE.
           label: "顶刊/1区/Q1", title: "筛选中科院 1 区 / TOP / JCR Q1 / CCF-A / IF≥10 的顶刊文献",
           matches: p => p.venue_rank?.is_top_tier
         },
-        has_pdf: { label: "有 PDF", matches: p => p.local_pdf_path || p.primary_pdf_url || p.candidate_pdf_urls?.length },
+        has_pdf: { label: "有 PDF", matches: p => p.local_pdf_path || paperPdfUrls(p).length },
         not_in_zotero: { label: "未入 Zotero", matches: p => !p.zotero_match?.matched },
         has_abstract: { label: "含完整摘要", matches: p => p.abstract && String(p.abstract).trim() },
         excluded: { label: "已排除", matches: p => p.handoff_stage === "excluded" }
@@ -5544,9 +5559,9 @@ SOFTWARE.
           onAction(contentEl.querySelector("#btnBatchDownloadPdf"), "click", async (e) => {
             const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));
             if (!selectedList.length) return showBanner("请先在卡片左上角勾选要批量下载 PDF 的文献", "warn");
-            const downloadable = selectedList.filter(
-              (p) => !p.local_pdf_path && (p.primary_pdf_url || (p.candidate_pdf_urls && p.candidate_pdf_urls.length))
-            );
+            const downloadable = selectedList.filter(p => !p.local_pdf_path)
+              .map(paper => ({ paper, urls: paperPdfUrls(paper) }))
+              .filter(entry => entry.urls.length);
             if (!downloadable.length) {
               return showBanner("勾选的文献中没有待下载的公开 OA PDF 直链（或均已下载到本地）。", "warn");
             }
@@ -5554,8 +5569,7 @@ SOFTWARE.
             let okCnt = 0;
             let failCnt = 0;
             for (let i = 0; i < downloadable.length; i++) {
-              const p = downloadable[i];
-              const cands = p.candidate_pdf_urls || (p.primary_pdf_url ? [p.primary_pdf_url] : []);
+              const { paper: p, urls: cands } = downloadable[i];
               try {
                 await callTool(
                   "resolve_oa_and_pdf",

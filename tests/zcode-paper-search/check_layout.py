@@ -17,7 +17,7 @@ const papers = [
   "Photocatalytic water splitting with earth-abundant cocatalysts"
 ].map((title, i) => ({paper_key: 'sample-' + i, title, year: 2025 - i,
   authors: [{name: "A. Lin"}, {name: "Y. Wang"}], venue: "Journal of Materials Chemistry A",
-  abstract: "The study compares the effects of coordination environment and light intensity on hydrogen evolution."}));
+  abstract: i === 2 ? "perovskite semiconductor study. ".repeat(5) : "The study compares the effects of coordination environment and light intensity on hydrogen evolution."}));
 const data = {
   configStatus: {zotero_local: {online: true}, openalex_api_key: {configured: true}},
   settings: {zoteroCollections: [{key: 'sample', fullName: 'Literature / Photocatalysis'}]},
@@ -66,6 +66,35 @@ def check_views(frame, width):
         assert overflow == 0, (width, action, overflow)
 
 
+def check_navigation(page, frame):
+    page.set_viewport_size({"width": 390, "height": 660})
+    trigger = frame.locator(".batch-paper").nth(2)
+    trigger.focus()
+    trigger.scroll_into_view_if_needed()
+    top = trigger.evaluate("() => scrollY")
+    assert top > 0
+    page.keyboard.press("Enter")
+    frame.locator("#btnBackToList").wait_for()
+    assert frame.locator("#btnBackToList").evaluate("b => b === document.activeElement")
+    page.keyboard.press("Escape")
+    assert trigger.evaluate("b => b === document.activeElement")
+    assert abs(trigger.evaluate("() => scrollY") - top) < 1
+    frame.locator("#btnJumpFullResults").click()
+    toolbar = frame.locator("#resultsFilterToolbar")
+    assert toolbar.evaluate("n => n.getBoundingClientRect().top >= 0")
+    abstract = frame.locator("#mainPapersList .snippet-wrap .snippet-box").nth(2)
+    assert abstract.evaluate("n => n.scrollHeight <= n.clientHeight + 1")
+    frame.locator("[data-tab=search]").click()
+    for width in (720, 768):
+        page.set_viewport_size({"width": width, "height": 900})
+        count = frame.locator("#tabCountResults")
+        initial = count.text_content()
+        count.evaluate("n => n.textContent = '136'")
+        sizes = frame.locator("body").evaluate(MEASURE)
+        assert not sizes["wrapped"] and not sizes["clipped"], (width, sizes)
+        count.evaluate("(n, value) => n.textContent = value", initial)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "dist/layout")
@@ -105,8 +134,8 @@ def main():
             frame.locator("#mainPapersList").wait_for()
             page.screenshot(path=args.out / "results-1440.png", animations="disabled")
             frame.locator("[data-tab=search]").press("Space")
-            frame.locator(".batch-paper").first.press("Enter")
-            frame.locator("#btnBackToList").press("Escape")
+            check_navigation(page, frame)
+            page.set_viewport_size({"width": 1440, "height": 900})
             frame.locator("#qSearch").focus()
             page.evaluate("""frame.contentWindow.postMessage({jsonrpc:'2.0', method:'ui/notifications/host-context-changed',
                 params:{theme:'dark'}}, '*')""")
