@@ -57,7 +57,7 @@ async function fixturePackage(directory, { shell = false, peers = true } = {}) {
 }
 
 /** A small scoped registry: policy precedes around-dispatch and bodies resolve the latest definition. */
-function fixtureContext({ failMcp = false, failSkills = false } = {}) {
+function fixtureContext({ failMcp = false, failSkills = false, registry = false } = {}) {
   const layers = new Map();
   const events = new Map();
   const commands = new Map();
@@ -86,11 +86,16 @@ function fixtureContext({ failMcp = false, failSkills = false } = {}) {
       for (const call of batch) {
         assert.equal(typeof call.arguments, 'string');
         const exec = { name: call.name, callId: call.id, arguments: JSON.parse(call.arguments), agent, signal };
+        if (registry) exec.definition = tools.get(call.name, agent);
         results.push({ callId: call.id, result: await invoke(exec) });
       }
       return { results, additionalContexts: [], concluded: false };
     }
   };
+  if (registry) {
+    delete tools.schemas;
+    tools.getAll = agent => [...visible(agent).values()];
+  }
   async function invoke(exec) {
       executions.push(exec);
       try {
@@ -103,7 +108,7 @@ function fixtureContext({ failMcp = false, failSkills = false } = {}) {
         const dispatch = async index => index < hooks.length ? hooks[index].callback(exec, () => dispatch(index + 1)) : body();
         const body = async () => {
           exec.signal.throwIfAborted();
-          const definition = tools.get(exec.name, exec.agent);
+          const definition = registry ? exec.definition : tools.get(exec.name, exec.agent);
           if (!definition) throw new Error(`UNKNOWN_TOOL: ${exec.name}`);
           const value = await definition.execute(exec.arguments, exec);
           return { isError: false, value, content: value.content };
@@ -227,6 +232,7 @@ test('DSH bundle manifests use package exports, installable patches, and optiona
     const pkg = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
     assert.equal(pkg.version, manifest.version);
     assert.equal(pkg.dsh.manifestVersion, 1);
+    assert.equal(pkg.engines.dsh, manifest.engines.dsh);
     const patch = await readFile(join(directory, pkg.dsh.bundle.patch), 'utf8');
     assert.match(patch, /id: sanmu-skills/);
     const request = patch.match(/name:\s*["']([^"']+)["']/)?.[1];
@@ -467,6 +473,50 @@ test('model and native commands use committed Session directories, share ancesto
   assert.equal(ctx.commandDefinition(), undefined);
 });
 
+test('DSH 0.2.1 receives one parsed invocation and policy denials never trigger a retry', async t => {
+  const directory = await temporary(t);
+  const adapter = await fixturePackage(directory);
+  const ctx = fixtureContext();
+  t.after(() => ctx.unload());
+  const agent = ctx.agent(directory);
+  const calls = [];
+  ctx.tools.executionMode = () => ({ kind: 'exclusive' });
+  ctx.tools.execute = async exec => {
+    calls.push(exec);
+    return { isError: true, error: { message: 'policy denied' } };
+  };
+  await adapter.apply(ctx);
+  const signal = new AbortController().signal;
+  const args = { query: 'water' };
+  const result = await ctx.command({ name: 'search_papers', arguments: args }, agent, { signal });
+  assert.deepEqual(result, { kind: 'error', text: 'policy denied' });
+  assert.deepEqual(calls, [{ agent, signal, callId: 'command-fixture', name: prefix + 'search_papers', arguments: args }]);
+});
+
+test('DSH 0.3 prepares workspace bindings before batch selection and refuses a stale model selection', async t => {
+  const directory = await temporary(t);
+  const adapter = await fixturePackage(directory);
+  const ctx = fixtureContext({ registry: true });
+  ctx.profileContext = { cwd: directory };
+  t.after(() => ctx.unload());
+  await adapter.apply(ctx);
+  const agent = ctx.agent(join(directory, 'cold-session'));
+  const open = () => ctx.command({ name: 'open_panel' }, agent);
+  const settings = response => JSON.parse(response.text).structuredContent.settings;
+  assert.equal(settings(await open()).workspaceRoot, agent.session.header.cwd);
+  const list = JSON.parse((await ctx.command({ action: 'tools/list' }, agent)).text).tools;
+  assert.deepEqual(list[0], { name: 'open_panel', description: 'open_panel fixture', inputSchema: { type: 'object', properties: {} } });
+  agent.session.currentCwd = join(directory, 'moved');
+  assert.equal(settings(await open()).workspaceRoot, agent.session.currentCwd);
+  agent.session.currentCwd = join(directory, 'moved-again');
+  const stale = await ctx.tools.execute({ calls: [{ name: prefix + 'open_panel', id: 'selected', arguments: '{}' }], agent, signal: AbortSignal.timeout(5000) });
+  assert.equal(stale.results[0].result.isError, true);
+  assert.match(stale.results[0].result.error.message, /workspace.*retry/i);
+  assert.equal(settings(await open()).workspaceRoot, agent.session.currentCwd);
+  ctx.guards.push(() => 'denied');
+  assert.deepEqual(await open(), { kind: 'error', text: 'denied' });
+});
+
 test('retry waits for the current Session operation; unload removes command, scoped bridges and children', async t => {
   const directory = await temporary(t);
   const adapter = await fixturePackage(directory);
@@ -520,6 +570,23 @@ test('explicit workspace and credential forwarding survive host env scrubbing', 
   assert.equal(scoped.env.DSH_WORKSPACE_ROOT, current);
 });
 
+test('DSH 0.3 protects the compatibility route and fails closed without an active owner', async t => {
+  const adapter = await fixturePackage(await temporary(t));
+  const ctx = fixtureContext();
+  t.after(() => ctx.unload());
+  let route;
+  ctx.connection = {};
+  ctx.webServer = { register(value) { route = value; } };
+  await adapter.apply(ctx);
+  assert.equal(route.auth, 'required');
+  for (const [peer, expected] of [[undefined, 401], [{ principal: { kind: 'remote' } }, 403],
+    [{ principal: { kind: 'owner' }, signal: AbortSignal.abort() }, 401], [{ principal: { kind: 'owner' } }, 405]]) {
+    const response = { writeHead(status) { this.status = status; }, end() {} };
+    await route.handler({ method: 'POST' }, response, peer);
+    assert.equal(response.status, expected);
+  }
+});
+
 test('authenticated workbench route enforces real Connection trust and signed-cookie checks', {
   skip: !runtimeAnchor && 'Set SANMU_DSH_TEST_RUNTIME for official Connection authentication checks', timeout: 20000
 }, async t => {
@@ -539,11 +606,11 @@ test('authenticated workbench route enforces real Connection trust and signed-co
     ]);
     const ctx = new Context();
     const routes = new Map();
-    let credential;
-    ctx.provide('credentials', { async modifyRecord(_key, update) {
-      const next = await update(credential);
-      if (next !== undefined) credential = next;
-      return credential;
+    const credentials = new Map();
+    ctx.provide('credentials', { async modifyRecord(key, update) {
+      const next = await update(credentials.get(key));
+      if (next !== undefined) credentials.set(key, next);
+      return credentials.get(key);
     } });
     ctx.provide('webServer', { host: '127.0.0.1', protocol: 'http:', register(route) {
       assert.ok(!routes.has(route.path));
@@ -557,6 +624,9 @@ test('authenticated workbench route enforces real Connection trust and signed-co
     }, end(body = '') { this.body = body; } });
     try {
       await ctx.plugin(Connection);
+      const connection = ctx.get('connection');
+      const webAuth = typeof connection.requestRejection !== 'function';
+      if (webAuth) await ctx.plugin(await load('@deepseek-ai/dsh-host-authentication-token'));
       const fiber = ctx.plugin(adapter, { pluginRoot: ${JSON.stringify(directory)} });
       await fiber;
       const path = '/sanmu-paper-search/workbench';
@@ -565,7 +635,15 @@ test('authenticated workbench route enforces real Connection trust and signed-co
       const authority = '127.0.0.1:32100';
       const request = async (headers = {}, method = 'GET', url = path) => {
         const response = reply();
-        await route.handler({ method, url, headers: { host: authority, ...headers } }, response);
+        const req = { method, url, headers: { host: authority, ...headers } };
+        let peer;
+        if (webAuth) {
+          assert.equal(route.auth, 'required');
+          const decision = ctx.bail('webserver/authorize', req, route.auth);
+          if (decision.kind === 'deny') return { status: decision.status };
+          peer = decision.peer;
+        }
+        await route.handler(req, response, peer);
         assert.equal(response.headers['cache-control'], 'no-store');
         assert.equal(response.headers['access-control-allow-origin'], undefined);
         return response;
@@ -575,13 +653,17 @@ test('authenticated workbench route enforces real Connection trust and signed-co
       assert.equal((await request({ host: 'untrusted.example:32100' })).status, 403);
       assert.equal((await request({ origin: 'https://untrusted.example' })).status, 403);
       assert.equal((await request({ 'sec-fetch-site': 'cross-site' })).status, 403);
-      const connection = ctx.get('connection');
-      const login = new URL(connection.authenticatedUrl('http://' + authority + '/'));
+      const base = 'http://' + authority + '/';
+      const entries = [];
+      if (webAuth) ctx.emit('webserver/entry-url', base, entries);
+      const login = new URL(webAuth ? entries[0].url : connection.authenticatedUrl(base));
       assert.equal((await request({}, 'GET', path + login.search)).status, 401, 'resource route never accepts launch-query authentication');
       const loginResponse = reply();
-      assert.equal(connection.authorizeIndex({ method: 'GET', url: login.pathname + login.search, headers: { host: authority } }, loginResponse), false);
+      const loginRequest = { method: 'GET', url: login.pathname + login.search, headers: { host: authority } };
+      if (webAuth) await ctx.waterfall('webserver/request', loginRequest, loginResponse, async () => assert.fail('login was ignored'));
+      else assert.equal(connection.authorizeIndex(loginRequest, loginResponse), false);
       assert.equal(loginResponse.status, 303);
-      const cookie = loginResponse.headers['set-cookie'].split(';', 1)[0];
+      const cookie = [loginResponse.headers['set-cookie']].flat()[0].split(';', 1)[0];
       const response = await request({ cookie, origin: 'http://' + authority });
       assert.equal(response.status, 200);
       assert.equal(response.headers['content-type'], 'application/json; charset=utf-8');
@@ -622,20 +704,32 @@ test('official runtime discovers packaged skills, executes real MCP via native c
     import { pathToFileURL } from 'node:url';
     import { randomUUID } from 'node:crypto';
     const require = createRequire(${JSON.stringify(runtimeAnchor)});
-    const load = name => import(pathToFileURL(require.resolve(name)).href);
-    const [{ Context }, { default: SystemPrompt }, { default: Tools }, { default: Skills }, Boot, { Session }, Scope, Native, Typert, Gateway] = await Promise.all([
+    const load = async name => import(pathToFileURL(require.resolve(name)).href);
+    const [{ Context }, { default: SystemPrompt }, { default: Tools }, { default: Skills }, Boot, { Session }, Scope, Typert, Gateway] = await Promise.all([
       load('@deepseek-ai/cordis'), load('@deepseek-ai/dsh-system-prompt'), load('@deepseek-ai/dsh-tools'), load('@deepseek-ai/dsh-skill'),
-      load('@deepseek-ai/dsh-app-boot'), load('@deepseek-ai/dsh-session'), load('@deepseek-ai/dsh-scope'), load('@deepseek-ai/dsh-tool-executor-native'), load('@deepseek-ai/dsh-typert-registry'), load('@deepseek-ai/dsh-api-gateway')
+      load('@deepseek-ai/dsh-app-boot'), load('@deepseek-ai/dsh-session'), load('@deepseek-ai/dsh-scope'), load('@deepseek-ai/dsh-typert-registry'), load('@deepseek-ai/dsh-api-gateway')
     ]);
     const ctx = new Context();
     const profile = { cwd: ${JSON.stringify(workspace)}, home: process.env.DSH_HOME, dir: ${JSON.stringify(directory)}, installAnchor: ${JSON.stringify(runtimeAnchor)} };
     const commands = await load('@deepseek-ai/dsh-commands').catch(() => undefined);
     const cwdOf = new WeakMap();
-    ctx.provide('profileContext', profile);
     ctx.provide('workingDirectory', { get: session => cwdOf.get(session) || session.header.cwd });
-    const agentAt = cwd => {
+    const prepare = async host => {
+      host.provide('profileContext', profile);
+      if (SystemPrompt.inject?.includes('sessionProjections')) {
+        await host.plugin((await load('@deepseek-ai/dsh-session-data-persisted')).default);
+        await host.plugin((await load('@deepseek-ai/dsh-session-projection')).default);
+      }
+      await host.plugin(SystemPrompt);
+      await host.plugin(Tools);
+      if (host.tools.setRoot) await host.plugin(await load('@deepseek-ai/dsh-tool-registry-native'));
+      else if (host.tools.setExecutor) await host.plugin(await load('@deepseek-ai/dsh-tool-executor-native'));
+      await host.plugin(Skills);
+    };
+    const agentAt = async cwd => {
       const id = randomUUID();
-      const session = Session.create(id);
+      const session = Session?.create ? Session.create(id)
+        : (await load('@deepseek-ai/dsh-session-store')).Session.fromData(await ctx.sessionData.create(id, { cwd }), { mode: 'create' });
       cwdOf.set(session, cwd);
       const agent = { id, session, options: {} };
       agent.ctx = Scope.createScope(ctx, agent).ctx;
@@ -643,35 +737,37 @@ test('official runtime discovers packaged skills, executes real MCP via native c
     };
     const announce = agent => ctx.serial(Scope.scopeTarget(agent, agent), 'agent/created', { agent, source: 'startup' });
     try {
-      await ctx.plugin(SystemPrompt);
-      await ctx.plugin(Tools);
-      await ctx.plugin(Native);
+      await prepare(ctx);
       await ctx.plugin(Typert.default);
       ctx.provide('remoteAccess', { decide: () => ({ kind: 'deny', reason: 'test-session-policy' }) });
       await ctx.plugin(Gateway.default);
-      await ctx.plugin(Skills);
       if (commands) await ctx.plugin(commands.default);
+      assert.equal(Boot.evaluatePluginCompatibility(require(${JSON.stringify(join(root, 'package.json'))})), undefined);
       const entries = Boot.composeEntries([Boot.loadOverlayPatches('sanmu-test', ${JSON.stringify(join(root, 'cordis.patch.yml'))})]);
       assert.equal(entries.length, 1);
       assert.equal(entries[0].name, ${JSON.stringify(manifest.name)});
       const adapter = await import(${JSON.stringify(pathToFileURL(adapterPath).href)});
-      const fiber = ctx.plugin(adapter);
+      const fiber = ctx.plugin(adapter, { failOnStartupError: true });
       await fiber;
       const skills = await ctx.skills.list({ cwd: profile.cwd });
       assert.deepEqual(skills.map(skill => skill.name).sort(), ${JSON.stringify(expectedSkills)});
       assert.equal((await ctx.skills.get('sanmu-paper-reader', { cwd: profile.cwd })).resourceBase.path, ${JSON.stringify(join(root, 'skills/sanmu-paper-reader'))});
-      const first = agentAt(profile.cwd);
-      const second = agentAt(${JSON.stringify(secondWorkspace)});
+      const first = await agentAt(profile.cwd);
+      const second = await agentAt(${JSON.stringify(secondWorkspace)});
       await announce(first);
       await announce(second);
-      const batch = await ctx.tools.execute({ calls: [{ name: '${prefix}open_panel', id: 'model-call', arguments: '{}' }], agent: second, signal: AbortSignal.timeout(20000) });
-      const result = batch.results[0].result;
+      const invocation = { agent: second, signal: AbortSignal.timeout(20000) };
+      const name = '${prefix}open_panel';
+      const result = ctx.tools.executionMode && !ctx.tools.setExecutor && !ctx.tools.setRoot
+        ? await ctx.tools.execute({ ...invocation, name, callId: 'model-call', arguments: {} })
+        : (await ctx.tools.execute({ ...invocation, calls: [{ name, id: 'model-call', arguments: '{}' }] })).results[0].result;
       assert.equal(result.isError, false, JSON.stringify(result));
       assert.equal(result.value.structuredContent.settings.workspaceRoot, ${JSON.stringify(secondWorkspace)});
       assert.equal(result.value.structuredContent.configStatus.exa_api_key.configured, true);
       assert.ok(!JSON.stringify(result).includes('SANMU_FIXTURE_EXA_KEY'));
-      assert.equal(ctx.tools.schemas(second).filter(tool => tool.name.startsWith('${prefix}')).length,
-        ctx.tools.schemas().filter(tool => tool.name.startsWith('${prefix}')).length);
+      const catalog = agent => (ctx.tools.getAll?.(agent) ?? ctx.tools.schemas(agent)).filter(tool => tool.name.startsWith('${prefix}'));
+      assert.equal(catalog(second).length, 24);
+      assert.equal(catalog().length, 24);
       ctx.typert.lookups.register('agent', {
         parameter: 'agent', wire: 'agentId', hostTypeSymbol: 'Agent', wireTypeSymbol: 'string',
         resource: 'session', resolve: async id => {
@@ -729,12 +825,7 @@ test('official runtime discovers packaged skills, executes real MCP via native c
     } finally { await ctx.fiber.dispose(); }
     const booted = await Boot.boot('sanmu-test', ${JSON.stringify(bootFile)},
       Boot.loadOverlayPatches('sanmu-test', ${JSON.stringify(join(root, 'cordis.patch.yml'))}),
-      async host => {
-        host.provide('profileContext', profile);
-        await host.plugin(SystemPrompt);
-        await host.plugin(Tools);
-        await host.plugin(Skills);
-      }, pathToFileURL(${JSON.stringify(join(directory, 'package.json'))}).href);
+      prepare, pathToFileURL(${JSON.stringify(join(directory, 'package.json'))}).href);
     try {
       assert.deepEqual((await booted.skills.list({ cwd: profile.cwd })).map(skill => skill.name).sort(), ${JSON.stringify(expectedSkills)});
       assert.ok(booted.tools.get('${prefix}open_panel'));

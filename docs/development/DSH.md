@@ -1,0 +1,35 @@
+# DeepSeek Harness 兼容记录
+
+2026-12-26，针对标准配置中的原生工具注册表。入口与分发规则见[项目记忆](PROJECT_MEMORY.md)。宿主范围以[根包](../../package.json)的 `engines.dsh` 为准。两个包的可选宿主依赖与该范围一致，由 [DSH 契约测试](../../tests/harnesses/test_dsh.mjs)检查。
+
+## 变更依据
+
+原范围的上限为 `<0.3.0`。官方安装判断会纳入预发布版本，所以即使 0.3.0 RC 通过版本检查，旧适配器仍会在启动时因缺少 `tools.schemas` 失败。旧只读路由调用已移除的 `requestRejection` 时会返回 500。直接放宽版本范围无法修复这两处调用。
+
+| 实际接口和依据 | 适配决策 |
+| --- | --- |
+| [0.2.1-rc.3 工具服务 · ToolExecutionInput、execute](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.2.1-rc.3/packages/core/tools/src/index.ts) | 提供 `executionMode` 且没有工具注册表或独立执行器时，传入单个已解析调用。根据能力预选签名，提交失败后禁止改用另一签名重放。 |
+| [0.2.2-rc.5 工具服务 · setExecutor、execute](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.2.2-rc.5/packages/core/tools/src/index.ts) | 保留 `schemas(agent)`。独立执行器和后续注册表都用批量 `tools.execute`，读取第一个结果的规范值。 |
+| [0.3.0-rc.5 工具服务 · Compose registries](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.3.0-rc.5/packages/core/tools/README.md) | 统一从 `getAll(agent)` 获取当前会话可见定义，只暴露工具名、描述和参数格式。宿主在执行钩子前选定定义，工作台须在提交前绑定工作区。选定后如发生切换则拒绝旧调用，提示重试。始终保留宿主规则检查与会话隔离。 |
+| [0.3.0-rc.5 Connection · Browser authentication and request trust](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.3.0-rc.5/packages/client/connection/README.md) | 只读兼容路由声明 `auth: 'required'`。新版由 WebServer 鉴权，再检查有效 owner。旧版沿用 Connection 的请求检查。工作台加载与工具操作仍使用 `sanmuWorkbench/request`，不新开端口。 |
+| [0.3.0-rc.5 ThemePresenter · FONT_FAMILY_VARIABLES](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.3.0-rc.5/packages/client/ui-layout/src/client/theme-presenter.ts) | [客户端](../../scripts/dsh-client.js)从宿主 body 优先读取 `--dsh-font-family-text`、`--dsh-font-family-code`，回退到 `--dsw-font-family`、`--ds-font-family-code`。继续传递面板约定的 `--font-sans`、`--font-mono`。 |
+
+## 复测
+
+常规 CI 执行 `node --test tests/harnesses/*.mjs`，覆盖新版目录、旧版调用、拒绝后不重放、会话切换、过期调用、未认证访问、桥接和主题。官方运行时测试另外需要独立的 npm 安装目录。以下 PowerShell 命令在仓库根运行，不连接现有桌面 profile。
+
+```powershell
+$version = '0.3.0-rc.5'
+$runtime = "dist/dsh-test-$version"
+New-Item -ItemType Directory -Path $runtime -ErrorAction Stop | Out-Null
+Set-Content -LiteralPath "$runtime/package.json" -Encoding ASCII -Value '{"private":true}'
+npm.cmd install --prefix $runtime --ignore-scripts --no-audit --no-fund --no-save "@deepseek-ai/dsh@$version" "@deepseek-ai/dsh-client-connection@$version" "@deepseek-ai/dsh-commands@$version"
+$env:SANMU_DSH_TEST_RUNTIME = (Resolve-Path $runtime).Path
+$env:SANMU_DSH_INSTALL_SPEC_SOURCE = (Resolve-Path "$runtime/node_modules/@deepseek-ai/dsh-plugin-manager/src/install-spec.ts").Path
+$env:SANMU_NO_AUTO_SETUP = '1'
+node --test tests/harnesses/test_dsh*.mjs
+```
+
+Node.js 24.24.0、Windows 下使用 npm 官方发布包，实测 0.2.1-rc.3、0.2.2-rc.5、0.3.0-rc.1 和 [0.3.0-rc.5](https://github.com/deepseek-ai/DeepSeek-Harness/releases/tag/dsh-v0.3.0-rc.5)。四套环境各 32 项通过，无跳过。覆盖包名加载、三个技能、24 项工具、真实 stdio MCP、RPC、策略拒绝、工作区切换、私有命令输入、聊天事件、Cookie、卸载与安装解析器。前三套使用对应版本的官方模块，最后一套安装完整 CLI。最早一套 npm 包缺少解析器源码，使用[官方同版本源码](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.2.1-rc.3/packages/boot/plugin-manager/src/install-spec.ts)作为 `SANMU_DSH_INSTALL_SPEC_SOURCE`。
+
+这次未启动用户的 Electron 桌面应用，也未修改旧插件、用户配置或市场索引。仅暴露 `run_code` 的 PTC 预设不提供直接工具调用，本次没有代替该预设执行工具。0.3 正式版、0.4 预览版需另行核验后再扩大范围。正式发布时按项目记忆从实际源码提交重新生成索引。

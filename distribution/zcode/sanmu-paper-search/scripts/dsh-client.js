@@ -116,8 +116,10 @@ window.__ModuleLoader__.load({
         '--color-border-primary': '--dsw-alias-border-l2', '--color-border-secondary': '--dsw-alias-border-l1',
       };
       const variables = Object.fromEntries(Object.entries(mapping).map(([key, token]) => [key, computed.getPropertyValue(token).trim()]).filter(([, value]) => value));
-      const bodyFont = computed.getPropertyValue('--dsw-font-family').trim() || computed.fontFamily;
-      const codeFont = computed.getPropertyValue('--ds-font-family-code').trim();
+      const bodyFont = computed.getPropertyValue('--dsh-font-family-text').trim()
+        || computed.getPropertyValue('--dsw-font-family').trim() || computed.fontFamily;
+      const codeFont = computed.getPropertyValue('--dsh-font-family-code').trim()
+        || computed.getPropertyValue('--ds-font-family-code').trim();
       if (bodyFont) variables['--font-sans'] = bodyFont;
       if (codeFont) variables['--font-mono'] = codeFont;
       return { theme: theme.active.colorScheme, locale: ctx.locale.getLocale().active, displayMode: 'inline', styles: { variables } };
@@ -185,7 +187,7 @@ window.__ModuleLoader__.load({
     }
     return {
       inject: ['slots', 'locale', 'theme', 'connection', 'remote', 'remote.session', 'sidebarRight', 'sidebarRightTabs'],
-      createPanelBridge, preparePanelDocument, unwrapRemote,
+      createPanelBridge, preparePanelDocument, unwrapRemote, getHostContext,
       apply(ctx) {
         for (const [locale, dictionary] of Object.entries(dictionaries)) ctx.effect(() => ctx.locale.register(NS, locale, dictionary));
         const t = ctx.locale.bind(NS);

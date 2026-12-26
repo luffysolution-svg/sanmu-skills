@@ -6,10 +6,16 @@ import vm from 'node:vm';
 import test from 'node:test';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const body = {};
+const hostStyle = new Map();
 let factory;
 vm.runInNewContext(await readFile(resolve(root, 'scripts/dsh-client.js'), 'utf8'), {
   window: { __ModuleLoader__: { load(definition) { factory = definition.factory; } } },
-  AbortController, URL,
+  AbortController, URL, document: { body },
+  getComputedStyle(node) {
+    assert.equal(node, body);
+    return { getPropertyValue: name => hostStyle.get(name) || '', fontFamily: 'system-ui' };
+  },
 });
 const plugin = factory(name => { assert.equal(name, 'react'); return {}; }); // Protocol tests do not render or emulate React/DOM.
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -40,6 +46,18 @@ test('the full packaged document is preserved with only a restrictive embedding 
   assert.match(result, /id="qSearch"/);
   assert.throws(() => plugin.preparePanelDocument('<html>broken</html>'), /incomplete/);
   for (const required of ['remote', 'connection', 'remote.session', 'theme']) assert.ok(plugin.inject.includes(required));
+});
+
+test('the sidebar follows the current body font roles, with pre-0.3 theme fallbacks', () => {
+  const ctx = { theme: { getTheme: () => ({ active: { colorScheme: 'dark' } }) }, locale: { getLocale: () => ({ active: 'zh' }) } };
+  const fonts = () => plain(plugin.getHostContext(ctx).styles.variables);
+  assert.deepEqual(fonts(), { '--font-sans': 'system-ui' });
+  hostStyle.set('--dsw-font-family', 'Old Body');
+  hostStyle.set('--ds-font-family-code', 'Old Code');
+  assert.deepEqual(fonts(), { '--font-sans': 'Old Body', '--font-mono': 'Old Code' });
+  hostStyle.set('--dsh-font-family-text', 'New Body');
+  hostStyle.set('--dsh-font-family-code', 'New Code');
+  assert.deepEqual(fonts(), { '--font-sans': 'New Body', '--font-mono': 'New Code' });
 });
 
 test('the bridge accepts only the exact sandboxed workbench and requires initialization', async () => {

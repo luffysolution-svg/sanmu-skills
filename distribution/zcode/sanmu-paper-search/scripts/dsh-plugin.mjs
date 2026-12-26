@@ -155,12 +155,30 @@ export async function hostPlugin(ctx, specifier, runtime = process) {
 
 /** Keep MCP/skills failures contained while retaining a native command for recovery. */
 export async function apply(ctx, config = {}) {
+  const tools = service(ctx, 'tools');
+  const registry = typeof tools?.getAll === 'function';
   if (typeof ctx?.plugin !== 'function' || typeof ctx?.effect !== 'function' || typeof ctx?.on !== 'function'
-    || typeof service(ctx, 'tools')?.execute !== 'function' || typeof service(ctx, 'tools')?.schemas !== 'function'
+    || typeof tools?.execute !== 'function' || (!registry && typeof tools?.schemas !== 'function')
     || typeof service(ctx, 'skills')?.registerProvider !== 'function') {
     throw new Error('sanmu-skills: missing DeepSeek tools/skills provider APIs; use a base-backed DeepSeek Harness >=0.2.1-rc.3 profile.');
   }
-  const tools = service(ctx, 'tools');
+  // DSH 0.3 lists definitions, 0.2 lists projected schemas. Both reads must
+  // respect the calling Agent's registry and its visibility restrictions.
+  function visibleTools(agent) {
+    return (registry ? tools.getAll(agent) : tools.schemas(agent)).filter(tool => tool.name.startsWith(toolPrefix));
+  }
+  async function executeTool(agent, signal, callId, name, args) {
+    // 0.2.1 predates batch execution. Choose by capability before dispatch:
+    // retrying a rejected operation with another signature can repeat a write.
+    if (!registry && typeof tools.executionMode === 'function' && typeof tools.setExecutor !== 'function') {
+      return tools.execute({ agent, signal, callId, name, arguments: args });
+    }
+    // Registry hosts select the exact definition before policy and hooks.
+    // Bind first, then let the host run its full policy pipeline without a log.
+    if (registry) await inSession(agent, signal, state => ensure(state, signal));
+    const batch = await tools.execute({ calls: [{ id: callId, name, arguments: JSON.stringify(args) }], agent, signal });
+    return batch.results[0]?.result;
+  }
   const children = new Set();
   const bridges = new Set();
   const definitions = new WeakMap();
@@ -190,8 +208,7 @@ export async function apply(ctx, config = {}) {
   };
   function refresh(bridge) {
     bridge.names = [];
-    for (const schema of tools.schemas(bridge.agent)) {
-      if (!schema.name.startsWith(toolPrefix)) continue;
+    for (const schema of visibleTools(bridge.agent)) {
       const definition = tools.get(schema.name, bridge.agent);
       if (!definition) continue;
       if (!definitions.has(definition)) definitions.set(definition, bridge);
@@ -255,8 +272,7 @@ export async function apply(ctx, config = {}) {
       state.own = undefined;
     }
     if (!state.own && !retry) {
-      for (const schema of tools.schemas(state.agent)) {
-        if (!schema.name.startsWith(toolPrefix)) continue;
+      for (const schema of visibleTools(state.agent)) {
         const inherited = definitions.get(tools.get(schema.name, state.agent));
         if (inherited?.workspace === workspace && !inherited.error) return inherited;
       }
@@ -306,7 +322,7 @@ export async function apply(ctx, config = {}) {
             }
             await ensure(state, signal, request.action === 'retry');
             return request.action === 'retry' ? { ready: true, workspaceRoot: resolveWorkspace(ctx, config, process.env, agent) }
-              : { tools: tools.schemas(agent).filter(tool => tool.name.startsWith(toolPrefix)).map(tool => ({
+              : { tools: visibleTools(agent).map(tool => ({
                 name: tool.name.slice(toolPrefix.length), description: tool.description, inputSchema: tool.parameters
               })) };
           });
@@ -316,8 +332,7 @@ export async function apply(ctx, config = {}) {
           || request.name.startsWith('mcp__')) throw new Error('sanmu-skills: name must be an unqualified Sanmu tool name.');
         const args = request.arguments ?? {};
         if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('sanmu-skills: arguments must be a JSON object.');
-        const batch = await tools.execute({ calls: [{ id: commandId, name: toolPrefix + request.name, arguments: JSON.stringify(args) }], agent, signal });
-        const outcome = batch.results[0]?.result;
+        const outcome = await executeTool(agent, signal, commandId, toolPrefix + request.name, args);
         if (!outcome) throw new Error('sanmu-skills: the host returned no tool result.');
         if (outcome.isError) return { kind: 'error', text: outcome.error?.message || outcome.content?.filter(block => block.type === 'text').map(block => block.text).join('\n') || 'Sanmu tool failed.' };
         return { kind: 'success', text: JSON.stringify(outcome.value) };
@@ -353,15 +368,20 @@ export async function apply(ctx, config = {}) {
     });
   });
   ctx.inject(['webServer', 'connection'], inner => inner.webServer.register({
-    kind: 'exact', path: '/sanmu-paper-search/workbench',
-    async handler(request, response) {
+    kind: 'exact', path: '/sanmu-paper-search/workbench', auth: 'required',
+    async handler(request, response, peer) {
       const send = (status, payload, extraHeaders = {}) => {
         response.writeHead(status, { 'content-type': 'application/json; charset=utf-8',
           'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extraHeaders });
         response.end(JSON.stringify(payload));
       };
       try {
-        const rejection = inner.connection.requestRejection(request);
+        // 0.2 checks the request in the handler. 0.3 WebServer authenticates
+        // before dispatch and passes the admitted Peer to protected routes.
+        let rejection;
+        if (typeof inner.connection.requestRejection === 'function') rejection = inner.connection.requestRejection(request);
+        else if (!peer || peer.signal?.aborted) rejection = 401;
+        else if (peer.principal?.kind !== 'owner') rejection = 403;
         if (rejection !== undefined) {
           send(rejection, { error: rejection === 401 ? 'Authentication required.' : 'Request origin is not allowed.' });
           return;
@@ -381,6 +401,9 @@ export async function apply(ctx, config = {}) {
     if (!exec.name.startsWith(toolPrefix) || !exec.agent) return next();
     return inSession(exec.agent, exec.signal, async state => {
       await ensure(state, exec.signal);
+      if (registry && exec.definition && tools.get(exec.name, exec.agent) !== exec.definition) {
+        throw new Error('sanmu-skills: the workspace or tool binding changed after selection; retry the call.');
+      }
       return next();
     });
   });
