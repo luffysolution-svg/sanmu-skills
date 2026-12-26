@@ -570,7 +570,32 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .mode-form { min-width: 0; }
     #form-epmc .checkbox-group { flex: 1 1 360px; }
     #form-epmc .epmc-submit { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: flex-end; }
-    .mode-form .form-grid { gap: var(--space-4); }
+    .mode-form .form-grid { gap: var(--space-5); }
+    .mode-form .form-row { align-items: end; gap: var(--space-4); }
+    .mode-form .field { gap: var(--space-2); }
+    .mode-form .field label { font-size: var(--type-meta); font-weight: 500; }
+    .field.field-wide { flex: 2 1 52%; }
+    .field.field-limit { flex: 0 1 8em; }
+    .field.submit-field { flex: none; }
+    .mode-form .form-grid > .form-row .btn.primary {
+      padding-inline: var(--space-4);
+      min-height: var(--control);
+      color: var(--bg-primary);
+      background: var(--text-primary);
+    }
+    .mode-form .form-grid > .form-row .btn.primary:hover { color: var(--on-accent); background: var(--accent); }
+    .mode-form .form-row.studio-submit { justify-content: space-between; align-items: center; font-size: var(--type-meta); color: var(--text-secondary); }
+    #qStudioPrompt { resize: vertical; }
+    #serperKeyHint { color: var(--text-secondary); font-size: var(--type-meta); }
+    #serperKeyHint .btn { background: none; color: var(--accent); }
+    .sub-fold summary { cursor: pointer; color: var(--text-secondary); font-size: var(--type-meta); }
+    @media (max-width: 479px) {
+      .field.field-wide { flex-basis: 100%; }
+      .mode-form .form-row { gap: var(--space-3); }
+    }
+    @media (pointer: coarse) {
+      .mode-form .form-grid :is(input:not([type=checkbox]), select, .form-row .btn.primary, .checkbox-label, summary) { min-height: var(--control-lg); }
+    }
     .search-filters {
       display: grid;
       gap: var(--space-3);
@@ -1334,6 +1359,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .reader-page .btn { font-size: var(--type-meta); }
     .reader-page .task-group { padding-bottom: var(--space-2); }
     .reader-page .task-items .btn { font-size: var(--type-body); }
+    .author-works summary {
+      min-height: var(--control-lg);
+      display: flex;
+      cursor: pointer;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      padding-block: var(--space-3);
+    }
+    .author-works + .author-works { border-block-start: 1px solid var(--border-secondary); }
+    .author-works summary > span:last-child { font-size: var(--type-meta); color: var(--text-secondary); display: flex; gap: var(--space-1); align-items: center; flex: none; }
+    .author-works .extra-facts { display: block; padding-top: 0; }
+    .author-works[open] summary .ui-icon { transform: rotate(180deg); }
+    .author-works .task-items { margin-bottom: var(--space-3); }
     .reader-page .anchor-author-btn { color: var(--accent); }
     .relation-links { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: var(--space-3); }
     .relation-links .btn { gap: var(--space-2); min-height: var(--control-lg); font-size: var(--type-body); }
@@ -2076,36 +2115,36 @@ SOFTWARE.
           <!-- Mode 2: Google Scholar / Patents / PubMed / Snippets (AI4Scholar & Serper) & Exa AI Neural Search -->
           <div class="mode-form hidden" id="form-serper">
             <div class="form-grid">
-              <div id="serperKeyHint" class="notice warn hidden">
+              <div id="serperKeyHint" class="source-row hidden">
                 <span id="serperKeyHintText">当前检索通道需要配置 API Key。</span>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <button type="button" class="btn sm" id="btnGetExtKeyLink">获取此通道 Key ↗</button>
-                  <button type="button" class="btn sm primary" id="btnJumpConfigFromSerper">去填写 Key</button>
+                  <button type="button" class="btn sm" id="btnGetExtKeyLink">获取密钥 ↗</button>
+                  <button type="button" class="btn sm primary" id="btnJumpConfigFromSerper">配置密钥</button>
                 </div>
               </div>
               <div class="form-row">
                 <div class="field">
-                  <label for="qExtChannel">选择扩展检索通道</label>
+                  <label for="qExtChannel">数据源</label>
                   <select id="qExtChannel">
-                    <option value="sciverse:semantic-search">SciVerse 全文语义片段检索 (Agentic RAG · 定位原文段落与页码)</option>
-                    <option value="sciverse:meta-search">SciVerse 结构化文献检索 (布尔检索 / 新鲜度与影响力软加权 / FWCI)</option>
-                    <option value="sciverse:schema-search">SciVerse Paper Schema 结构化检索 (研究问题 / 核心贡献 / 实验结论 / 开源代码)</option>
-                    <option value="sciverse:schema-materials">SciVerse 论文复现与方法材料包 (Entities / 实验设置 / 公式表格证据)</option>
-                    <option value="sciverse:schema-evidence">SciVerse 跨论文结构化证据检索 (公式 / 表格证据 / 核心结论对比)</option>
-                    <option value="ai4s:gs-search">Google Scholar (谷歌学术 · AI4Scholar)</option>
-                    <option value="ai4s:patents">Google Patents (全球专利检索 · AI4Scholar)</option>
-                    <option value="ai4s:pubmed-search">PubMed 生物医学文献库 (AI4Scholar · 含 MeSH 与摘要)</option>
-                    <option value="ai4s:s2-snippets">Semantic Scholar 全文片段检索 (AI4Scholar · 500词正文摘录)</option>
-                    <option value="ai4s:s2-bulk">Semantic Scholar 批量布尔检索 (AI4Scholar · 支持被引排序)</option>
-                    <option value="exa:auto">Exa AI 语义搜论文 (支持自然语言/中文描述课题)</option>
-                    <option value="serper:scholar">Google Scholar (谷歌学术 · Serper)</option>
-                    <option value="serper:patents">Google Patents (全球专利 · Serper)</option>
-                    <option value="serper:search">Google 网页搜索 (定位补充材料 SI / 机构仓储 · Serper)</option>
+                    <option value="sciverse:semantic-search">SciVerse · 全文语义检索</option>
+                    <option value="sciverse:meta-search">SciVerse · 题录与布尔检索</option>
+                    <option value="sciverse:schema-search">SciVerse · 结构化论文检索</option>
+                    <option value="sciverse:schema-materials">SciVerse · 复现与方法材料包</option>
+                    <option value="sciverse:schema-evidence">SciVerse · 跨论文证据</option>
+                    <option value="ai4s:gs-search">Google Scholar · AI4Scholar</option>
+                    <option value="ai4s:patents">Google Patents · AI4Scholar</option>
+                    <option value="ai4s:pubmed-search">PubMed · AI4Scholar</option>
+                    <option value="ai4s:s2-snippets">Semantic Scholar 全文 · AI4Scholar</option>
+                    <option value="ai4s:s2-bulk">Semantic Scholar 布尔检索 · AI4Scholar</option>
+                    <option value="exa:auto">Exa · 自然语言检索</option>
+                    <option value="serper:scholar">Google Scholar · Serper</option>
+                    <option value="serper:patents">Google Patents · Serper</option>
+                    <option value="serper:search">网页搜索 · Serper</option>
                   </select>
                 </div>
               </div>
               <div class="field">
-                <label id="qExtQueryLabel" for="qExtQuery">检索关键词（按 Enter 直接搜索）</label>
+                <label id="qExtQueryLabel" for="qExtQuery">检索词</label>
                 <input type="text" id="qExtQuery" placeholder="例如: single atom NiO carbon nitride photocatalytic hydrogen" />
               </div>
               <div class="form-row" id="extSciverseExtraRow" style="display:none;">
@@ -2134,7 +2173,7 @@ SOFTWARE.
                   </select>
                 </div>
                 <div class="field" id="sciverseGoalField" style="display:none;">
-                  <label for="qExtSciverseGoal">材料包研究目标 (Goal)</label>
+                  <label for="qExtSciverseGoal">研究目标</label>
                   <select id="qExtSciverseGoal">
                     <option value="reproduction" selected>实验复现 (Reproduction)</option>
                     <option value="method">方法架构剖析 (Method)</option>
@@ -2146,7 +2185,7 @@ SOFTWARE.
               </div>
               <div class="form-row" id="extPatentExtraRow" style="display:none;">
                 <div class="field">
-                  <label for="qExtPatentCountry">国家/地区代码 (可选)</label>
+                  <label for="qExtPatentCountry">国家或地区代码</label>
                   <input type="text" id="qExtPatentCountry" placeholder="如 CN,US,EP,WO,JP" />
                 </div>
                 <div class="field">
@@ -2158,25 +2197,24 @@ SOFTWARE.
                   </select>
                 </div>
                 <div class="field">
-                  <label for="qExtPatentAssignee">申请人/机构 (Assignee)</label>
+                  <label for="qExtPatentAssignee">专利申请人</label>
                   <input type="text" id="qExtPatentAssignee" placeholder="如 中国科学院 或 MIT" />
                 </div>
               </div>
               <div class="form-row">
                 <div class="field">
-                  <label for="qExtYearFrom">起始年份 (可选)</label>
+                  <label for="qExtYearFrom">起始年份</label>
                   <input type="number" id="qExtYearFrom" placeholder="如 2021" />
                 </div>
                 <div class="field">
-                  <label for="qExtYearTo">结束年份 (可选)</label>
+                  <label for="qExtYearTo">结束年份</label>
                   <input type="number" id="qExtYearTo" placeholder="如 2026" />
                 </div>
                 <div class="field">
-                  <label for="qExtLimit">返回条数上限 (1-20)</label>
+                  <label for="qExtLimit">条数上限</label>
                   <input type="number" id="qExtLimit" value="10" min="1" max="20" />
                 </div>
-                <div class="field" style="flex:0 0 auto;justify-content:flex-end;">
-                  <label>&nbsp;</label>
+                <div class="field submit-field">
                   <button class="btn primary exec-btn" id="btnExecExtSearch">开始检索</button>
                 </div>
               </div>
@@ -2187,9 +2225,9 @@ SOFTWARE.
           <div class="mode-form hidden" id="form-author">
             <div class="form-grid">
               <div class="form-row">
-                <div class="field" style="flex:2;">
-                  <label for="qAuthorName">学者姓名（支持按回车搜索；也可在任意论文卡片上直接点击作者名）</label>
-                  <input type="text" id="qAuthorName" placeholder="例如: Hyungtak Seo 或 Tian Xie" />
+                <div class="field field-wide">
+                  <label for="qAuthorName">作者姓名</label>
+                  <input type="text" id="qAuthorName" placeholder="如 Tian Xie" />
                 </div>
                 <div class="field">
                   <label for="qAuthorProvider">数据源</label>
@@ -2200,9 +2238,9 @@ SOFTWARE.
                 </div>
               </div>
               <div class="form-row">
-                <div class="field" style="flex:2;">
-                  <label for="qAuthorTopic">课题方向过滤词（可选）</label>
-                  <input type="text" id="qAuthorTopic" placeholder="如 photocatalytic / single atom，用于同名学者消歧" />
+                <div class="field field-wide">
+                  <label for="qAuthorTopic">研究方向</label>
+                  <input type="text" id="qAuthorTopic" placeholder="如 photocatalysis" />
                 </div>
                 <div class="field">
                   <label for="qAuthorSort">作品排序</label>
@@ -2214,14 +2252,14 @@ SOFTWARE.
                 </div>
               </div>
               <details class="sub-fold">
-                <summary>▸ 进阶：用代表作 DOI 锚定同名学者，或直接填已知学者 ID</summary>
+                <summary>根据 DOI 或作者 ID 区分同名作者</summary>
                 <div class="form-row" style="margin-top:8px;">
                   <div class="field">
-                    <label for="qAuthorFromPaper">代表作 DOI (解决同名学者混淆)</label>
-                    <input type="text" id="qAuthorFromPaper" placeholder="可选，如 10.1016/j.apcatb.2019.02.063" />
+                    <label for="qAuthorFromPaper">代表作 DOI</label>
+                    <input type="text" id="qAuthorFromPaper" placeholder="填写 DOI" />
                   </div>
                   <div class="field">
-                    <label for="qAuthorId">已知学者 ID (直接拉取代表作)</label>
+                    <label for="qAuthorId">作者 ID</label>
                     <input type="text" id="qAuthorId" placeholder="可选，如 A5047449616" />
                   </div>
                   <div class="field">
@@ -2232,11 +2270,10 @@ SOFTWARE.
               </details>
               <div class="form-row" style="justify-content:space-between;">
                 <div class="field" style="max-width:140px;">
-                  <label for="qAuthorLimit">返回条数 (1-20)</label>
+                  <label for="qAuthorLimit">最多返回</label>
                   <input type="number" id="qAuthorLimit" value="10" min="1" max="20" />
                 </div>
-                <div class="field" style="flex:0 0 auto;justify-content:flex-end;">
-                  <label>&nbsp;</label>
+                <div class="field submit-field">
                   <button class="btn primary exec-btn" id="btnExecAuthor">查找学者与作品</button>
                 </div>
               </div>
@@ -2247,9 +2284,9 @@ SOFTWARE.
           <div class="mode-form hidden" id="form-epmc">
             <div class="form-grid">
               <div class="form-row">
-                <div class="field" style="flex:2;">
-                  <label for="qEpmcQuery">检索词，或直接输入论文 DOI / PMCID / PMID（按 Enter 直接执行）</label>
-                  <input type="text" id="qEpmcQuery" placeholder="例如: photocatalytic hydrogen carbon nitride 或 PMC12710600" />
+                <div class="field field-wide">
+                  <label for="qEpmcQuery">检索词、DOI、PMCID 或 PMID</label>
+                  <input type="text" id="qEpmcQuery" placeholder="如 PMC12710600" />
                 </div>
                 <div class="field">
                   <label for="qEpmcSort">排序方式</label>
@@ -2268,13 +2305,12 @@ SOFTWARE.
                   <label class="checkbox-label"><input type="checkbox" id="qEpmcPreprints" /> 仅看预印本</label>
                 </div>
                 <div class="epmc-submit">
-                  <div class="field" style="flex:0 0 110px;">
-                    <label for="qEpmcLimit">条数 (1-20)</label>
+                  <div class="field field-limit">
+                    <label for="qEpmcLimit">条数上限</label>
                     <input type="number" id="qEpmcLimit" value="10" min="1" max="20" />
                   </div>
                   <div class="field" style="flex:0 0 auto;justify-content:flex-end;">
-                    <label>&nbsp;</label>
-                    <button class="btn primary exec-btn" id="btnExecEpmc">开始检索</button>
+                      <button class="btn primary exec-btn" id="btnExecEpmc">开始检索</button>
                   </div>
                 </div>
               </div>
@@ -2286,22 +2322,22 @@ SOFTWARE.
             <div class="form-grid">
               <div class="form-row">
                 <div class="field">
-                  <label for="qStudioToolMode">选择 AI4Scholar 科研工具模式</label>
+                  <label for="qStudioToolMode">AI4Scholar 工具</label>
                   <select id="qStudioToolMode">
-                    <option value="draw:smart">智能科研绘图 (Nano Draw Smart · 自动优化中文/英文提示词)</option>
-                    <option value="draw:generate">直接文生科研配图 (Nano Draw Generate)</option>
-                    <option value="draw:style">科研图表风格迁移 (BioRender / Nature / 示意图 / 电镜等)</option>
-                    <option value="draw:edit">指令修改现有科研图 (Edit · 增改标注/配色/布局)</option>
-                    <option value="draw:vectorize">位图转矢量 PDF + 可编辑 PPTX (Vectorize · 3积分)</option>
-                    <option value="draw:svg">生成纯矢量 SVG 代码与图形 (SVG)</option>
-                    <option value="draw:critic">专家级科研配图审稿点评 (Critic)</option>
-                    <option value="auto-cite">学术段落自动检索配参考文献 (Auto-Cite · 支持 GB/T 7714 / IEEE / Nature)</option>
+                    <option value="draw:smart">智能科研绘图</option>
+                    <option value="draw:generate">按描述绘图</option>
+                    <option value="draw:style">迁移图表风格</option>
+                    <option value="draw:edit">编辑已有配图</option>
+                    <option value="draw:vectorize">转为 PDF 与可编辑 PPTX（3 积分）</option>
+                    <option value="draw:svg">生成 SVG 矢量图</option>
+                    <option value="draw:critic">审阅科研配图</option>
+                    <option value="auto-cite">自动匹配参考文献</option>
                   </select>
                 </div>
               </div>
               <div class="field">
-                <label id="qStudioPromptLabel" for="qStudioPrompt">科研配图描述（支持中文或英文，如：单原子 Ni/NiOx@C 负载 g-C3N4 光热协同催化析氢机理示意图）</label>
-                <textarea id="qStudioPrompt" rows="3" style="width:100%; padding:7px 9px; border:1px solid var(--border-primary); border-radius:var(--radius-sm); background:var(--bg-primary); color:var(--text-primary); font-family:inherit; font-size:12px; resize:vertical;" placeholder="在此输入科研示意图/机理图/流程图描述，或粘贴 100~10000 字的学术段落（Auto-Cite 模式）..."></textarea>
+                <label id="qStudioPromptLabel" for="qStudioPrompt">配图描述</label>
+                <textarea id="qStudioPrompt" rows="4" placeholder="描述图中要表达的内容"></textarea>
               </div>
               <div class="form-row" id="studioDrawOptionsRow">
                 <div class="field">
@@ -2331,7 +2367,7 @@ SOFTWARE.
                   </select>
                 </div>
                 <div class="field">
-                  <label for="qStudioStylePreset">风格预设 (Style可选)</label>
+                  <label for="qStudioStylePreset">风格预设</label>
                   <select id="qStudioStylePreset">
                     <option value="">默认科研风</option>
                     <option value="nature">Nature 顶刊风</option>
@@ -2345,8 +2381,8 @@ SOFTWARE.
                 </div>
               </div>
               <div class="field" id="studioImageInputWrap">
-                <label for="qStudioRefImage">参考图片 URL 或本地文件路径（用于风格迁移 / 编辑修改 / 位图转 PPTX+PDF / 专家审图，留空则直接文生图）</label>
-                <input type="text" id="qStudioRefImage" placeholder="例如 https://.../figure.png 或 F:\个人知识库\...\fig1.png" />
+                <label for="qStudioRefImage">参考图网址或本地路径</label>
+                <input type="text" id="qStudioRefImage" placeholder="PNG 或 JPG" />
               </div>
               <div class="form-row hidden" id="studioAutoCiteOptionsRow">
                 <div class="field">
@@ -2364,13 +2400,13 @@ SOFTWARE.
                   <input type="number" id="qStudioMinCitations" value="8" min="1" max="50" />
                 </div>
                 <div class="field">
-                  <label for="qStudioCiteField">学科领域提示 (可选)</label>
-                  <input type="text" id="qStudioCiteField" placeholder="如 photocatalysis, materials science" />
+                  <label for="qStudioCiteField">学科领域</label>
+                  <input type="text" id="qStudioCiteField" placeholder="如 materials science" />
                 </div>
               </div>
-              <div class="form-row" style="justify-content:space-between; align-items:center;">
-                <span style="font-size:11px; color:var(--text-secondary);">生成的高清 PNG / SVG / 矢量 PDF / 可编辑 PPTX 会自动同步保存到你的默认下载目录。</span>
-                <button class="btn primary exec-btn" id="btnExecStudio">立即执行</button>
+              <div class="form-row studio-submit">
+                <span>结果将保存到下载目录</span>
+                <button class="btn primary exec-btn" id="btnExecStudio">生成配图</button>
               </div>
             </div>
           </div>
@@ -3845,6 +3881,8 @@ SOFTWARE.
 
       function focusInvalidField(field) {
         if (field?.closest("#queryFilters") && filterToggle.getAttribute("aria-expanded") !== "true") filterToggle.click();
+        const group = field?.closest("details");
+        if (group) group.open = true;
         field?.focus();
         field?.scrollIntoView?.({ block: "center" });
       }
@@ -3947,7 +3985,10 @@ SOFTWARE.
         const same = item => item === paper || Boolean(paper.paper_key && item.paper_key === paper.paper_key);
         let papers = [];
         if (owner) papers = owner.bundle.papers;
-        else if (state.activeTab === "basket") papers = state.panelData?.basket || [];
+        else if (state.activeTab === "basket") {
+          papers = (state.panelData?.basket || []).filter(p => !state.basketTagFilter ||
+            p.user_tags?.some(tag => String(tag).trim() === state.basketTagFilter));
+        }
         else if (active?.papers?.some(same)) {
           papers = state.activeTab === "search" ? active.papers.slice(0, 3) : filterAndSortPapers(active.papers);
         }
@@ -4076,15 +4117,18 @@ SOFTWARE.
             <div id="drwInlineRelatedMount"></div>
             ${authors.length ? `<h3>作者与代表作 <span>${authors.length}</span></h3>
               ${authors.map((a, i) => `
-                <div class="source-row" data-lookup-anchor>
-                  <div><strong>${esc(a.name)}</strong><div class="extra-facts">${esc((a.affiliations || []).join("；"))}</div></div>
-                  <div class="task-items">
+                <details class="author-works" name="reader-author">
+                  <summary>
+                    <span><strong>${esc(a.name)}</strong><span class="extra-facts">${esc((a.affiliations || []).join("；"))}</span></span>
+                    <span>查代表作${icon("chevron-down")}</span>
+                  </summary>
+                  <div class="task-items" data-lookup-anchor>
                     ${[["openalex","OpenAlex"], ["semantic-scholar","Semantic Scholar"]].map(([provider, label]) => {
                       const id = a.identifiers?.[provider.replace("-", "_")]?.[0];
                       return `<button class="btn anchor-author-btn exec-btn" data-idx="${i}" data-prov="${provider}" title="${esc(id || "按姓名检索")}" aria-label="用 ${label} 查找 ${esc(a.name)} 的代表作">${label}</button>`;
                     }).join("")}
                   </div>
-                </div>`).join("")}` : "<p>未提供作者信息。</p>"}
+                </details>`).join("")}` : "<p>未提供作者信息。</p>"}
           </section>
           <section class="reader-page" id="reader-files">
             ${actionGroup("获取全文", fileActions)}
@@ -4793,39 +4837,17 @@ SOFTWARE.
         const link = document.getElementById("btnGetExtKeyLink");
         link.dataset.url = provider.url;
         link.textContent = `获取 ${provider.label} Key ↗`;
-        hintText.textContent = `使用 ${provider.label} 通道需先配置 API Key。`;
+        hintText.textContent = `${provider.label} 尚未配置密钥`;
         hintBox.classList.toggle("hidden", Boolean(cs[provider.key]?.configured));
-        if (val.startsWith("sciverse:")) {
-          if (val === "sciverse:semantic-search") {
-            queryInput.placeholder = "输入自然语言科研问题（中英文均可），如：How do single-atom Ni cocatalysts enhance H2 evolution on g-C3N4?";
-          } else if (val === "sciverse:meta-search") {
-            queryInput.placeholder = "支持关键词或布尔检索式 (大写 AND/OR/NOT)，如：(photocatalyst OR g-C3N4) AND \"single atom\"";
-          } else if (val === "sciverse:schema-materials") {
-            queryInput.placeholder = "输入论文标题、DOI 或 schema_id，一键构建复现/方法/综述结构化材料包...";
-          } else if (val === "sciverse:schema-evidence") {
-            queryInput.placeholder = "输入实验结论、指标或模型关键词，跨论文检索公式、表格证据与核心结论...";
-          } else {
-            queryInput.placeholder = "输入研究主题或方法关键词，检索 Paper Schema 结构化论文（含问题/贡献/结论/代码）...";
-          }
-        } else if (val.startsWith("ai4s:")) {
-          if (val === "ai4s:patents") {
-            queryInput.placeholder = "例如: single atom catalyst photocatalyst hydrogen";
-          } else if (val === "ai4s:pubmed-search") {
-            queryInput.placeholder = "例如: single atom nanozyme antibacterial therapy";
-          } else if (val === "ai4s:s2-snippets") {
-            queryInput.placeholder = "输入正文概念或实验细节短语，在论文全文 500 词摘录中检索...";
-          } else {
-            queryInput.placeholder = "例如: single atom NiO carbon nitride photocatalytic hydrogen";
-          }
-        } else if (val.startsWith("serper:")) {
-          if (val === "serper:patents") {
-            queryInput.placeholder = "例如: nickel oxide single atom photocatalyst hydrogen";
-          } else {
-            queryInput.placeholder = "例如: single atom NiO carbon nitride photocatalytic hydrogen";
-          }
-        } else if (val.startsWith("exa:")) {
-          queryInput.placeholder = "支持直接用自然语言或中文描述，如：NiOx单原子助催化剂光催化析氢的近三年研究";
-        }
+        queryInput.placeholder = ({
+          "sciverse:semantic-search": "输入中文或英文研究问题",
+          "sciverse:meta-search": "关键词或布尔表达式（AND、OR、NOT）",
+          "sciverse:schema-materials": "论文标题、DOI 或 schema_id",
+          "sciverse:schema-evidence": "实验结论、指标或模型",
+          "sciverse:schema-search": "研究主题或方法",
+          "ai4s:s2-snippets": "正文概念或实验细节",
+          "exa:auto": "用自然语言描述研究问题"
+        })[val] || (val.endsWith(":patents") ? "专利名称或技术关键词" : "例如 single atom catalyst");
       }
 
       // Each service owns its status key, save_config argument, editor and portal.
@@ -5067,8 +5089,8 @@ SOFTWARE.
         const names = authors.slice(0, 5).map((a, idx) => interactive
           ? `<button type="button" class="author-chip" data-paper-key="${esc(paper.paper_key)}" data-author-idx="${idx}" title="查找 ${esc(a.name)} 的代表作">${esc(a.name)}</button>`
           : esc(a.name));
-        if (authors.length > names.length) names.push(`等 ${authors.length} 位作者`);
-        return names.join("，");
+        if (authors.length > names.length) return names.join(", ") + ` 等 ${authors.length} 位作者`;
+        return names.join(", ");
       }
 
       function paperFacts(paper) {
@@ -9442,13 +9464,17 @@ SOFTWARE.
         document.getElementById("studioDrawOptionsRow")?.classList.toggle("hidden", isAutoCite);
         document.getElementById("studioImageInputWrap")?.classList.toggle("hidden", isAutoCite);
         document.getElementById("studioAutoCiteOptionsRow")?.classList.toggle("hidden", !isAutoCite);
+        document.getElementById("qStudioPrompt").placeholder = isAutoCite ? "粘贴需要引用的原文" : val === "draw:vectorize" ? "补充希望保留的细节" : "描述图中要表达的内容";
+        document.getElementById("btnExecStudio").textContent = ({
+          "draw:vectorize": "转换图片", "draw:critic": "审阅图片", "draw:edit": "修改图片", "auto-cite": "匹配引用"
+        })[val] || "生成配图";
         const lbl = document.getElementById("qStudioPromptLabel");
         if (lbl) {
           lbl.textContent = isAutoCite
-            ? "粘贴待自动配参考文献的学术文本段落（100 ~ 10000 字符）"
+            ? "待标注段落（100–10000 字符）"
             : val === "draw:vectorize"
-              ? "矢量化说明（可选，请务必在下方填入要转换的 PNG/JPG 图片路径或 URL）"
-              : "科研配图描述（支持中文或英文，如：单原子 Ni/NiOx@C 负载 g-C3N4 光热协同催化析氢机理示意图）";
+              ? "转换说明（可选）"
+              : "配图描述";
         }
       };
       qStudioToolMode?.addEventListener("change", updateStudioModeUi);

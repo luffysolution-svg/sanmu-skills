@@ -30,8 +30,9 @@ Object.assign(lead, {
     {label:"Nature",url:file,kind:"pdf"}, {label:"PMC",url:"https://example.org/2.pdf",isDirectPdf:true}],
   oa_locations:[{provider:"Nature",url:file}, {provider:"DOAJ",url:"https://example.org/open"}]
 });
-Object.assign(papers[1], {year:2023, citation_count:62, index:2, authors:lead.authors.slice(2,5), abstract:lead.abstract.slice(100,343)});
+Object.assign(papers[1], {year:2023, citation_count:62, index:2, authors:lead.authors.slice(2,5), abstract:"Our results show how metal sites affect charge transfer at the interface between the light absorber and the catalyst. Changing the support shifts the onset of hydrogen evolution and improves stability."});
 papers[2].index = 3;
+papers[2].abstract = "A comparison of cobalt and nickel cocatalysts for water splitting in neutral solutions.";
 data.activeRun.run.humanSummary = {title:"CdS photocatalytic hydrogen evolution", subtitle:"OpenAlex / Crossref"};
 data.activeRun.run.source_status = {OpenAlex:{status:"ok",fetched:3}, Crossref:{status:"ok",fetched:2}};
 data.recentRuns = data.runNavHistory = [
@@ -39,7 +40,20 @@ data.recentRuns = data.runNavHistory = [
   {runId:"example", humanTitle:data.activeRun.run.humanSummary.title, count:3}
 ];
 for (const k of ["sciverse_api_key","easyscholar_secret_key","ai4scholar_api_key","serper_api_key","exa_api_key"])
-  data.configStatus[k]={configured:true,source:"env"};
+  data.configStatus[k]={configured:true, source:k === "exa_api_key" ? "panel" : "systemEnv"};
+"""
+
+
+WAIT_FOR_REPLY = """
+if (req.params?.name === "explore_related") {
+  window.queries ||= [];
+  window.queries.push((fail=false) => source.postMessage({jsonrpc:"2.0", id:req.id, result:fail?
+    {isError:true, content:[{text:"来源拒绝访问"}]}:
+    {structuredContent:{...data, recentRuns:[...data.recentRuns,{runId:"ref", count:1}],
+      subRun:{runId:"ref", papers:[papers[1]]}}}
+  },"*"));
+  return;
+}
 """
 
 
@@ -51,22 +65,89 @@ def capture(page, frame, out, name):
     page.screenshot(path=out / f"{name}.png", animations="disabled")
 
 
+def check_lookup(page, frame, out, width):
+    f = frame.locator
+    f('[data-reader="related"]').click()
+    btn = f('.drw-rel-btn[data-rel="references"]')
+    btn.click()
+    status = f("#lookupStatus")
+    status.wait_for()
+    assert not f("#bannerBox").is_visible()
+    assert f("#btnExecSearch").is_enabled()
+    status.locator(".elapsed").filter(has_text="秒").wait_for()
+    capture(page, frame, out, f"waiting-{width}")
+    status.locator("button").press("Enter")
+    assert btn.evaluate("el => el === document.activeElement")
+    page.evaluate("queries[0]()")
+    btn.click()
+    page.wait_for_function("queries.length === 2")
+    page.evaluate("queries[1](true)")
+    status.filter(has_text="来源拒绝访问").wait_for()
+    assert not f("#drwSubPapersList").count()
+    btn.click()
+    page.wait_for_function("queries.length === 3")
+    page.evaluate("queries[2]()")
+    f("#drwSubPapersList").wait_for()
+    assert f("#drwInlineRelatedMount").evaluate("el => document.activeElement === el")
+    f("#btnBackToList").click()
+    f("#btnRunPath").click()
+    f(".run-path-item[aria-current=page]").wait_for()
+    assert f("#runPathList ol .run-path-item").count() == 1
+    capture(page, frame, out, f"path-{width}")
+    page.keyboard.press("Escape")
+    assert f("#btnRunPath").evaluate("el => el === document.activeElement")
+    f("#mainPapersList > .paper-card .paper-title button").first.click()
+
+
 def exercise(page, frame, out, width, baseline):
     def shot(view):
         capture(page, frame, out, f"{view}-{width}")
 
-    page.set_viewport_size({"width":width, "height":820})
+    page.set_viewport_size({"width": width, "height": 820})
     frame.locator("[data-tab=results]").click()
     shot("results")
     item = frame.locator("#mainPapersList > .paper-card").first
+    if not baseline:
+        f = frame.locator
+        assert not f(".bulk-tools").is_visible()
+        f("#filterPapers").press("Enter")
+        f('[data-flt="has_pdf"]').click()
+        assert f("#runTally").inner_text() == "1 / 3 篇论文"
+        f("#resultKeywordInput").fill("nothing here")
+        f(".no-matches button").click()
+        assert f("#mainPapersList > .paper-card").count() == 3
+        f("#filterPapers").click()
+        item.locator(".paper-select-chk").check()
+        assert f("#chkSelectAllPapers").evaluate("n => n.indeterminate")
+        f("#clearPaperSelection").click()
+        assert not f(".bulk-tools").is_visible()
+        item.locator(".abs-toggle-link").click()
+        assert item.locator(".snippet-box").evaluate("e => e.scrollHeight <= e.clientHeight + 1")
+        item.locator(".abs-toggle-link").click()
+        assert item.locator(".more-actions button:visible").count() == 0
+        assert item.locator(".paper-title").bounding_box()["y"] < 430
     item.locator('.more-actions summary, [data-paper-tool="actions"]').first.click()
     shot("actions")
     item.locator(".paper-title button").first.click()
     shot("read")
     if not baseline:
+        assert f("#readerQueue").is_visible() == (width >= 1024)
+        if width >= 1024:
+            f('[data-read-index="1"]').click()
+            assert f("#detailTitle").inner_text().startswith("Charge transfer")
+            f('[data-read-index="0"]').press("Enter")
+        assert f("#reader-files .source-row .dl-pdf-btn").count() == 2
+        assert f(".reader-page:visible").count() == 1
+        assert f("#reader-read").is_visible()
+        assert f(".reader-text").first.inner_text().startswith("The selective")
+        assert f("#reader-related").evaluate("e => getComputedStyle(e).overflowY !== 'scroll'")
         for view in ["related", "files", "record"]:
             frame.locator(f'[data-reader="{view}"]').click()
+            assert f("#reader-" + view).is_visible()
+            assert f(".reader-page:visible").count() == 1
             shot(view)
+        if width in (390, 685, 1440):
+            check_lookup(page, frame, out, width)
     frame.locator("#btnBackToList").click()
     frame.locator("#btnToggleConfig").click()
     shot("settings")
@@ -86,6 +167,12 @@ def exercise(page, frame, out, width, baseline):
         assert frame.locator("#btnSaveConfig").is_visible()
         shot("settings-edit")
     frame.locator("#btnCloseConfig").click()
+    if not baseline and width in (390, 685, 1440):
+        page.evaluate("""frame.contentWindow.postMessage({jsonrpc:"2.0",method:"ui/notifications/host-context-changed",
+            params:{theme:"dark"}}, "*")""")
+        frame.locator('[data-theme="dark"]').wait_for()
+        frame.locator("#mainPapersList .paper-title button").first.click()
+        shot("read-dark")
 
 
 def main():
@@ -100,11 +187,12 @@ def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chromium", headless=True)
         page = browser.new_page(locale="zh-CN")
-        page.set_default_timeout(4000)
+        page.set_default_timeout(9000)
         page.on("pageerror",lambda exc: errors.append(str(exc)))
         page.route("**/*", lambda route: route.abort())
         for width in args.width:
-            page.set_content(HOST.replace('addEventListener("message"', RICH + 'addEventListener("message"'))
+            fixture = HOST.replace('addEventListener("message"', RICH + 'addEventListener("message"')
+            page.set_content(fixture.replace('source.postMessage({jsonrpc:', WAIT_FOR_REPLY + 'source.postMessage({jsonrpc:'))
             page.locator("iframe").evaluate("(el, html) => el.srcdoc = html", args.panel.read_text(encoding="utf-8"))
             frame = page.frame_locator("iframe")
             frame.locator("#btnJumpFullResults").wait_for()
