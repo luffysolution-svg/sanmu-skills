@@ -33,6 +33,20 @@ class DistributionTests(unittest.TestCase):
                 self.assertTrue(any(len(path.split("/")) == len(pattern.split("/")) and fnmatchcase(path, pattern)
                                     for pattern in patterns), f"CI omits {path}")
 
+    def test_flat_release_matches_channel_archives_without_extracted_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "release"
+            archives = build.build(Path(temporary) / "channels")
+            flat = build.build(output, flat=True)
+            self.assertEqual({path.name for path in archives}, {path.name for path in flat})
+            self.assertEqual(set(output.iterdir()), {*flat, output / "SHA256SUMS"})
+            self.assertTrue(all(path.parent == output and path.is_file() for path in flat))
+            checksums = (output / "SHA256SUMS").read_bytes()
+            for original in archives:
+                content = (output / original.name).read_bytes()
+                self.assertEqual(content, original.read_bytes())
+                self.assertIn(f"{hashlib.sha256(content).hexdigest()}  {original.name}\n".encode(), checksums)
+
     def test_skillhub_keeps_body_and_portable_name(self):
         release, _ = build.validate()
         for skill in release["skills"]:

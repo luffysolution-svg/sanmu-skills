@@ -584,16 +584,30 @@ def write_npm_tgz(path, entries):
                     archive.addfile(info, io.BytesIO(data))
 
 
-def build(output, root=ROOT):
+def build(output, root=ROOT, *, flat=False):
     release, files = validate(root)
     output = Path(output)
     if output.exists():
         raise FileExistsError(f"Output already exists; choose a new directory: {output}")
     output.mkdir(parents=True)
-    skillhub = output / "skillhub"
-    skillhub.mkdir()
-    workbuddy = output / "workbuddy"
-    workbuddy.mkdir()
+
+    def channel(name):
+        if flat:
+            return output
+        directory = output / name
+        directory.mkdir()
+        return directory
+
+    def unpack(directory, entries):
+        if flat:
+            return
+        for name, data in entries.items():
+            destination = directory / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(data)
+
+    skillhub = channel("skillhub")
+    workbuddy = channel("workbuddy")
     bundle = {path: (root / path).read_bytes() for path in files}
     bundle_path = output / f"{release['name']}-{release['version']}.zip"
     write_zip(bundle_path, bundle)
@@ -601,11 +615,7 @@ def build(output, root=ROOT):
     for skill in release["skills"]:
         text = bundle[f"skills/{skill['name']}/SKILL.md"].decode("utf-8")
         entries = skill_entries(root, files, skill, release)
-        directory = skillhub / skill["name"]
-        for name, data in entries.items():
-            destination = directory / name
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_bytes(data)
+        unpack(skillhub / skill["name"], entries)
         archive = skillhub / f"{skill['name']}-{release['version']}.zip"
         write_zip(archive, entries)
         archives.append(archive)
@@ -614,19 +624,13 @@ def build(output, root=ROOT):
         archive = workbuddy / f"{skill.get('workbuddyName', skill['name'])}-{release.get('workbuddyVersion', release['version'])}.zip"
         write_zip(archive, entries)
         archives.append(archive)
-    zcode = output / "zcode"
-    zcode.mkdir()
-    zcode_dir = zcode / "sanmu-paper-search"
+    zcode = channel("zcode")
     zcode_entries = {path: (root / source).read_bytes() for path, source in zcode_sources(files).items()}
-    for rel, data in zcode_entries.items():
-        dest = zcode_dir / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(data)
+    unpack(zcode / "sanmu-paper-search", zcode_entries)
     zcode_archive = zcode / f"sanmu-paper-search-zcode-plugin-{release['version']}.zip"
     write_zip(zcode_archive, zcode_entries)
     archives.append(zcode_archive)
-    npm_directory = output / "npm"
-    npm_directory.mkdir()
+    npm_directory = channel("npm")
     npm_archive = npm_directory / f"{release['name']}-{release['version']}.tgz"
     write_npm_tgz(npm_archive, {path: bundle[path] for path in npm_files(root, files)})
     archives.append(npm_archive)
@@ -645,7 +649,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("check", "build", "sync-shell", "sync-versions"))
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
+    parser.add_argument("--flat", action="store_true", help="Build only GitHub Release files with flat checksums")
     args = parser.parse_args()
+    if args.flat and args.command != "build":
+        parser.error("--flat requires build")
     if args.command == "sync-versions":
         for path in sync_versions():
             print(f"Updated {path}")
@@ -662,7 +669,7 @@ def main():
             print(f"  {skill['name']}: {len(selected)} files, "
                   f"{sum((ROOT / path).stat().st_size for path in selected)} bytes")
     else:
-        for path in build(args.out):
+        for path in build(args.out, flat=args.flat):
             if path.suffix == ".tgz":
                 with tarfile.open(path, "r:gz") as archive:
                     entries = archive.getmembers()
