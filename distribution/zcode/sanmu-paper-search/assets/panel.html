@@ -1489,6 +1489,189 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       border-radius: var(--radius-md);
       font-variant-numeric: tabular-nums;
     }
+
+    /* Graph tokens share the workbench scale. */
+        #tab-graph.no-graph .graph-view { display: none; }
+    .graph-toolbar, .graph-layout, .graph-scale, .graph-filter-row, #graphRoles,
+    .graph-view header, .graph-record, .graph-links, .graph-caption {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+    .graph-toolbar { gap: var(--space-1); margin-bottom: var(--space-3); }
+    .graph-layout {
+      gap: 0;
+      margin-inline-end: auto;
+      background: var(--bg-secondary);
+      padding: var(--space-1);
+      border-radius: var(--radius-md);
+    }
+    .graph-view .btn:where(:not(.paper-card .btn)) {
+      background: transparent;
+      color: var(--text-secondary);
+      padding-inline: var(--space-2);
+      font-size: var(--type-meta);
+      font-variant-numeric: tabular-nums;
+    }
+    .graph-view .btn[aria-expanded="true"], .graph-view .btn.filtered,
+    .graph-view .graph-links .btn { color: var(--accent); }
+    .graph-view .graph-layout-btn[aria-pressed="true"] { background: var(--bg-primary); color: var(--text-primary); font-weight: 600; }
+    .graph-view .btn:hover:not(:disabled) { color: var(--accent); }
+    .graph-options {
+      color: var(--text-secondary);
+      margin-bottom: var(--space-4);
+      padding-inline: var(--space-2);
+      font-size: var(--type-meta);
+    }
+    .graph-options p { margin: var(--space-2) 0 0; }
+    .graph-options .checkbox-label { min-height: var(--control); font-size: inherit; gap: var(--space-2); }
+    .graph-filter-row, #graphRoles { column-gap: var(--space-4); }
+    .graph-filter-row span { font-variant-numeric: tabular-nums; }
+    .legend-dot {
+      display: inline-block;
+      width: var(--space-2);
+      height: var(--space-2);
+      border-radius: 50%;
+      margin-inline-end: var(--space-2);
+    }
+    .graph-stage {
+      container-type: inline-size;
+      overflow: clip;
+      background: var(--bg-secondary);
+      border-radius: var(--radius-lg);
+      user-select: none;
+    }
+    #graphSvg {
+      display: block;
+      width: 100%;
+      aspect-ratio: 720 / 430;
+      max-height: min(58vh, 32rem);
+      min-height: 14rem;
+      touch-action: none;
+      cursor: grab;
+    }
+    .graph-scale {
+      padding: 0 var(--space-2) var(--space-1) var(--space-4);
+      font-size: var(--type-meta);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+      gap: 0;
+    }
+    #graphSummarySubtitle { margin-inline-end: auto; }
+    .graph-scale .btn { min-width: var(--control); }
+    .graph-view .graph-scale .btn[aria-label] { font-size: var(--type-title); }
+    .graph-node-g { cursor: grab; transition: opacity var(--motion); }
+    .graph-node-g:active { cursor: grabbing; }
+    .graph-node-g:focus-visible .node-ring { opacity: 1; stroke-width: 3; }
+    .graph-node-g text, .timeline-guides text { paint-order: stroke; stroke: var(--bg-secondary); stroke-width: 3; }
+    .graph-node-g :not(.node-hit) { pointer-events: none; }
+    .graph-node-g .node-mark { stroke: none; }
+    .graph-node-g .node-pin { fill: var(--text-primary); }
+    .graph-node-g .node-label { font-size: var(--type-meta); }
+    .graph-node-g.muted .node-label { opacity: 0; }
+    .graph-edge-line { transition: opacity var(--motion), stroke-width var(--motion); }
+    .graph-edge-line.active-flow { stroke-dasharray: 6 4; animation: edgeDashFlow 1s linear infinite; }
+    @keyframes edgeDashFlow { to { stroke-dashoffset: -20; } }
+    .timeline-year-tick { cursor: pointer; }
+    .timeline-year-tick:hover text { font-weight: 700; }
+    @container (max-width: 31rem) {
+      #graphSvg.network { aspect-ratio: 1; }
+      .timeline-year-tick text { font-size: calc(var(--type-heading) * 1.375); }
+    }
+    .graph-reading { max-width: var(--reading-max); margin: var(--space-5) auto; }
+    @media (min-width: 1024px) {
+      .graph-workspace { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; gap: var(--space-6); }
+      .graph-reading { margin: 0; }
+    }
+    .graph-view header { justify-content: space-between; }
+    .graph-view h3 { margin: 0; font-size: var(--type-heading); }
+    .graph-caption, .graph-meta, .graph-reading summary span {
+      font-size: var(--type-meta);
+      color: var(--text-secondary);
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+    }
+    .graph-caption { column-gap: var(--space-3); row-gap: var(--space-1); }
+    .graph-paper-link {
+      display: block;
+      width: 100%;
+      border: none;
+      background: none;
+      padding: var(--space-1) 0;
+      cursor: pointer;
+      text-align: start;
+      text-wrap: pretty;
+      color: var(--text-primary);
+      line-height: 1.45;
+      font-weight: 550;
+    }
+    .graph-paper-link:hover { color: var(--accent); }
+    .graph-tooltip .graph-paper-link { font-size: var(--type-title); }
+    .graph-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); }
+    .graph-links { margin: var(--space-2) 0 var(--space-3); }
+    .graph-view .graph-links .btn { background: var(--bg-secondary); color: var(--text-primary); }
+    .graph-links #btnGraphNodeOpenDetail { background: var(--text-primary); color: var(--bg-primary); }
+    .graph-fold > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      min-height: var(--control-lg);
+      cursor: pointer;
+      font-weight: 550;
+      list-style: none;
+    }
+    .graph-fold > summary .ui-icon { color: var(--text-secondary); transform: rotate(-90deg); }
+    .graph-fold[open] > summary .ui-icon { transform: none; }
+    .graph-fold > summary:hover { color: var(--accent); }
+    .graph-fold > summary::-webkit-details-marker { display: none; }
+    #graphSelectedNodeCard { margin-top: var(--space-2); }
+    #graphTimelineChronicle { margin: var(--space-6) auto; max-width: var(--reading-max); }
+    .graph-record {
+      flex-wrap: nowrap;
+      gap: var(--space-3);
+      padding-block: var(--space-2);
+    }
+    .graph-record .btn { flex: none; }
+    .timeline-year-bars {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(var(--control-lg), 1fr));
+      gap: var(--space-1);
+      margin: var(--space-3) 0;
+    }
+    .timeline-year-col {
+      display: grid;
+      justify-items: center;
+      gap: var(--space-1);
+      min-height: var(--control-lg);
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: var(--space-2) 0;
+      border-radius: var(--radius-sm);
+      font: var(--type-meta) var(--font-sans);
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+    .timeline-year-col:hover { background: var(--bg-secondary); }
+    .timeline-year-col[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .timeline-bar-track {
+      width: var(--space-4);
+      height: var(--control-lg);
+      display: flex;
+      align-items: end;
+      border-radius: var(--space-1);
+      background: var(--bg-secondary);
+    }
+    .timeline-bar-fill { width: 100%; border-radius: inherit; background: var(--accent); }
+    .timeline-year-group { margin-top: var(--space-5); }
+    .timeline-paper-row { padding-block: var(--space-3); }
+    .timeline-paper-row[aria-current="true"] { color: var(--accent); }
+    @media (pointer: coarse) {
+      .graph-view :is(.btn, .checkbox-label, .graph-paper-link) { min-height: var(--control-lg); }
+      .graph-scale .btn { min-width: var(--control-lg); }
+    }
     .shelf-actions .filter-chip { overflow-wrap: anywhere; max-width: 100%; }
     #basketTagFilterBar .active { background: var(--accent-soft); }
     #basketTagFilterBar summary {
@@ -1830,7 +2013,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     @media (pointer: coarse) {
       #tab-doc2md :is(button, select, input:not([type=checkbox]), .checkbox-label, summary) { min-height: var(--control-lg); }
     }
-  </style>
+    }
+</style>
 </head>
 <body>
   <!-- Lucide static 1.96.0, navigation icon subset.
@@ -3233,7 +3417,7 @@ SOFTWARE.
         stopLookup();
         activeLookup = lookup;
         lookup.trigger = trigger;
-        const anchor = trigger.closest("[data-lookup-anchor]") || trigger.parentElement;
+        const anchor = trigger.closest(".paper-card")?.querySelector(".paper-tail") || trigger.closest(".reader-page") || trigger.closest("[data-lookup-anchor]") || trigger.parentElement;
         anchor.after?.(lookupStatus);
         lookupStop.textContent = "停止等待";
         lookupStop.title = "停止等待不会取消已发出的请求，可稍后查看历史";
@@ -3271,7 +3455,7 @@ SOFTWARE.
           if (triggerBtn) triggerBtn.classList.add("running-target");
           setBusyState(true, userFacingMsg || (name === "open_panel" ? "正在加载面板..." : "正在请求数据，请稍候..."));
         }
-        const result = toolQueue.then(async () => {
+        const result = (lookup ? Promise.resolve() : toolQueue).then(async () => {
           try {
             await ensureInitialized();
             if (lookup && activeLookup !== lookup) return null;
@@ -3337,7 +3521,7 @@ SOFTWARE.
             }
           }
         });
-        toolQueue = result.catch(() => {});
+        if (!lookup) toolQueue = result.catch(() => {});
         // A stopped, still-queued lookup should release its trigger immediately.
         return lookup ? Promise.race([result, new Promise(resolve => { lookup.release = resolve; })]) : result;
       }
@@ -3730,6 +3914,7 @@ SOFTWARE.
 
       function closeDetailView() {
         stopLookup();
+        state.detailPaperKey = null;
         document.getElementById("detailViewContainer").classList.add("hidden");
         document.getElementById("mainViewContainer").classList.remove("hidden");
         if (detailReturn) {
@@ -3960,7 +4145,7 @@ SOFTWARE.
       }
 
       function inspectPaper(paper) {
-        if (paper) markDetailOrigin(paper);
+        if (paper) { markDetailOrigin(paper); state.detailPaperKey = paper.paper_key || paper.title || ""; }
         if (!paper) return;
         const doi = paper.identifiers?.doi?.[0] || "";
         const pmcid = paper.identifiers?.pmcid?.[0] || "";
@@ -3976,8 +4161,10 @@ SOFTWARE.
         const svSchemaId = paper.sciverse_schema_id || paper.identifiers?.sciverse_schema?.[0] || "";
         const svChunks = Array.isArray(paper.sciverse_chunks) ? paper.sciverse_chunks : [];
         const svSchema = paper.sciverse_schema || null;
-        const userTagsList = Array.isArray(paper.user_tags) ? paper.user_tags : [];
-        const userNoteStr = paper.user_note || "";
+        const draftTags = state.draftTagsByPaperKey.get(paper.paper_key);
+        const draftNote = state.draftNotesByPaperKey.get(paper.paper_key);
+        const userTagsList = draftTags !== undefined ? String(draftTags).split(/[,，;；]+/).map(s => s.trim()).filter(Boolean) : (Array.isArray(paper.user_tags) ? paper.user_tags : []);
+        const userNoteStr = draftNote !== undefined ? String(draftNote) : (paper.user_note || "");
 
         const primaryPdf = pdfUrls[0];
         const webSources = new Map();
@@ -4488,19 +4675,32 @@ SOFTWARE.
             const mountEl = container.querySelector("#drwInlineRelatedMount");
             if (!mountEl || !subBundle) return;
             const subPapers = subBundle.papers || [];
+            const candidates = subBundle.run?.author_candidates || [];
+            const candidateHtml = candidates.map((candidate, index) =>
+              `<div class="source-row" data-lookup-anchor><div><strong>${esc(candidate.name || "候选作者")}</strong><div class="extra-facts">${esc(candidate.provider || "")} ${esc(candidate.author_id || "")}</div></div><button class="btn sub-candidate-btn" data-candidate="${esc(JSON.stringify(candidate))}" data-index="${index}">查看代表作</button></div>`
+            ).join("");
             mountEl.innerHTML = `
               <div class="inline-subrun-drawer">
                 <div class="inline-subrun-header">
-                  <strong>${esc(labelTitle)}（${subPapers.length} 篇）</strong>
+                  <strong>${esc(labelTitle)}（${subPapers.length || candidates.length} 条）</strong>
                   <div class="task-items">
                     <button class="btn" id="drwSubJumpGraph">查看图谱</button>
                     <button class="btn" id="drwSubPromoteMain">在结果页打开</button>
                   </div>
                 </div>
-                ${subPapers.length ? `<div class="paper-list" id="drwSubPapersList" data-origin-run="${esc(subBundle.runId)}">${subPapers.map(p => renderPaperCardHtml(p, true)).join("")}</div>` : "没有找到相关文献。"}
+                ${subPapers.length ? `<div class="paper-list" id="drwSubPapersList" data-origin-run="${esc(subBundle.runId)}">${subPapers.map(p => renderPaperCardHtml(p, true)).join("")}</div>` : candidates.length ? `<div class="candidate-list">${candidateHtml}</div>` : "没有找到相关文献。"}
               </div>`;
             const subListEl = mountEl.querySelector("#drwSubPapersList");
             if (subListEl) bindPaperListEvents(subListEl, subPapers);
+            mountEl.querySelectorAll(".sub-candidate-btn").forEach(btn => {
+              onAction(btn, "click", async () => {
+                let candidate;
+                try { candidate = JSON.parse(btn.dataset.candidate || "{}"); } catch { return; }
+                const author = { name: candidate.name, identifiers: candidate.provider === "semantic-scholar" ? {semantic_scholar: [candidate.author_id]} : {openalex: [candidate.author_id]} };
+                const sub = await lookupAuthor(btn, paper, author, renderDetailSubBundle);
+                if (sub) renderDetailSubBundle(sub, `${candidate.name || "作者"} 的作品`);
+              });
+            });
             mountEl.querySelector("#drwSubJumpGraph")?.addEventListener("click", () => {
               state.graphSelectedNodeId = paper.paper_key;
               closeDetailView();
@@ -5256,6 +5456,10 @@ SOFTWARE.
           }, "正在保存课题标签与批注…");
           p.user_tags = nextTags;
           p.user_note = nextNote;
+          if (!savingDrafts.has(pk)) {
+            state.draftTagsByPaperKey.delete(pk);
+            state.draftNotesByPaperKey.delete(pk);
+          }
         } finally {
           if (savingDrafts.get(pk) === submission) savingDrafts.delete(pk);
         }
@@ -7185,14 +7389,14 @@ SOFTWARE.
             ${hovering ? "<span>预览</span>" : ""}
             <span>关联 ${deg} 篇</span>
           </div>
-          <button type="button" class="graph-paper-link" id="graphTooltipTitleLink" title="阅读论文详情">
+          <button type="button" class="graph-paper-link" id="btnGraphTooltipInspect" title="阅读论文详情">
             ${esc(p.title || n.title)}
           </button>
           <span class="graph-meta">${graphFacts(meta)}</span>`;
-        tooltipEl.querySelector("#graphTooltipTitleLink").addEventListener("click", () => {
+        tooltipEl.querySelector("#btnGraphTooltipInspect").addEventListener("click", () => {
           if (hovering) {
             selectGraphNode(n);
-            tooltipEl.querySelector("#graphTooltipTitleLink").focus({ preventScroll: true });
+            tooltipEl.querySelector("#btnGraphTooltipInspect").focus({ preventScroll: true });
           }
           inspectGraphNodePaper(n);
         });
@@ -8999,6 +9203,15 @@ SOFTWARE.
         renderBasket(data);
         renderRunsManager(data);
         renderDoc2mdTab(data);
+        const detailOpen = !document.getElementById("detailViewContainer")?.classList.contains("hidden");
+        if (detailOpen && state.detailPaperKey && !activeLookup) {
+          const nextPaper = [...(data.activeRun?.papers || []), ...(data.basket || [])].find(p => p.paper_key === state.detailPaperKey);
+          if (nextPaper) {
+            const section = document.querySelector("#detailBody [data-reader][aria-pressed=\"true\"]")?.dataset.reader || "read";
+            inspectPaper(nextPaper);
+            document.querySelector(`#detailBody [data-reader="${CSS.escape(section)}"]`)?.click();
+          }
+        }
         if (data.settings?.doc2mdSubdir && isFirstLoad) {
           document.getElementById("doc2mdSaveDirInput").value = data.settings.doc2mdSubdir;
           updateDoc2mdOutputPreview();

@@ -1671,6 +1671,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     @media (pointer: coarse) {
       .graph-view :is(.btn, .checkbox-label, .graph-paper-link) { min-height: var(--control-lg); }
       .graph-scale .btn { min-width: var(--control-lg); }
+    }
     .shelf-actions .filter-chip { overflow-wrap: anywhere; max-width: 100%; }
     #basketTagFilterBar .active { background: var(--accent-soft); }
     #basketTagFilterBar summary {
@@ -2012,7 +2013,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     @media (pointer: coarse) {
       #tab-doc2md :is(button, select, input:not([type=checkbox]), .checkbox-label, summary) { min-height: var(--control-lg); }
     }
-  </style>
+    }
+</style>
 </head>
 <body>
   <!-- Lucide static 1.96.0, navigation icon subset.
@@ -3415,7 +3417,7 @@ SOFTWARE.
         stopLookup();
         activeLookup = lookup;
         lookup.trigger = trigger;
-        const anchor = trigger.closest("[data-lookup-anchor]") || trigger.parentElement;
+        const anchor = trigger.closest(".paper-card")?.querySelector(".paper-tail") || trigger.closest(".reader-page") || trigger.closest("[data-lookup-anchor]") || trigger.parentElement;
         anchor.after?.(lookupStatus);
         lookupStop.textContent = "停止等待";
         lookupStop.title = "停止等待不会取消已发出的请求，可稍后查看历史";
@@ -3453,7 +3455,7 @@ SOFTWARE.
           if (triggerBtn) triggerBtn.classList.add("running-target");
           setBusyState(true, userFacingMsg || (name === "open_panel" ? "正在加载面板..." : "正在请求数据，请稍候..."));
         }
-        const result = toolQueue.then(async () => {
+        const result = (lookup ? Promise.resolve() : toolQueue).then(async () => {
           try {
             await ensureInitialized();
             if (lookup && activeLookup !== lookup) return null;
@@ -3519,7 +3521,7 @@ SOFTWARE.
             }
           }
         });
-        toolQueue = result.catch(() => {});
+        if (!lookup) toolQueue = result.catch(() => {});
         // A stopped, still-queued lookup should release its trigger immediately.
         return lookup ? Promise.race([result, new Promise(resolve => { lookup.release = resolve; })]) : result;
       }
@@ -3912,6 +3914,7 @@ SOFTWARE.
 
       function closeDetailView() {
         stopLookup();
+        state.detailPaperKey = null;
         document.getElementById("detailViewContainer").classList.add("hidden");
         document.getElementById("mainViewContainer").classList.remove("hidden");
         if (detailReturn) {
@@ -4142,7 +4145,7 @@ SOFTWARE.
       }
 
       function inspectPaper(paper) {
-        if (paper) markDetailOrigin(paper);
+        if (paper) { markDetailOrigin(paper); state.detailPaperKey = paper.paper_key || paper.title || ""; }
         if (!paper) return;
         const doi = paper.identifiers?.doi?.[0] || "";
         const pmcid = paper.identifiers?.pmcid?.[0] || "";
@@ -4158,8 +4161,10 @@ SOFTWARE.
         const svSchemaId = paper.sciverse_schema_id || paper.identifiers?.sciverse_schema?.[0] || "";
         const svChunks = Array.isArray(paper.sciverse_chunks) ? paper.sciverse_chunks : [];
         const svSchema = paper.sciverse_schema || null;
-        const userTagsList = Array.isArray(paper.user_tags) ? paper.user_tags : [];
-        const userNoteStr = paper.user_note || "";
+        const draftTags = state.draftTagsByPaperKey.get(paper.paper_key);
+        const draftNote = state.draftNotesByPaperKey.get(paper.paper_key);
+        const userTagsList = draftTags !== undefined ? String(draftTags).split(/[,，;；]+/).map(s => s.trim()).filter(Boolean) : (Array.isArray(paper.user_tags) ? paper.user_tags : []);
+        const userNoteStr = draftNote !== undefined ? String(draftNote) : (paper.user_note || "");
 
         const primaryPdf = pdfUrls[0];
         const webSources = new Map();
@@ -4670,19 +4675,32 @@ SOFTWARE.
             const mountEl = container.querySelector("#drwInlineRelatedMount");
             if (!mountEl || !subBundle) return;
             const subPapers = subBundle.papers || [];
+            const candidates = subBundle.run?.author_candidates || [];
+            const candidateHtml = candidates.map((candidate, index) =>
+              `<div class="source-row" data-lookup-anchor><div><strong>${esc(candidate.name || "候选作者")}</strong><div class="extra-facts">${esc(candidate.provider || "")} ${esc(candidate.author_id || "")}</div></div><button class="btn sub-candidate-btn" data-candidate="${esc(JSON.stringify(candidate))}" data-index="${index}">查看代表作</button></div>`
+            ).join("");
             mountEl.innerHTML = `
               <div class="inline-subrun-drawer">
                 <div class="inline-subrun-header">
-                  <strong>${esc(labelTitle)}（${subPapers.length} 篇）</strong>
+                  <strong>${esc(labelTitle)}（${subPapers.length || candidates.length} 条）</strong>
                   <div class="task-items">
                     <button class="btn" id="drwSubJumpGraph">查看图谱</button>
                     <button class="btn" id="drwSubPromoteMain">在结果页打开</button>
                   </div>
                 </div>
-                ${subPapers.length ? `<div class="paper-list" id="drwSubPapersList" data-origin-run="${esc(subBundle.runId)}">${subPapers.map(p => renderPaperCardHtml(p, true)).join("")}</div>` : "没有找到相关文献。"}
+                ${subPapers.length ? `<div class="paper-list" id="drwSubPapersList" data-origin-run="${esc(subBundle.runId)}">${subPapers.map(p => renderPaperCardHtml(p, true)).join("")}</div>` : candidates.length ? `<div class="candidate-list">${candidateHtml}</div>` : "没有找到相关文献。"}
               </div>`;
             const subListEl = mountEl.querySelector("#drwSubPapersList");
             if (subListEl) bindPaperListEvents(subListEl, subPapers);
+            mountEl.querySelectorAll(".sub-candidate-btn").forEach(btn => {
+              onAction(btn, "click", async () => {
+                let candidate;
+                try { candidate = JSON.parse(btn.dataset.candidate || "{}"); } catch { return; }
+                const author = { name: candidate.name, identifiers: candidate.provider === "semantic-scholar" ? {semantic_scholar: [candidate.author_id]} : {openalex: [candidate.author_id]} };
+                const sub = await lookupAuthor(btn, paper, author, renderDetailSubBundle);
+                if (sub) renderDetailSubBundle(sub, `${candidate.name || "作者"} 的作品`);
+              });
+            });
             mountEl.querySelector("#drwSubJumpGraph")?.addEventListener("click", () => {
               state.graphSelectedNodeId = paper.paper_key;
               closeDetailView();
@@ -5438,6 +5456,10 @@ SOFTWARE.
           }, "正在保存课题标签与批注…");
           p.user_tags = nextTags;
           p.user_note = nextNote;
+          if (!savingDrafts.has(pk)) {
+            state.draftTagsByPaperKey.delete(pk);
+            state.draftNotesByPaperKey.delete(pk);
+          }
         } finally {
           if (savingDrafts.get(pk) === submission) savingDrafts.delete(pk);
         }
@@ -7367,14 +7389,14 @@ SOFTWARE.
             ${hovering ? "<span>预览</span>" : ""}
             <span>关联 ${deg} 篇</span>
           </div>
-          <button type="button" class="graph-paper-link" id="graphTooltipTitleLink" title="阅读论文详情">
+          <button type="button" class="graph-paper-link" id="btnGraphTooltipInspect" title="阅读论文详情">
             ${esc(p.title || n.title)}
           </button>
           <span class="graph-meta">${graphFacts(meta)}</span>`;
-        tooltipEl.querySelector("#graphTooltipTitleLink").addEventListener("click", () => {
+        tooltipEl.querySelector("#btnGraphTooltipInspect").addEventListener("click", () => {
           if (hovering) {
             selectGraphNode(n);
-            tooltipEl.querySelector("#graphTooltipTitleLink").focus({ preventScroll: true });
+            tooltipEl.querySelector("#btnGraphTooltipInspect").focus({ preventScroll: true });
           }
           inspectGraphNodePaper(n);
         });
@@ -9181,6 +9203,15 @@ SOFTWARE.
         renderBasket(data);
         renderRunsManager(data);
         renderDoc2mdTab(data);
+        const detailOpen = !document.getElementById("detailViewContainer")?.classList.contains("hidden");
+        if (detailOpen && state.detailPaperKey && !activeLookup) {
+          const nextPaper = [...(data.activeRun?.papers || []), ...(data.basket || [])].find(p => p.paper_key === state.detailPaperKey);
+          if (nextPaper) {
+            const section = document.querySelector("#detailBody [data-reader][aria-pressed=\"true\"]")?.dataset.reader || "read";
+            inspectPaper(nextPaper);
+            document.querySelector(`#detailBody [data-reader="${CSS.escape(section)}"]`)?.click();
+          }
+        }
         if (data.settings?.doc2mdSubdir && isFirstLoad) {
           document.getElementById("doc2mdSaveDirInput").value = data.settings.doc2mdSubdir;
           updateDoc2mdOutputPreview();

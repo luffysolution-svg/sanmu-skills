@@ -16,7 +16,7 @@
 ## 2. 核心架构与单源原则 (Single Source of Truth)
 
 - **技能源码单源**：业务逻辑与 Python 核心只维护在 `skills/`，严禁在宿主外壳中分叉实现。
-- **页面开发**：新增、修改或复审页面时，先读根目录 [DESIGN.md](DESIGN.md)，按[项目工作台设计 Skill](.agents/skills/workbench-design/SKILL.md) 查证、复用组件、渲染和复测。
+- **页面开发**：新增、修改或复审页面时，先读根目录 [DESIGN.md](DESIGN.md)，按[项目工作台设计 Skill](.agents/skills/workbench-design/SKILL.md) 查证、复用组件、渲染和复测。提交前运行 `python tests/zcode-paper-search/check_design.py`，禁止绕过 Design Tokens。
 - **组件复用**：先检查根与外壳 package.json 和现有控件，优先复用已有库。缺少复杂交互时按[项目组件清单](.agents/skills/workbench-design/references/platform.md)核对技术栈、许可、体积和离线限制。引入前说明理由，样式映射到 DESIGN.md，验收键盘、触摸、主题与降低动效。主路径不要常驻版本号、冗余说明、嵌套卡片和低频操作。
 - **工作台单源**：完整前端界面只维护在 `assets/panel.html`（8600+ 行无依赖纯 HTML/JS，含力导向图谱、时间轴、批次管理等）；修改共享源后运行 `python distribution/build.py sync-shell` 并提交镜像，构建只校验和分发。
 - **DeepSeek Harness 原生 1:1 对齐机制**：
@@ -43,6 +43,7 @@ git -c core.whitespace=cr-at-eol diff --check
 # 3. 跨宿主与打包回归测试
 python -B -m unittest discover -s distribution/tests -v
 node --test tests/harnesses/*.mjs
+python tests/zcode-paper-search/check_design.py
 node --test tests/zcode-paper-search/test_mcp_server.mjs tests/zcode-paper-search/test_panel.mjs
 
 # 4. 技能 Python 离线测试
