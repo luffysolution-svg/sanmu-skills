@@ -18,7 +18,7 @@
 - **技能源码单源**：业务逻辑与 Python 核心只维护在 `skills/`，严禁在宿主外壳中分叉实现。
 - **页面开发**：新增、修改或复审页面时，先读根目录 [DESIGN.md](DESIGN.md)，按[项目工作台设计 Skill](.agents/skills/workbench-design/SKILL.md) 查证、复用组件、渲染和复测。提交前运行 `python tests/zcode-paper-search/check_design.py`，禁止绕过 Design Tokens。
 - **组件复用**：先检查根与外壳 package.json 和现有控件，优先复用已有库。缺少复杂交互时按[项目组件清单](.agents/skills/workbench-design/references/platform.md)核对技术栈、许可、体积和离线限制。引入前说明理由，样式映射到 DESIGN.md，验收键盘、触摸、主题与降低动效。主路径不要常驻版本号、冗余说明、嵌套卡片和低频操作。
-- **工作台单源**：完整前端界面只维护在 `assets/panel.html`（8600+ 行无依赖纯 HTML/JS，含力导向图谱、时间轴、批次管理等）；修改共享源后运行 `python distribution/build.py sync-shell` 并提交镜像，构建只校验和分发。
+- **工作台单源**：完整前端界面只维护在 `assets/panel.html`（单文件 HTML/JS，含力导向图谱、时间轴、批次管理等）；修改共享源后运行 `python distribution/build.py sync-shell` 并提交镜像，构建只校验和分发。
 - **DeepSeek Harness 原生 1:1 对齐机制**：
   - Host 适配器：`distribution/zcode/sanmu-paper-search/scripts/dsh-plugin.mjs`。
   - Client 适配器：`scripts/dsh-client.js`（独立外壳为 `distribution/zcode/sanmu-paper-search/scripts/dsh-client.js`）。
@@ -29,53 +29,12 @@
 
 ---
 
-## 3. 日常开发与测试命令
+## 3. 测试与发布
 
-所有常规测试在仓库根目录下运行（无需启动 GUI）：
+- 测试从仓库根运行。完整命令与顺序见[项目记忆第四节](docs/development/PROJECT_MEMORY.md)。日常至少跑 `python distribution/build.py check` 和本次涉及的套件。新增运行文件先纳入 Git，再构建。修改宿主时检查[隔离安装测试](tests/harnesses/test_marketplace_hosts.py)及 [DSH 矩阵](docs/development/DSH.md)。
+- 修改版本只改 `distribution/manifest.json` 的 `version`，执行 `python distribution/build.py sync-versions`。正式发版用 `build --flat`，核对 11 个文件。先提交源码，按完整 SHA 生成 DeepSeek 索引并单独提交。按发布手册原子推送分支与注解标签，上传后回下载验证哈希及远端 CI。未经授权不对外发布。
 
-```bash
-# 1. 静态分发与元数据检查
-python distribution/build.py check
-
-# 2. 格式与空白检查（严格保持原有换行风格，不产生无关 diff）
-git -c core.whitespace=cr-at-eol diff --check
-
-# 3. 跨宿主与打包回归测试
-python -B -m unittest discover -s distribution/tests -v
-node --test tests/harnesses/*.mjs
-python tests/zcode-paper-search/check_design.py
-node --test tests/zcode-paper-search/test_mcp_server.mjs tests/zcode-paper-search/test_panel.mjs
-
-# 4. 技能 Python 离线测试
-python -m unittest discover -s tests/sanmu-paper-search -v
-python -m unittest discover -s tests/sanmu-paper-reader -v
-```
-
----
-
-## 4. 版本发布严格工作流
-
-1. **版本号对齐**：只修改 `distribution/manifest.json` 的 `version`，执行 `python distribution/build.py sync-versions` 生成渠道版本、运行标识与外壳。检查差异后执行 `check`。市场提交索引在第二阶段单独生成。
-2. **Git 跟踪要求**：构建工具**只打包 Git 已跟踪（tracked / staged）的文件**。所有新增文件必须先 `git add`！
-3. **正式构建**：
-   ```bash
-   python distribution/build.py build --out dist/release-<version>-<date>
-   ```
-   确认产出完整的 11 项发布资产（8 个 ZIP + 2 个内容相同的 TGZ + `SHA256SUMS`）；固定文件名 `sanmu-skills.tgz` 必须随每个 Release 上传供 dshmarket 跟踪。
-4. **两阶段提交（固定 DeepSeek 市场索引）**：
-   - 第一阶段：`git commit -m "fix/feat: ..."` 提交源码。
-   - 第二阶段：运行 `python distribution/deepseek/generate_index.py --commit <刚刚的源码SHA>` 生成索引并单独提交 `chore(dsh): pin v<version> marketplace to verified source`。
-5. **打标签与推送**：
-   ```bash
-   git tag -a v<version> -m "sanmu-skills v<version> release"
-   git push --atomic origin main refs/tags/v<version>
-   ```
-6. **GitHub Release 发布**：平铺上传 11 项资产并附带详细 Release Notes。
-7. **发布后验证**：重新下载 Release 资产核对 SHA-256，并检查远端 CI。当前本机维护入口为 `E:\开发\sanmu-skills`，不再维护知识库或用户目录中的副克隆。
-
----
-
-## 5. 红线约束
+## 4. 红线约束
 
 - **禁止污染知识库根目录**：严禁在 `F:\个人知识库\` 根目录创建 `plugins/` 或 `dist/`。
 - **保护用户现有配置**：调试与测试绝不擅自清空或降级用户本地的 ZCode 插件缓存、用户配置或 API 凭证。

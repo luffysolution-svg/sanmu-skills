@@ -1,22 +1,11 @@
 # sanmu-skills 跨 Harness 开发与发布项目记忆主文档
 
-> 本文档为 `sanmu-skills` 项目的技术架构、多宿主集成机制、发布标准和开发约束的**单一权威来源（Single Source of Truth for Project Memory）**。随 Git 仓库维护，供在任何 Harness（DeepSeek Harness、ZCode、Claude Code、Codex、Pi 等）中开发、维护或发布时随时查阅并同步更新。
+本文记录宿主契约与发版流程。模块所有权见[架构地图](ARCHITECTURE.md)，重构决策和未决事项见[治理记录](GOVERNANCE.md)，设计与验收见[工作台规范](../../DESIGN.md)。
 
----
+## 一、项目范围
 
-## 一、项目全貌与定位
+三项独立技能负责文献检索、文档转换与证据精读。完整插件另提供统一 CLI、24 个 MCP 工具和离线工作台。宿主按实际注册名称发现工具，DSH 的 `mcp__sanmu-paper-search__` 是其原生前缀。
 
-- **项目名称**：`sanmu-skills`（三木的 Agent Skills 合集，公开仓库 `https://github.com/luffysolution-svg/sanmu-skills.git`）。
-- **核心组件**：
-  1. **三项核心科研技能（`skills/`）**：
-     - `sanmu-paper-search`：学术文献检索、DOI/稳定标识核验、引文网络扩展（参考文献、施引文献、相似推荐）、作者代表作追踪、Europe PMC 全文/补充材料（SI）抓取、多源语义补搜（SciVerse、AI4Scholar、easyScholar 分区、Serper、Exa）、开放获取 OA PDF 下载与本机 Zotero 双向联动。
-     - `sanmu-doc2md`：学术文档转 Markdown 知识库，保留 LaTeX 规范公式、高清原图与来源页码，支持科研论文（主文+SI 双链）、课程课件（PPTX/PDF）与长篇教材，提供 MinerU 云端 OCR、`local_fast` 本地极速直提、KaTeX 浏览器渲染预览及结构/公式校验。
-     - `sanmu-paper-reader`：文献深度图文精读、证据与推论边界审查、实验复现充分性评估与机理对照。
-  2. **统一 MCP 服务与可移植 CLI（`scripts/`）**：
-     - 24 个统一规范的学术与文档 MCP 工具（前缀 `mcp__sanmu-paper-search__` 或宿主命名空间），由 Node.js MCP 服务端（`scripts/mcp-server.mjs`）驱动。
-     - 可移植 CLI `sanmu.mjs`（子命令 `mcp`、`search`、`doc2md`、`reader`、`panel`、`doctor`、`setup`）。
-  3. **完整科研工作台（`assets/panel.html`）**：
-     - 8600+ 行无外部构建依赖的完整 Web 工作台文档，包含检索发现、检索结果、Obsidian 级 60fps 物理力导向星系图谱、年份演进时间轴、文献收藏篮、历史批次管理、文档解析全流程控制及 9 大 API 密钥配置面板。
 - **本机维护入口**：`E:\开发\sanmu-skills`。隔离开发使用此仓库的 Git worktree。知识库和用户目录不再维护副克隆。运行时使用包内相对路径，保留宿主的标准技能安装位置。
 - **本地资料**：迁移前的检索记录、配置、发布回执及调研证据保存在已排除的 `.local/`，禁止提交或打包。`dist/` 仅存可重新生成的构建和验证产物。
 
@@ -80,7 +69,7 @@
   - 曾安装的单文件旧插件 `dsh-plugin-sanmu-sidebar`（硬编码 55497 端口）必须在 profile 中保持禁用，严禁重复启用。
 
 ### 2. ZCode 桌面端
-- **外壳配置**：根目录 `.zcode-plugin/plugin.json`。
+- **外壳配置**：合集用根 `.zcode-plugin/plugin.json`。独立包改 `distribution/zcode/sanmu-paper-search/.zcode-plugin/plugin.json`，执行 `sync-shell` 生成同包的 `.claude-plugin/plugin.json`。
 - **挂载模式**：
   - `ui.surfaces` 注册 `ui://sanmu-paper-search/panel.html`，以原生 Webview 侧栏挂载。
   - **单一 Server 规范**：MCP Server 键名统一收敛为 `sanmu`，消除历史版本 `sanmu` 与 `sanmu-paper-search` 双重声明导致的万级 Token 重复占用。
@@ -92,7 +81,7 @@
 - **Codex**：`.codex-plugin/plugin.json`、`.agents/plugins/marketplace.json`、`mcp.json` 与 `.codex-plugin/mcp-env.json`。
 - **边界**：自建 Git 仓库市场不等于进入 Anthropic / OpenAI 官方公开目录，不作夸大宣称。
 
-### 4. Pi 扩展 (Inflection)
+### 4. Pi 扩展
 - `package.json` 声明 `"pi": { "skills": ["./skills"], "extensions": ["./extensions/pi.ts"] }`。
 - `extensions/pi.ts` 调用官方 `registerMcpServer` 挂载 24 工具，支持 `pi install`。
 
@@ -135,26 +124,24 @@ python -m unittest discover -s tests/sanmu-paper-reader -v
 python -B tests/sanmu-doc2md/_selftest.py
 
 # 5. 页面变更额外运行浏览器布局检查
+python tests/zcode-paper-search/check_design.py
 python tests/zcode-paper-search/check_layout.py
+python tests/zcode-paper-search/check_reader.py --out dist/layout/reader
 ```
 
 ### 4. 正式构建打包
 构建输出必须指定一个全新的、唯一的目录（构建器严禁覆盖已有输出目录）：
 ```bash
-python distribution/build.py build --out dist/release-<version>-<date>
+python distribution/build.py build --flat --out dist/release-<version>-<date>
 ```
-产出必须包含以下 **11 项标准发布资产**（8 个 ZIP + 2 个 TGZ + `SHA256SUMS`）：
-1. `sanmu-skills-<version>.zip`（全合集完整包）
-2. `sanmu-skills-<version>.tgz`（npm / Pi / DSH 规范 tarball）
-3. `sanmu-skills.tgz`（与版本号 TGZ 逐字节一致；固定名称供 dshmarket 跟踪最新 Release）
-4. `sanmu-paper-search-zcode-plugin-<version>.zip`（ZCode 独立完整插件包）
-5. `sanmu-doc2md-<version>.zip`（SkillHub 专用包）
-6. `sanmu-doc2md-paid-<version>.zip`（WorkBuddy 专用包）
-7. `sanmu-paper-reader-<version>.zip`（SkillHub 专用包）
-8. `sanmu-paper-reader-paid-<version>.zip`（WorkBuddy 专用包）
-9. `sanmu-paper-search-<version>.zip`（SkillHub 专用包）
-10. `sanmu-paper-search-paid-<version>.zip`（WorkBuddy 专用包）
-11. `SHA256SUMS`（包含上述 10 个归档的平铺哈希清单，LF 换行）
+发布目录只包含 8 个 ZIP、2 个内容相同的 TGZ 和按文件名校验的 `SHA256SUMS`。必须保留固定文件名 `sanmu-skills.tgz` 供 dshmarket 跟踪。需要独立渠道目录时在另一新目录省略 `--flat`，见[归档用途](../../distribution/README.md#构建产物)。
+
+验证归档时，`--runtime` 指向已经准备好 Python 和 KaTeX 的隔离数据目录。在临时工作区从两个 ZIP 的 ZCode 清单启动 MCP，读取工作台，运行本地合成 PDF 解析、独立校验与阅读清单检查。
+
+```sh
+python tests/harnesses/artifact_smoke.py <合集ZIP> --runtime <隔离数据目录>
+python tests/harnesses/artifact_smoke.py <ZCode独立ZIP> --runtime <隔离数据目录>
+```
 
 ### 5. 源码提交与 DeepSeek 市场索引两阶段固定
 DeepSeek 市场索引（`distribution/deepseek/index.json`）遵守官方 Format 1，其 `commit` 字段必须精确指向包含完整包的真实 40 位 Git Commit SHA。为避免自引用死锁，必须采用**两阶段提交**：
@@ -178,8 +165,8 @@ git commit -m "chore(dsh): pin v<version> marketplace to verified source"
 # 打版本标签（指向最终包含索引的提交）
 git tag -a v<version> -m "sanmu-skills v<version> release"
 
-# 原子推送 main 分支与 tag
-git push --atomic origin main refs/tags/v<version>
+# 先 fetch 并确认 origin/main 是当前 HEAD 的祖先，从通过检查的工作树原子推送
+git push --atomic origin HEAD:refs/heads/main refs/tags/v<version>
 
 # 平铺上传全部 11 项发布资产至 GitHub Release
 gh release create v<version> <平铺资产目录>/* \

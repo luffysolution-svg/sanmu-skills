@@ -10,68 +10,28 @@ Skill sources are maintained only in `skills/`. Every channel's package is gener
 | npx skills / skills.sh / SkillsMP | Public GitHub repository | Indexed automatically |
 | GitHub Release | Collection ZIP + per-platform packages + `SHA256SUMS` | `gh release create` |
 | Tencent SkillHub | `skillhub/<skill-name>/` directories | `skillhub publish` |
-| WorkBuddy | `workbuddy/<skill-name>-<version>.zip` | Web upload on the open platform |
-
-## Contents
-
-- Versioning and packaging
-- Repository development layout
-- Build artifacts
-- Claude Code and Codex
-- GitHub Release
-- Tencent SkillHub
-- WorkBuddy
-- SkillsMP and skills.sh
+| WorkBuddy | `workbuddy/<skill-name>-paid-<version>.zip` | Web upload on the open platform |
 
 ## Versioning and packaging
 
-Release and WorkBuddy versions live in `manifest.json`. Update the root and standalone-shell `package.json`, all host plugin manifests, versioned marketplace entries, and CLI/server/panel version markers together. Host tests read the release manifest instead of hardcoding a release version; `check` validates manifest, marketplace and server/panel consistency. All ZCode shell files must exist and be tracked by Git; missing files fail the build. Skill names stay the same; the Tencent `slug` defaults to the skill name, so confirm it is not taken before the first publication.
+Edit only `version` in `manifest.json`, then run `python distribution/build.py sync-versions`. For shared assets without a version change, use `sync-shell`. Stage all new runtime files and generated mirrors. Only tracked files are packaged. Run from the repository root with Git and Python ≥3.10. Use a fresh output directory.
 
-Run from the repository root; only Python 3.10+ and Git are needed:
-
-```bash
+```sh
 python distribution/build.py check
-python -m unittest discover -s distribution/tests -v
-python distribution/build.py build --out dist/<version>
+python -B -m unittest discover -s distribution/tests
+python distribution/build.py build --out dist/channels
 ```
-
-A few rules and the reasons behind them:
-
-- **Only files tracked by Git are packaged.** New runtime files must be `git add`ed before building; otherwise the build reports them as missing instead of silently leaving them out.
-- **Skill packages contain only the files needed at runtime**: the root `SKILL.md`, README, LICENSE and requirements, plus `scripts/`, `references/` and `assets/`. Tests, examples, development docs and the ROADMAP stay in the repository; if nested tests, caches, `_selftest.py`, credentials or local dependencies end up in the runtime directory, the check fails.
-- **Existing output is not overwritten.** The build refuses to run if the output directory already exists; use a new directory to rebuild.
-- **Static checks**: verify the standard Agent Skills frontmatter, host versions and resource exports, local Markdown links in `SKILL.md` and `references/`, and `references/*.md` paths in backticks. Link targets must exist and be packed into the same skill package; online links, examples in code blocks and Obsidian wikilinks are not checked.
-- **Size budget**: `packageBudget` in `manifest.json` is a limit set by this project: at most 200 runtime files and at most 5 MiB uncompressed for the collection. Tencent's web uploader has a hard limit of 200 files and 10 MB per package; this project uses the same file count and leaves headroom on size. `check` prints file counts and byte sizes for the collection and each skill, and `build` prints each ZIP's file count and its size before and after compression.
-
-## Repository development layout
-
-Runtime sources are in `skills/<skill-name>/`; development assets are collected at the repository root:
-
-- `tests/sanmu-doc2md/`, `tests/sanmu-paper-reader/`, `tests/sanmu-paper-search/`: offline tests; the doc2md entry point is `tests/sanmu-doc2md/_selftest.py`;
-- `examples/sanmu-doc2md/`: original examples, PDFs, screenshots, `RESULTS.md` and `RESEARCH-VALIDATION.md`;
-- `docs/development/sanmu-doc2md/ROADMAP.md`: future development plans;
-- `docs/showcases/sanmu-paper-reader/images/`: reader showcase screenshots;
-- `distribution/tests/`: packaging regression tests.
-
-```bash
-python tests/sanmu-doc2md/_selftest.py
-python -m unittest discover -s tests/sanmu-paper-reader -v
-python -m unittest discover -s tests/sanmu-paper-search -v
-node --test tests/zcode-paper-search/test_mcp_server.mjs tests/zcode-paper-search/test_panel.mjs
-```
-
-Examples and showcase images are only for browsing the repository and development validation; in an installed skill, all runtime links should point to resources inside the package.
 
 ## Build artifacts
 
-Under `dist/<version>/`:
+Under `dist/channels/`:
 
 | File | Purpose |
 | --- | --- |
 | `sanmu-skills-<version>.zip` | Complete collection: three skills, host manifests/marketplaces, CLI, MCP server, Pi extension, DSH complete workbench and browser workbench |
 | `skillhub/<skill-name>/` | Directories passed to `skillhub publish` |
 | `skillhub/<skill-name>-<version>.zip` | Archives with the same content as the directories above, with `SKILL.md` at the root |
-| `workbuddy/<skill-name>-<version>.zip` | WorkBuddy skill packages, with `SKILL.md` at the root |
+| `workbuddy/<skill-name>-paid-<version>.zip` | WorkBuddy skill packages, with `SKILL.md` at the root |
 | `zcode/sanmu-paper-search-zcode-plugin-<version>.zip` | ZCode Desktop side-panel plugin package for `sanmu-paper-search` (assembled from `distribution/zcode/` and all three skill sources) |
 | `npm/sanmu-skills-<version>.tgz` | Standard npm `package/` tarball for Pi, DSH and npm installers; same complete runtime as the collection ZIP |
 | `npm/sanmu-skills.tgz` | Byte-identical copy with a stable filename for the DSH market's latest Release |
@@ -88,24 +48,14 @@ Both platforms reject files without an extension, so the `skillhub/` and `workbu
 
 ## Complete packages and host acceptance
 
-The root `package.json` file allowlist and the builder jointly select runtime files. Every complete artifact contains all three skills. Claude loads `.mcp.json`; Codex loads portable `mcp.json` and the environment allowlist in `.codex-plugin/mcp-env.json`; Pi registers native MCP through its extension. DSH patches mount package names: `sanmu-skills` for the collection and `sanmu-paper-search` for the standalone shell, so the host discovers Host, Client, icon and localized display metadata together. Both packages export `./client`, `./icon` and `./locale/*.json`, with their own `scripts/dsh-client.js`, `locale/en.json` and `locale/zh.json`. Assembly preserves each client module ID instead of replacing the standalone client with the root one.
+DSH uses `sanmuWorkbench/request` over an authenticated connection for the HTML and tool requests. The read-only GET route remains for compatibility. [Compatibility matrix](../docs/development/DSH.md). The packaged and repository ZCode manifests bind one `sanmu` server to `ui://sanmu-paper-search/panel.html`. The standalone `.claude-plugin` manifest mirrors the standalone `.zcode-plugin` file. Keep the old DSH sidebar disabled.
 
-DSH 0.2.1-rc.3 supports Electron Node.js 22.20.0 and standalone Node.js ≥22.20. Open Sanmu Paper Search from the conversation header or right-sidebar + menu. It directly reuses the packaged ZCode panel in full, keeping all 24 MCP tools, paper details, inline drawers, API settings, the live force-directed citation graph and its year timeline. No separate sidebar plugin is required; keep the old `dsh-plugin-sanmu-sidebar` disabled. Dependencies live in private storage; `doctor` does not install them. Other terminal hosts use `open_panel` or `sanmu panel` for the browser workbench, opening the complete returned launch URL to establish a session; reading handoffs can be copied back to the conversation.
+Run the following from a disposable test environment. Optional runtime tests report skips when the corresponding host is unavailable.
 
-```bash
+```sh
 node --test tests/harnesses/*.mjs
 SANMU_TEST_HOSTS=1 python tests/harnesses/test_marketplace_hosts.py
 ```
-
-Host installs use isolated user directories.
-
-The native React container normally reads the complete packaged `assets/panel.html` and its version from the authenticated, same-origin Host GET resource `/sanmu-paper-search/workbench`, then embeds it as a `srcDoc` document, preserving the original DOM, CSS and interaction logic. The `/sanmu` action `panel/read` remains available as a fallback or test entry. Controlled `postMessage` sends `tools/call` through the shared host policy bridge and `ui/message` to the current conversation, with initialization, theme and locale synchronized by the host. This loading path reuses the existing DSH connection and needs no separate HTTP server, new port, browser launch token or cross-origin CORS exception.
-
-Distribution regressions check client identity, icon and English/Chinese metadata in the collection ZIP, TGZ and ZCode ZIP; compare the root and standalone panel contents byte for byte with their sources; retain the force-directed physics engine and timeline; and reject fixed loopback addresses, launch tokens or CORS-server dependencies in the client.
-
-Optional Pi/DSH runtime tests explicitly skip when those runtimes are absent; release acceptance should also use official runtimes and confirm all 24 MCP tools are registered and exercise the header entry, sidebar, complete panel, paper details, force-directed graph, timeline and tool operations in the real Desktop application.
-
-A repository marketplace is independent of official-directory inclusion, and a tarball is independent of npm registry publication.
 
 ## Claude Code and Codex
 
@@ -126,18 +76,15 @@ Install in the existing DSH Desktop Plugins → Add Plugin UI using `github:luff
 
 ## GitHub Release
 
-Files on the Release page are flat, without `skillhub/` or `workbuddy/` subdirectories. Every Release must include both the versioned TGZ and the identical `sanmu-skills.tgz` so dshmarket can follow `releases/latest/download/sanmu-skills.tgz`. The WorkBuddy packages use their own `-paid` names, so keep the file names when uploading and generate a checksum file that matches the flat file names:
+Use `--flat` for GitHub. The output holds eight ZIPs, two byte-identical TGZs and a checksum file with bare filenames. The stable `sanmu-skills.tgz` is required by dshmarket. Follow the [release procedure](../docs/development/PROJECT_MEMORY.md) to pin the source commit, push the annotated tag and verify downloaded assets.
 
-```bash
-V=<version>; D=dist/$V; R=$D/release; mkdir $R
-cp $D/sanmu-skills-$V.zip $D/skillhub/*.zip $D/workbuddy/*.zip $D/zcode/*.zip $D/npm/*.tgz $R/
-(cd $R && sha256sum *.zip *.tgz > SHA256SUMS)
-gh release create v$V $R/* --title "sanmu-skills v$V" --notes-file <release-notes.md>
+```sh
+python distribution/build.py build --flat --out dist/release
 ```
 
 ## Tencent SkillHub
 
-All three skills are published:
+Use these slugs and verify publication status in the channel console.
 
 | Skill | slug |
 | --- | --- |
@@ -151,16 +98,16 @@ Before publishing with an API token, complete identity verification and configur
 
 ```bash
 skillhub auth whoami
-skillhub publish ./dist/<version>/skillhub/sanmu-doc2md --dry-run
-skillhub publish ./dist/<version>/skillhub/sanmu-paper-reader --dry-run
-skillhub publish ./dist/<version>/skillhub/sanmu-paper-search --dry-run
+skillhub publish ./dist/channels/skillhub/sanmu-doc2md --dry-run
+skillhub publish ./dist/channels/skillhub/sanmu-paper-reader --dry-run
+skillhub publish ./dist/channels/skillhub/sanmu-paper-search --dry-run
 ```
 
 After the dry run passes, remove `--dry-run`, add `--changelog "<version>: release notes"`, and submit each one. A `pending_review` response only means it was submitted, not that it is publicly listed; go by what the console shows.
 
 ## WorkBuddy
 
-On the [WorkBuddy open platform](https://open.workbuddy.cn), choose **发布管理 → 技能** (Publishing → Skills) in the left sidebar and upload `workbuddy/<skill-name>-<version>.zip`, one upload per skill.
+On the [WorkBuddy open platform](https://open.workbuddy.cn), choose **发布管理 → 技能** (Publishing → Skills) in the left sidebar and upload `workbuddy/<skill-name>-paid-<version>.zip`, one upload per skill.
 
 - **Do not use the "专家" (Experts) entry.** An "Expert" is an agent role package that requires `.codebuddy-plugin/plugin.json`, `agents/*.md`, a 512×512 avatar and Chinese and English display text, a completely different structure; uploading a skill package there fails with "未找到 .codebuddy-plugin/plugin.json" (.codebuddy-plugin/plugin.json not found).
 - Required fields for skill packages follow the [official skill documentation](https://open.workbuddy.cn/docs/skill): `description`, `description_zh`, `description_en`, `version`, `author`. Display names are not marked as required, but parsing actually fails without them, so they are written too.

@@ -51,210 +51,23 @@ The three skills can be used separately or chained: **search** → get the PDF /
 
 ## Visual Tour
 
-> Click any category below to expand high-resolution screenshots and interactive animations (32 previews covering graph, search, doc2md, reader, and host integration):
+The reading queue and article sit side by side on desktop. On a narrow screen, select a title to read it and return to the same result. [Search history tree](https://github.com/luffysolution-svg/sanmu-skills/raw/main/docs/development/workbench/reader/path-685.png) · [Settings](https://github.com/luffysolution-svg/sanmu-skills/raw/main/docs/development/workbench/reader/settings-390.png) · [More examples and test conditions](https://github.com/luffysolution-svg/sanmu-skills/tree/main/docs/development/workbench)
 
-<details>
-<summary><b>🌌 Citation Graph & Timeline Analysis</b> <i>— View galaxy overview, 20-year lineage & bridge papers</i></summary>
-
-#### 1. Live Force-Directed Star-Cluster Graph (GIF Demo)
-> Built on Obsidian-grade physics simulation, supporting drag collisions, elastic bounce, and hover previews for instant paper metadata.
-
-![Force-directed graph interaction demo](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-57-59_opt.gif)
-
-#### 2. Year Evolution Timeline (GIF Demo)
-> Expands paper lineage horizontally across publication years, scaling by citation weight vertically, with real-time citation-flow highlighting.
-
-![Year evolution timeline demo](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-59-03_opt.gif)
-
-#### 3. Force-Directed Galaxy Overview & Key Intelligence
-> Radiates outward from seed papers, automatically detecting "Co-cited Hubs" and "Bridge Papers" with core topological intelligence statistics.
-
-![Citation graph overview](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-46-24.png)
-
-#### 4. Evolution Timeline Panoramic Views
-> Visualizes 20 years of research lineage from 2004 to 2023, tracking technology evolution and seminal works over time.
-
-![Year timeline view](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-46-46.png)
-
-![Citation network and bridge papers](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-59-57.png)
-
-</details>
-
-<details>
-<summary><b>🔍 Multi-Source Literature Search & In-Place Citation Chasing (sanmu-paper-search)</b> <i>— Click to expand search channels, inline drawers & diff</i></summary>
-
-#### 1. 14+ Extended Scholarly Search Channels
-> Supports SciVerse full-text semantic RAG, Google Scholar, Google Patents, PubMed, Semantic Scholar snippets, and Exa AI semantic search.
-
-![Search channels](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-47-36.png)
-
-#### 2. Multi-Source Exact Verification
-> Cross-verifies paper identity across OpenAlex, Semantic Scholar, and Crossref, detecting Open Access (OA) full-text and downloadable PDFs.
-
-![Exact verification](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-49-17.png)
-
-#### 3. Paper Cards with Venue Ranks & AI Summaries
-> Displays CAS/JCR Q1, Impact Factor, warning status, AI TLDR summaries, inline notes, and topic tags.
-
-![Search results and ranks](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-47-17.png)
-
-#### 4. Inline Citing Papers Drawer (Forward Tracking)
-> Clicking "Citations" expands citing papers directly within the current card without navigating away or losing query context.
-
-![Inline citing papers drawer](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-49-37.png)
-
-#### 5. Inline References Drawer (Backward Chasing)
-> Clicking "References" traces backward to foundation works in place, supporting one-click abstract enrichment and Zotero sync.
-
-![Inline references drawer](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-53-45.png)
-
-#### 6. Search History & Advanced Batch Operations
-> Keeps a full record of previous search runs; supports multi-run deduplicated Merge and historical Diff comparisons.
-
-![Search history and batch merge](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-49-50.png)
-
-</details>
-
-<details>
-<summary><b>📝 Academic Document Parsing to Obsidian Knowledge Base (sanmu-doc2md)</b> <i>— Click to expand textbook slicing & formula rendering</i></summary>
-
-#### 1. Direct Document Selection from Local Zotero Collections
-> Browses Zotero collections directly, importing complete metadata and local PDF/SI attachments into the conversion pipeline.
-
-![Zotero item selection](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-50-34.png)
-
-#### 2. Specialized Packaging Modes
-> Supports research papers with two-way SI links, course slides restructuring, and long textbook chunked slicing by chapter.
-
-![Assembly modes](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-50-50.png)
-
-#### 3. Textbook Slicing in Action: Materials Science Fundamentals
-> Splits long volumes into clean chapter notes with high-resolution crystal defect schematics inside Obsidian.
-
-![Textbook parsing - materials science](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-10-14.png)
-
-#### 4. Flawless LaTeX Math Rendering: Physical Chemistry Statistical Thermodynamics
-> Complex mathematical formulas compile with a 100% KaTeX pass rate without artifacts or corrupt symbols.
-
-![Formula rendering - physical chemistry](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-11-31.png)
-
-#### 5. High-Resolution Engineering Drawings: Chemical Engineering Graphics
-> Preserves intricate technical diagrams, projection drawings, and standard data tables with 3x resolution crops.
-
-![Engineering drawings](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-12-05.png)
-
-#### 6. Auto-Generated Knowledge Base Navigation Index
-> Builds structured navigation pages containing book details, chapter tables of contents, and figure indices.
-
-![Navigation index](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-12-38.png)
-
-#### 7. Top-Journal Paper Integration: Nature Machine Intelligence
-> Generates structured Obsidian properties, bidirectional links to supplementary material, and elegant typography.
-
-![Top journal integration](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-15-09.png)
-
-</details>
-
-<details>
-<summary><b>📖 Evidence-Grounded Paper Reading & Deep Reports (sanmu-paper-reader)</b> <i>— Click to expand review reports, mechanism charts & citations</i></summary>
-
-#### 1. Peer-Review-Grade Deep Reading Reports
-> Generates comprehensive analyses including core metadata, catalyst morphology, hydrogen evolution benchmarks, and research insights.
-
-![Deep reading report](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-02-06.png)
-
-#### 2. Structured Obsidian Reading Notes & Method Chains
-> Integrates fine-tuned LLM concept extraction, graph neural network flows, Mermaid pipelines, and testable hypotheses.
-
-![Structured reading notes](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-16-47.png)
-
-#### 3. Collapsible Figure-Text Alignment & Source Page Verification
-> Embeds collapsible callouts comparing conclusions directly with source figures and verifies unprinted physical page numbers.
-
-![Figure-text alignment](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-16-59.png)
-
-</details>
-
-<details>
-<summary><b>🎨 Scientific Drawing, Vectorization & Auto-Citations (AI4Scholar Toolbox)</b> <i>— Click to expand scientific drawing & styles</i></summary>
-
-#### 1. AI4Scholar Scientific Capability Matrix
-> Features smart diagram generation, style transfer, prompt edits, bitmap-to-vector PDF/PPTX, SVG output, diagram review, and auto-citation matching.
-
-![Scientific drawing matrix](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-47-51.png)
-
-#### 2. Journal Style Presets & Parameter Tuning
-> Supports 16:9 / 1:1 aspect ratios, 2K resolution, and built-in presets including Nature style, BioRender style, catalytic mechanisms, and 3D nanomaterials.
-
-![Drawing styles and settings](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-48-12.png)
-
-</details>
-
-<details>
-<summary><b>🖥️ Native Cross-Host Workbench & Settings (DeepSeek Harness / ZCode / Zotero)</b> <i>— Click to expand client setup & unified settings</i></summary>
-
-#### 1. DeepSeek Harness Desktop: Add Plugin
-> Enter `github:luffysolution-svg/sanmu-skills` in DSH to install directly.
-
-![DSH Add Plugin](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-03-09.png)
-
-#### 2. DeepSeek Harness Desktop: Enable Plugin
-> Toggle on "Sanmu Paper Search" in the plugin list to mount all 3 skills and 24 MCP tools.
-
-![DSH Enable Plugin](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-03-50.png)
-
-#### 3. DeepSeek Harness Desktop: Permanent Sidebar Entry
-> Open the 1:1 complete research workbench directly from the right sidebar without opening external ports.
-
-![DSH Sidebar Entry](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-02-34.png)
-
-#### 4. ZCode Desktop: Add Plugin Marketplace
-> Add the repository in the ZCode Plugin Marketplace with a single click.
-
-![ZCode Add Marketplace](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-05-58.png)
-
-#### 5. ZCode Desktop: Plugin Management
-> Manage and update installed plugins effortlessly from your personal library.
-
-![ZCode Plugin List](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-06-23.png)
-
-#### 6. ZCode Desktop: Native Workbench & Chat Synergy
-> Chat with AI models on the left while interacting with the visual graph, literature search, and Zotero on the right.
-
-![ZCode Workbench Synergy](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-07-16.png)
-
-#### 7. Zotero Local API Authorization
-> Follows secure local API protocols, requesting official user authorization to keep literature libraries safe.
-
-![Zotero Authorization](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-54-10.png)
-
-#### 8. Sync into Zotero Library & Tags
-> Syncs paper metadata, journal ranks, and personal annotations directly into target Zotero collections.
-
-![Zotero Sync](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_12-54-59.png)
-
-#### 9. Unified API Credentials & Settings Center
-> Configures 9 scholarly/AI API keys, Zotero endpoints, and local storage paths in one visual panel with diagnostics.
-
-![Settings Center](https://obsidian-image-bed-1379524953.cos.ap-guangzhou.myqcloud.com/Obsidian/PixPin_2026-10-29_13-08-21.png)
-
-</details>
+![Reader with synthetic research data](https://github.com/luffysolution-svg/sanmu-skills/raw/main/docs/development/workbench/reader/read-1440.png)
 
 ## Installation
 
-1.10.4 fix: correct DeepSeek Harness batch tool calls, keep workbench traffic out of chat logs, include usable Zotero summaries, and page long files to reduce context usage. Search history and saved papers remain available from the plugin data directory across conversations.
-
-Version 1.10.4 packages **three complete skills, a portable CLI and 24 MCP tools**, with the complete ZCode workbench embedded through native DeepSeek Harness entry points and a browser workbench for terminal hosts. Requirements: Node.js ≥22.20 and Python ≥3.10; Git is needed for Git installation. DSH Desktop 0.2.1-rc.3 is supported with its Electron Node.js 22.20.0 runtime.
+The complete plugin includes three skills, a CLI and 24 MCP tools. ZCode and DeepSeek Harness embed the workbench. Terminal hosts can launch it in a browser. Use Node.js ≥22.20 and Python ≥3.10. Git installs also need Git. [Download a release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest).
 
 ### Installation channels
 
 | Channel | How to install | Contents |
 | --- | --- | --- |
-| **npm / npx skills** (general) | Global install (`npm i -g skills`) or run directly via `npx skills add luffysolution-svg/sanmu-skills --all -g --copy` | Three skills, can be selected individually |
+| **npm / npx skills** (general) | Global install (`npm i -g skills`) or run directly via `npx skills add luffysolution-svg/sanmu-skills` | Three skills, can be selected individually |
 | **Claude Code** | Repository marketplace, see below | Three skills + CLI + MCP + browser workbench |
 | **Codex** | Repository marketplace, see below | Three skills + CLI + MCP + browser workbench |
 | **Pi ≥1.4** | `pi install git:github.com/luffysolution-svg/sanmu-skills` | Three skills + CLI + native MCP + browser workbench |
-| **DeepSeek Harness** | Search "三木文献检索" in plugin market for one-click install/update, or add via GitHub specifier / TGZ URL | Three skills + CLI + MCP + complete embedded workbench |
+| **DeepSeek Harness** | Add via GitHub identifier or TGZ URL | Three skills + CLI + MCP + complete embedded workbench |
 | **ZCode** | Plugin marketplace or Release plugin bundle, see below | Collection plugin / side-panel search plugin |
 | **Tencent SkillHub** | [doc2md](https://skillhub.cn/skills/sanmu-doc2md) · [reader](https://skillhub.cn/skills/sanmu-paper-reader) · [search](https://skillhub.cn/skills/sanmu-paper-search) | Individual skills |
 | **WorkBuddy** | Search for "三木" in the client under 专家·技能·连接器 → 技能 (Experts · Skills · Connectors → Skills) | Individual skills |
@@ -263,60 +76,13 @@ Version 1.10.4 packages **three complete skills, a portable CLI and 24 MCP tools
 
 Pick one method to avoid duplicate skills. The complete plugin prepares Python dependencies and KaTeX in a private data directory on first document conversion; `node "<installed-root>/scripts/sanmu.mjs" setup` prepares them in advance, and `doctor` only checks status. `npx skills add` installs standalone skills and their scripts; it does not register the complete MCP/workbench. API keys, a MinerU token for cloud OCR, and Zotero 8+ write authorization still come from each user. A repository marketplace or Git package is independent of inclusion in an official directory.
 
-### Ask your AI assistant to install it (recommended)
+### Skills only
 
-Send the following to the AI coding assistant you are using:
+Choose the skills needed for your host, or copy individual directories from `skills/`. Install dependencies according to each skill's README. Avoid installing the same skills twice.
 
-```text
-Please install and configure Sanmu's sanmu-skills collection:
-https://github.com/luffysolution-svg/sanmu-skills
-
-1. Check Node >=22.20, Python >=3.10 and Git; DSH Desktop 0.2.1-rc.3 supports Electron Node 22.20.0.
-   Check existing installations for local modifications. Choose the current host's complete package:
-   Claude: claude plugin install sanmu-skills --marketplace luffysolution-svg/sanmu-skills
-   Codex: codex plugin marketplace add luffysolution-svg/sanmu-skills && codex plugin add sanmu-skills@sanmu-skills
-   Pi >=1.4: pi install git:github.com/luffysolution-svg/sanmu-skills
-   DSH Desktop: use the existing Plugins → Add Plugin UI with github:luffysolution-svg/sanmu-skills or the complete Release TGZ URL.
-   Manage the reserved desktop profile in the Desktop UI; CLI is for other existing profiles. Open the complete embedded workbench from the conversation header or right-sidebar + menu.
-2. Locate the installed root and run node "<installed-root>/scripts/sanmu.mjs" doctor.
-   Use setup to prepare private Python/KaTeX dependencies in advance; document conversion can prepare them automatically.
-3. In DSH, open Sanmu Paper Search in the conversation header or right-sidebar + menu. On terminal hosts, use open_panel or sanmu panel for the browser workbench.
-4. Check credential presence without displaying values. Free search can start without keys.
-   Cloud OCR requires MINERU_API_TOKEN; paid providers require their own account and quota.
-   Zotero writes require local authorization in Zotero 8+.
-5. If the host supports only skills, use npx skills add luffysolution-svg/sanmu-skills --all -g --copy
-   (or skills add luffysolution-svg/sanmu-skills --all -g --copy if skills CLI is installed via npm install -g skills),
-   and explain that this installs standalone skills, not the complete MCP/browser workbench.
-6. Report the installed location, checks, workbench entry and remaining user configuration.
+```sh
+npx skills add luffysolution-svg/sanmu-skills --skill sanmu-doc2md sanmu-paper-reader sanmu-paper-search
 ```
-
-Full installation instructions for each skill: [doc2md](skills/sanmu-doc2md/README.en.md#installation) · [reader](skills/sanmu-paper-reader/README.en.md#installation) · [search](skills/sanmu-paper-search/README.en.md#installation)
-
-### Command line
-
-Available via the [skills installer](https://github.com/vercel-labs/skills) as a globally installed npm CLI or directly via npx:
-
-```bash
-# Option A: Install skills CLI globally via npm (recommended for regular Agent skill users)
-npm install -g skills
-skills add luffysolution-svg/sanmu-skills --all -g --copy
-
-# Option B: Run directly via npx without global installation
-npx skills add luffysolution-svg/sanmu-skills --all -g --copy
-
-# A single skill (e.g., doc2md)
-skills add luffysolution-svg/sanmu-skills --skill sanmu-doc2md -g
-# Or via npx: npx skills add luffysolution-svg/sanmu-skills --skill sanmu-doc2md -g
-
-# List and update
-skills add luffysolution-svg/sanmu-skills --list
-skills update
-
-# Clone repository manually
-git clone https://github.com/luffysolution-svg/sanmu-skills.git
-```
-
-Requires Git and a Node.js version supported by the [skills installer](https://github.com/vercel-labs/skills). Standalone skills only install SKILL instructions and scripts. Prepare private dependencies per skill guide: [doc2md](skills/sanmu-doc2md/README.en.md#installation) · [reader](skills/sanmu-paper-reader/README.en.md#installation) · [search](skills/sanmu-paper-search/README.en.md#installation).
 
 ### Claude Code
 
@@ -346,11 +112,11 @@ Pi ≥1.4 uses its native `registerMcpServer` API. No third-party MCP bridge is 
 
 ### DeepSeek Harness (DSH)
 
-Supports **DSH Desktop 0.2.1-rc.3**, including its **Electron Node.js 22.20.0** runtime. Standalone Node.js must be **≥22.20**; document conversion also needs Python ≥3.10.
+See `engines.dsh` in [package.json](package.json) for supported versions and [the runtime matrix](https://github.com/luffysolution-svg/sanmu-skills/blob/main/docs/development/DSH.md) for tested builds. Leave the older `dsh-plugin-sanmu-sidebar` disabled.
 
 #### Desktop installation
 
-You can search for "三木文献检索" or `sanmu-skills` in the DSH plugin market for one-click installation and automatic updates. Alternatively, in the DSH Desktop application, open **Plugins → Add Plugin** and enter the GitHub specifier:
+In **Plugins → Add Plugin**, enter the GitHub identifier below or the full TGZ URL.
 
 ```text
 github:luffysolution-svg/sanmu-skills
@@ -379,13 +145,7 @@ Use **Plugin Marketplace → Add → Add Plugin Marketplace** in ZCode Desktop. 
 
 `SANMU_DATA_DIR` selects private storage, `SANMU_PYTHON` selects a Python executable, and `SANMU_NO_AUTO_SETUP=1` disables automatic dependency installation. Use MCP `open_panel` or `node "<installed-root>/scripts/sanmu.mjs" panel` for the workbench. Terminal hosts keep the existing search, graph, basket, history and conversion UI in the browser; reading handoffs are copied back to the AI conversation. Saved API settings also apply to CLI `search`, `fetch-pdf`, `doc2md`, and `reader`. The portable `zotero_library` tool supports readback-verified metadata and note synchronization without a separate Zotero plugin. Full Pi/DSH tarballs are built at `npm/sanmu-skills-<version>.tgz`; GitHub Release availability does not imply an npm registry publication.
 
-### Manual installation
-
-```bash
-git clone https://github.com/luffysolution-svg/sanmu-skills.git
-```
-
-Copy or link the complete skill directories you need from `skills/` into your assistant's skill directory, for example `~/.agents/skills/sanmu-doc2md`.
+When starting from a local checkout, run `node scripts/sanmu.mjs doctor` at the package root. This only checks the environment. Use `setup` to prepare private dependencies.
 
 ## Usage
 
@@ -401,21 +161,7 @@ Each skill's guide covers its runtime environment, commands and scope.
 
 ## Contributing
 
-Use [Issues](https://github.com/luffysolution-svg/sanmu-skills/issues) to report problems, submit reproducible cases or suggest improvements. Pull requests are welcome.
-
-- Each skill lives in `skills/<skill-name>/`, and the `name` in `SKILL.md` matches the directory name.
-- When changing an existing skill, keep its practical notes and pitfalls, and change only what is directly related to the issue.
-- Run tests from the repository root:
-
-```bash
-python tests/sanmu-doc2md/_selftest.py                       # requires doc2md's Python and Node dependencies first
-python -m unittest discover -s tests/sanmu-paper-reader -v
-python -m unittest discover -s tests/sanmu-paper-search -v
-python -m unittest discover -s distribution/tests -v
-node --test tests/zcode-paper-search/test_mcp_server.mjs tests/zcode-paper-search/test_panel.mjs
-```
-
-Packaging, versioning and per-channel publishing are described in the [distribution guide](distribution/README.en.md).
+See [development and tests](https://github.com/luffysolution-svg/sanmu-skills/blob/main/AGENTS.md), [workbench design](https://github.com/luffysolution-svg/sanmu-skills/blob/main/DESIGN.md) and [distribution](https://github.com/luffysolution-svg/sanmu-skills/blob/main/distribution/README.en.md).
 
 ## License
 

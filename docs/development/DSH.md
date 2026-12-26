@@ -44,7 +44,7 @@ Node.js 24.24.0、Windows 下使用 npm 官方发布包，实测 0.2.1-rc.3、0.
 
 仅用 7-Zip 将安装包中的 `app-64.7z` 解至 Git 忽略的 `dist/`，不运行安装器。解出的 `resources/runtime/primary-runtime/runtime.json` 和 `app.asar/dsh` 的应用、工具、连接、网关、侧栏及 MCP 包均确认 0.3.0-rc.5。将 `SANMU_DSH_TEST_EXECUTABLE` 指向解出的 `DeepSeek Harness.exe`，`SANMU_DSH_TEST_RUNTIME` 指向同目录的 `resources/app.asar/dsh`，并把用户目录和 DSH 配置指向临时空目录。测试进程以 `ELECTRON_RUN_AS_NODE=1` 启动内嵌 Electron 44.11.5、Node.js 24.22.3 进行 Host 与鉴权集成验证。全套 36 项通过，包含外层 Node 执行的桥接单元测试及同版本 npm 源码的安装解析器检查。
 
-这次未启动用户的 Electron 桌面应用，也未修改旧插件、用户配置或市场索引。仅暴露 `run_code` 的 PTC 预设不提供直接工具调用，本次没有代替该预设执行工具。0.3 正式版、0.4 预览版需另行核验后再扩大范围。正式发布时按项目记忆从实际源码提交重新生成索引。
+上述矩阵在隔离运行时执行。仅暴露 `run_code` 的 PTC 预设不提供直接工具调用，本次没有代替该预设执行工具。0.3 正式版、0.4 预览版需另行核验后再扩大范围。正式发布时按项目记忆从实际源码提交重新生成索引。
 
 ### 2026-12-26 桌面安装验收
 
@@ -52,4 +52,4 @@ Node.js 24.24.0、Windows 下使用 npm 官方发布包，实测 0.2.1-rc.3、0.
 
 重新从右侧栏的「三木文献检索」打开。自动化树中确认工作台、六个页签、设置、输入、检索方式、筛选和提交，面板加载了工作区已有批次。真实侧栏为 685 × 688。浅色主题里底色和两个表面层都可能是白色，见本机 0.3.0-rc.5 的 `dsh-client-ui-theme/src/styles/design-platform.css` 中 `--dsw-alias-bg-base` 与 `--dsw-alias-bg-layer-1/2`。现在重复表面色回退到面板变量，主题变更时先释放上一套颜色覆盖。详见[实机截图与复测](workbench/README.md)。
 
-本地定制包仍标 1.10.4，未发布。当前包的 113 个文件与本地构建 TGZ 及源码逐字节相同。桌面端按原来源更新或重新安装会覆盖本机版本。回滚时先从应用菜单完整退出，保留当前插件目录，再将原始目录恢复到 `~/.dsh/profiles/desktop/node_modules/sanmu-skills`。本机备份地址只在交付记录中提供。
+上述桌面验收使用标为 1.10.4 的开发包。后续 v1.11.0 已发布，回下载的 TGZ、安装目录及源码中的 113 个运行文件一致。该检查不证明已打开的旧窗口重新加载了新代码。桌面端按原来源更新或重新安装会覆盖本机版本。回滚时先从应用菜单完整退出，保留当前插件目录，再将原始目录恢复到 `~/.dsh/profiles/desktop/node_modules/sanmu-skills`。本机备份地址只在交付记录中提供。

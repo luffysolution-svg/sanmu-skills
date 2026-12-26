@@ -1,6 +1,18 @@
 # 三木工作台验收记录
 
-2026-12-26，Windows，基线 `a9b579d`，新面板 `0843b3f`。本机已从 DeepSeek Harness 0.3.0-rc.5 右侧栏打开「三木文献检索」，工作区已有批次加载成功。下图只保留控件与宿主页签，未显示研究内容和凭证。具体安装与回滚见 [DSH](../DSH.md)。
+## v1.11 阅读工作台
+
+Chromium 在离线沙箱中运行实际工作台，合成数据包含三篇论文、十位作者和两处 PDF 来源。桌面与侧栏使用同一份 HTML。[设计依据](../../../DESIGN.md)及[复测命令](../../../.agents/skills/workbench-design/SKILL.md)。
+
+| 可用宽度 | 核对项目 |
+| --- | --- |
+| 1440 | [桌面阅读队列与长标题](reader/read-1440.png) |
+| 685 | [检索结果](reader/results-685.png) · [检索路径](reader/path-685.png) · [等待和停止](reader/waiting-685.png) · [时间轴](reader/graph-timeline-685.png) |
+| 390 | [暗色阅读](reader/read-dark-390.png) · [设置](reader/settings-390.png) |
+
+## 历史基线与实机记录
+
+下方记录对应前期版本，保留用于复现对比。2026-12-26，Windows，基线 `a9b579d`，新面板 `0843b3f`。本机已从 DeepSeek Harness 0.3.0-rc.5 右侧栏打开「三木文献检索」，工作区已有批次加载成功。下图只保留控件与宿主页签，未显示研究内容和凭证。具体安装与回滚见 [DSH](../DSH.md)。
 
 ![本机桌面侧栏上半部](dsh-685.png)
 

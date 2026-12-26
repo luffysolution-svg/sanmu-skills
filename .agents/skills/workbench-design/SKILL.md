@@ -18,13 +18,15 @@ description: 在 sanmu-skills 中新增、重构或审查工作台、插件侧�
 
 ```sh
 python tests/zcode-paper-search/check_layout.py --measure-only --out dist/layout-before
+python tests/zcode-paper-search/check_reader.py --out dist/layout-before/reader
 # 在这里改 assets/panel.html
-python tests/zcode-paper-search/check_layout.py --out dist/layout-after
 python tests/zcode-paper-search/check_design.py
+python tests/zcode-paper-search/check_layout.py --out dist/layout-after
+python tests/zcode-paper-search/check_reader.py --out dist/layout-after/reader
 node --test tests/zcode-paper-search/test_panel.mjs
 python distribution/build.py sync-shell
 python distribution/build.py check
 git -c core.whitespace=cr-at-eol diff --check
 ```
 
-初次准备可参考 [CI 的 layout 作业](../../../.github/workflows/tests.yml)。检查 `metrics.json` 和同宽 PNG，验收阈值见响应式布局。触及 DSH 客户端再运行 `node --test tests/harnesses/test_dsh*.mjs`。将生成的跟踪镜像随源一起提交，排除本地缓存、合成环境和有用户数据的截图。页面验证至少覆盖 320、390、685、760、1024、1440 CSS px，若页面为读者模式，额外覆盖 1024 起左栏与正文并排。
+初次准备可参考 [CI 的 layout 作业](../../../.github/workflows/tests.yml)。检查 `metrics.json` 和同宽 PNG，验收阈值见响应式布局。触及 DSH 客户端再运行 `node --test tests/harnesses/test_dsh*.mjs`。将生成的跟踪镜像随源一起提交，排除本地缓存、合成环境和有用户数据的截图。页面验证至少覆盖 320、390、685、768、1023、1024、1440 CSS px，若页面为读者模式，额外覆盖 1024 起左栏与正文并排。
