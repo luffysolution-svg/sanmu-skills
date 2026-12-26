@@ -743,8 +743,8 @@ test('v1.7.0 panel features: topic/author sort & topic filter, comprehensive rec
   };
   p.updatePanelData(richState);
 
-  // Check #paperSortSelect alias & 'recommended' sort
-  const sortSelect = p.document.getElementById('paperSortSelect');
+  // Check #selResultSort & 'recommended' sort
+  const sortSelect = p.document.getElementById('selResultSort');
   assert.ok(sortSelect);
   sortSelect.value = 'recommended';
   sortSelect.dispatchEvent({ type: 'change', target: sortSelect });
@@ -1672,4 +1672,80 @@ test('switching runs dispatches immediately and discards an outstanding referenc
   p.reply(first, { structuredContent: { ...data, subRun: { runId: 'late', papers: [] } } });
   await flush();
   assert.equal(p.state.panelData.activeRun.runId, 'other');
+});
+
+test('panel persists search path lineage via parentRunId and hydrates runLineage after restart', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const seed = paper('seed');
+  const root = { runId: 'root-run', action: 'search', humanTitle: '检索：「CO2RR」', paperCount: 1 };
+  const branch = { runId: 'branch-run', action: 'related', humanTitle: '参考文献', paperCount: 1 };
+  // Hydrate persisted server lineage directly on initial load (simulating panel restart).
+  p.updatePanelData({
+    ...emptyState(),
+    activeRun: { runId: 'root-run', papers: [seed], run: { humanSummary: { title: root.humanTitle } } },
+    recentRuns: [root, branch],
+    runNavHistory: [root],
+    runLineage: {
+      'branch-run': { parentId: 'root-run', label: '参考文献', title: seed.title }
+    }
+  });
+  const branchNode = p.document.querySelector('.run-path-item[data-run-id="branch-run"]');
+  assert.ok(branchNode);
+  assert.equal(
+    branchNode.parentElement.parentElement.parentElement.querySelector('.run-path-item')?.dataset.runId,
+    'root-run'
+  );
+  // Triggering explore_related from paper reader forwards parentRunId and originMeta for persistence.
+  p.inspectPaper(seed);
+  p.document.querySelector('.drw-rel-btn[data-rel="citations"]').click();
+  await flush();
+  const req = tools(p).at(-1);
+  assert.equal(req.params.name, 'explore_related');
+  assert.equal(req.params.arguments.parentRunId, 'root-run');
+  assert.equal(req.params.arguments.originMeta.label, '施引文献');
+});
+
+test('localized updatePanelData skips unchanged slices and selection toggles preserve card DOM nodes', () => {
+  const p = makePanel();
+  const papers = [paper('p1'), paper('p2')];
+  const base = {
+    ...emptyState(),
+    activeRun: { runId: 'run-1', papers },
+    recentRuns: [{ runId: 'run-1', paperCount: 2 }],
+    basket: [papers[0]],
+    graphData: {
+      nodes: [{ id: 'p1', paper: papers[0], title: papers[0].title, shortLabel: 'P1', year: 2024, role: 'seed' }],
+      edges: []
+    },
+    doc2mdJobs: [{ jobId: 'job-1', title: 'Doc 1', status: 'running', progress: { extractedPages: 1, totalPages: 5 } }]
+  };
+  p.updatePanelData(base);
+  assert.deepEqual({ ...p.state.renderStats }, { settings: 1, activeRun: 1, graph: 1, basket: 1, runs: 1, doc2md: 1 });
+
+  // Updating only doc2mdJobs must NOT rebuild settings, activeRun, graph, basket, or runs.
+  p.updatePanelData({
+    ...base,
+    doc2mdJobs: [{ jobId: 'job-1', title: 'Doc 1', status: 'running', progress: { extractedPages: 3, totalPages: 5 } }]
+  });
+  assert.deepEqual({ ...p.state.renderStats }, { settings: 1, activeRun: 1, graph: 1, basket: 1, runs: 1, doc2md: 2 });
+
+  // Updating only basket must NOT rebuild graph (when graphData is explicit) or settings or doc2md.
+  p.updatePanelData({
+    ...base,
+    doc2mdJobs: [{ jobId: 'job-1', title: 'Doc 1', status: 'running', progress: { extractedPages: 3, totalPages: 5 } }],
+    basket: papers
+  });
+  assert.deepEqual({ ...p.state.renderStats }, { settings: 1, activeRun: 1, graph: 1, basket: 2, runs: 1, doc2md: 2 });
+
+  // Select-all and clear-selection toggle checkboxes in place without replacing paper card nodes.
+  const firstCardBefore = p.document.querySelector('#mainPapersList > .paper-card');
+  const chkAll = p.document.getElementById('chkSelectAllPapers');
+  chkAll.checked = true;
+  chkAll.dispatchEvent({ type: 'change', target: chkAll });
+  assert.equal(p.document.querySelector('#mainPapersList > .paper-card'), firstCardBefore);
+  assert.equal(p.state.selectedPapers.size, 2);
+  p.document.getElementById('clearPaperSelection').click();
+  assert.equal(p.document.querySelector('#mainPapersList > .paper-card'), firstCardBefore);
+  assert.equal(p.state.selectedPapers.size, 0);
 });

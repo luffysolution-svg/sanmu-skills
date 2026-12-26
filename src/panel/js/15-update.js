@@ -1,5 +1,18 @@
 
 
+      function sliceSignature(value) {
+        try { return JSON.stringify(value); } catch { return null; }
+      }
+
+      function shouldRenderSlice(key, value, force = false) {
+        const nextSig = sliceSignature(value);
+        if (force || nextSig === null || state.renderSignatures[key] !== nextSig) {
+          state.renderSignatures[key] = nextSig;
+          return true;
+        }
+        return false;
+      }
+
       function updatePanelData(data, refreshReader = false) {
         if (disposed || !data) return;
         captureDraftAndFocusState();
@@ -17,6 +30,13 @@
         state.panelData = data;
         const existingRuns = new Set((data.recentRuns || []).map((r) => r.runId));
         state.selectedRuns = new Set([...state.selectedRuns].filter((id) => existingRuns.has(id)));
+        if (data.runLineage && typeof data.runLineage === "object") {
+          for (const [childId, origin] of Object.entries(data.runLineage)) {
+            if (origin?.parentId && (!existingRuns.size || existingRuns.has(childId))) {
+              state.runOrigins.set(childId, origin);
+            }
+          }
+        }
         if (!state.navSwitching) {
           const currentId = state.navStack[state.navIndex];
           state.navStack = state.navStack.filter((id) => existingRuns.has(id) || id === data.activeRun?.runId);
@@ -30,6 +50,7 @@
         for (const [key, entry] of state.inlineSubRuns) {
           if (existingRuns.size === 0 || (entry.bundle?.runId && !existingRuns.has(entry.bundle.runId))) {
             state.inlineSubRuns.delete(key);
+            state.inlineSubRunVersion += 1;
             continue;
           }
           if (Array.isArray(entry.bundle?.papers)) {
@@ -80,12 +101,43 @@
           }
         }
 
-        renderSettings(data);
-        renderActiveRun(data.activeRun);
-        renderRelationshipGraph(data);
-        renderBasket(data);
-        renderRunsManager(data);
-        renderDoc2mdTab(data);
+        if (shouldRenderSlice("settings", [data.configStatus, data.settings, data.lastZoteroImport], isFirstLoad)) {
+          state.renderStats.settings += 1;
+          renderSettings(data);
+        }
+        if (shouldRenderSlice("activeRun", [
+          data.activeRun, data.recentRuns, data.runNavHistory, data.runLineage, data.evidenceMap,
+          data.configStatus?.zotero_local, [...state.runOrigins.entries()], state.inlineSubRunVersion
+        ], isFirstLoad)) {
+          state.renderStats.activeRun += 1;
+          renderActiveRun(data.activeRun);
+        }
+        const graphKey = data.graphData?.nodes?.length
+          ? [data.graphData, data.evidenceMap]
+          : [data.graphData, data.activeRun, data.basket, data.evidenceMap];
+        if (shouldRenderSlice("graph", graphKey, isFirstLoad)) {
+          state.renderStats.graph += 1;
+          renderRelationshipGraph(data);
+        }
+        if (shouldRenderSlice("basket", [
+          data.basket, data.citationsPreview, data.evidenceMap,
+          data.configStatus?.zotero_local, state.inlineSubRunVersion
+        ], isFirstLoad)) {
+          state.renderStats.basket += 1;
+          renderBasket(data);
+        }
+        if (shouldRenderSlice("runs", [data.recentRuns, data.activeRun?.runId, data.runNavHistory], isFirstLoad)) {
+          state.renderStats.runs += 1;
+          renderRunsManager(data);
+        }
+        if (shouldRenderSlice("doc2md", [
+          data.doc2mdJobs, data.settings?.zoteroCollections, data.configStatus?.mineru_api_token,
+          data.configStatus?.zotero_local,
+          state.doc2mdSourceMode === "papers" ? [data.activeRun?.papers, data.basket] : null
+        ], isFirstLoad)) {
+          state.renderStats.doc2md += 1;
+          renderDoc2mdTab(data);
+        }
         const current = detailReturn?.paper;
         if (refreshReader && current?.paper_key && !activeLookup) {
           const next = findUpdatedPaper(current.paper_key);

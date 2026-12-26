@@ -160,6 +160,14 @@
             if (lookup && activeLookup !== lookup) return null;
             if (lookup && triggerBtn.isConnected === false) return stopLookup();
             const toolArgs = { ...args };
+            if (origin?.parentId && (name === "explore_related" || name === "search_author" || (name === "search_ai4scholar" && toolArgs.mode === "gs-author"))) {
+              toolArgs.parentRunId = origin.parentId;
+              const originMeta = {};
+              if (origin.label) originMeta.label = String(origin.label);
+              if (origin.title) originMeta.title = String(origin.title);
+              if (origin.provider) originMeta.provider = String(origin.provider);
+              if (Object.keys(originMeta).length) toolArgs.originMeta = originMeta;
+            }
             if (name === "resolve_oa_and_pdf" && toolArgs.action === "download_pdf") {
               if (toolArgs.pdfUrl !== undefined && String(toolArgs.pdfUrl).trim() !== "") {
                 toolArgs.pdfUrl = safeWebUrl(toolArgs.pdfUrl, true);
@@ -184,7 +192,10 @@
                 const box = document.activeElement.getBoundingClientRect();
                 lookup.follow = box.bottom > 0 && box.top < window.innerHeight;
               }
-              if (key) state.inlineSubRuns.set(key, { bundle: sc.subRun, label, seedId });
+              if (key) {
+                state.inlineSubRuns.set(key, { bundle: sc.subRun, label, seedId });
+                state.inlineSubRunVersion += 1;
+              }
             }
             if (isPanelState(sc)) {
               if (origin) {

@@ -276,9 +276,16 @@
 
         document.getElementById("jobHistory").classList.toggle("no-jobs", !jobs?.some(job => job.status !== "running"));
         if (!Array.isArray(jobs) || jobs.length === 0) {
+          state.renderSignatures.doc2mdJobsList = "[]";
           container.innerHTML = '<p class="parse-meta">还没有解析记录</p>';
           return;
         }
+        let nextJobsSig = null;
+        try { nextJobsSig = JSON.stringify(jobs); } catch {}
+        if (nextJobsSig && state.renderSignatures.doc2mdJobsList === nextJobsSig && container.children.length > 0) {
+          return;
+        }
+        state.renderSignatures.doc2mdJobsList = nextJobsSig;
 
         const expanded = new Set([...container.querySelectorAll("details")].filter(el => el.open).map(el => el.dataset.jobId));
         const focused = document.activeElement;

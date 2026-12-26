@@ -2868,12 +2868,6 @@ SOFTWARE.
       // =========================================================================
       // 1. MCP App Host Bridge
       // =========================================================================
-      const origGetElementById = document.getElementById.bind(document);
-      document.getElementById = (id) => {
-        if (id === "paperSortSelect") return origGetElementById("paperSortSelect") || origGetElementById("selResultSort");
-        if (id === "form-topic") return origGetElementById("form-topic") || origGetElementById("form-search");
-        return origGetElementById(id);
-      };
       let rpcId = 1;
       const pendingRpc = new Map();
       let hostInitialized = false;
@@ -2921,6 +2915,9 @@ SOFTWARE.
         draftNotesByPaperKey: new Map(),
         draftTagsByPaperKey: new Map(),
         activeDraftFocus: null,
+        inlineSubRunVersion: 0,
+        renderSignatures: {},
+        renderStats: { settings: 0, activeRun: 0, graph: 0, basket: 0, runs: 0, doc2md: 0 },
         busy: false
       };
 
@@ -3470,6 +3467,14 @@ SOFTWARE.
             if (lookup && activeLookup !== lookup) return null;
             if (lookup && triggerBtn.isConnected === false) return stopLookup();
             const toolArgs = { ...args };
+            if (origin?.parentId && (name === "explore_related" || name === "search_author" || (name === "search_ai4scholar" && toolArgs.mode === "gs-author"))) {
+              toolArgs.parentRunId = origin.parentId;
+              const originMeta = {};
+              if (origin.label) originMeta.label = String(origin.label);
+              if (origin.title) originMeta.title = String(origin.title);
+              if (origin.provider) originMeta.provider = String(origin.provider);
+              if (Object.keys(originMeta).length) toolArgs.originMeta = originMeta;
+            }
             if (name === "resolve_oa_and_pdf" && toolArgs.action === "download_pdf") {
               if (toolArgs.pdfUrl !== undefined && String(toolArgs.pdfUrl).trim() !== "") {
                 toolArgs.pdfUrl = safeWebUrl(toolArgs.pdfUrl, true);
@@ -3494,7 +3499,10 @@ SOFTWARE.
                 const box = document.activeElement.getBoundingClientRect();
                 lookup.follow = box.bottom > 0 && box.top < window.innerHeight;
               }
-              if (key) state.inlineSubRuns.set(key, { bundle: sc.subRun, label, seedId });
+              if (key) {
+                state.inlineSubRuns.set(key, { bundle: sc.subRun, label, seedId });
+                state.inlineSubRunVersion += 1;
+              }
             }
             if (isPanelState(sc)) {
               if (origin) {
@@ -5627,7 +5635,9 @@ SOFTWARE.
         container.querySelectorAll(".sub-close-drawer-btn").forEach((btn) => {
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
-            state.inlineSubRuns.delete(btn.dataset.parentKey);
+            if (state.inlineSubRuns.delete(btn.dataset.parentKey)) {
+              state.inlineSubRunVersion += 1;
+            }
             updatePanelData(state.panelData);
           });
         });
@@ -5807,8 +5817,13 @@ SOFTWARE.
             e.stopPropagation();
             const k = link.dataset.absKey;
             if (!k) return;
-            toggleAbstractExpanded(k);
-            updatePanelData(state.panelData);
+            const nowExp = toggleAbstractExpanded(k);
+            const box = link.closest(".raw-item-card")?.querySelector(".snippet-box");
+            if (box) {
+              box.classList.toggle("expanded", nowExp);
+              link.setAttribute("aria-expanded", String(nowExp));
+              link.textContent = nowExp ? "▴ 收起摘要" : "▾ 展开完整摘要";
+            }
           });
         });
         container.querySelectorAll(".raw-enrich-abs-btn").forEach((btn) => {
@@ -6817,9 +6832,15 @@ SOFTWARE.
             filterButton.setAttribute("aria-expanded", String(!closing));
             contentEl.querySelector("#resultOptions").classList.toggle("hidden", closing);
           });
+          const syncSelectionCheckboxes = () => {
+            for (const chk of mainPapersEl.querySelectorAll(".paper-select-chk[data-paper-key]")) {
+              chk.checked = state.selectedPapers.has(chk.dataset.paperKey);
+            }
+            updateBatchSelectionCountUi();
+          };
           contentEl.querySelector("#clearPaperSelection").addEventListener("click", () => {
             state.selectedPapers.clear();
-            refreshFilteredMainPapers();
+            syncSelectionCheckboxes();
             contentEl.querySelector("#chkSelectAllPapers").focus();
           });
           refreshFilteredMainPapers();
@@ -6859,7 +6880,7 @@ SOFTWARE.
               if (e.target.checked) state.selectedPapers.add(vp.paper_key);
               else state.selectedPapers.delete(vp.paper_key);
             }
-            refreshFilteredMainPapers();
+            syncSelectionCheckboxes();
           });
           onAction(contentEl.querySelector("#btnBatchAddBasket"), "click", async (e) => {
             const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));
@@ -8927,9 +8948,16 @@ SOFTWARE.
 
         document.getElementById("jobHistory").classList.toggle("no-jobs", !jobs?.some(job => job.status !== "running"));
         if (!Array.isArray(jobs) || jobs.length === 0) {
+          state.renderSignatures.doc2mdJobsList = "[]";
           container.innerHTML = '<p class="parse-meta">还没有解析记录</p>';
           return;
         }
+        let nextJobsSig = null;
+        try { nextJobsSig = JSON.stringify(jobs); } catch {}
+        if (nextJobsSig && state.renderSignatures.doc2mdJobsList === nextJobsSig && container.children.length > 0) {
+          return;
+        }
+        state.renderSignatures.doc2mdJobsList = nextJobsSig;
 
         const expanded = new Set([...container.querySelectorAll("details")].filter(el => el.open).map(el => el.dataset.jobId));
         const focused = document.activeElement;
@@ -9122,6 +9150,19 @@ SOFTWARE.
       }
 
       // === src/panel/js/15-update.js ===
+      function sliceSignature(value) {
+        try { return JSON.stringify(value); } catch { return null; }
+      }
+
+      function shouldRenderSlice(key, value, force = false) {
+        const nextSig = sliceSignature(value);
+        if (force || nextSig === null || state.renderSignatures[key] !== nextSig) {
+          state.renderSignatures[key] = nextSig;
+          return true;
+        }
+        return false;
+      }
+
       function updatePanelData(data, refreshReader = false) {
         if (disposed || !data) return;
         captureDraftAndFocusState();
@@ -9139,6 +9180,13 @@ SOFTWARE.
         state.panelData = data;
         const existingRuns = new Set((data.recentRuns || []).map((r) => r.runId));
         state.selectedRuns = new Set([...state.selectedRuns].filter((id) => existingRuns.has(id)));
+        if (data.runLineage && typeof data.runLineage === "object") {
+          for (const [childId, origin] of Object.entries(data.runLineage)) {
+            if (origin?.parentId && (!existingRuns.size || existingRuns.has(childId))) {
+              state.runOrigins.set(childId, origin);
+            }
+          }
+        }
         if (!state.navSwitching) {
           const currentId = state.navStack[state.navIndex];
           state.navStack = state.navStack.filter((id) => existingRuns.has(id) || id === data.activeRun?.runId);
@@ -9152,6 +9200,7 @@ SOFTWARE.
         for (const [key, entry] of state.inlineSubRuns) {
           if (existingRuns.size === 0 || (entry.bundle?.runId && !existingRuns.has(entry.bundle.runId))) {
             state.inlineSubRuns.delete(key);
+            state.inlineSubRunVersion += 1;
             continue;
           }
           if (Array.isArray(entry.bundle?.papers)) {
@@ -9202,12 +9251,43 @@ SOFTWARE.
           }
         }
 
-        renderSettings(data);
-        renderActiveRun(data.activeRun);
-        renderRelationshipGraph(data);
-        renderBasket(data);
-        renderRunsManager(data);
-        renderDoc2mdTab(data);
+        if (shouldRenderSlice("settings", [data.configStatus, data.settings, data.lastZoteroImport], isFirstLoad)) {
+          state.renderStats.settings += 1;
+          renderSettings(data);
+        }
+        if (shouldRenderSlice("activeRun", [
+          data.activeRun, data.recentRuns, data.runNavHistory, data.runLineage, data.evidenceMap,
+          data.configStatus?.zotero_local, [...state.runOrigins.entries()], state.inlineSubRunVersion
+        ], isFirstLoad)) {
+          state.renderStats.activeRun += 1;
+          renderActiveRun(data.activeRun);
+        }
+        const graphKey = data.graphData?.nodes?.length
+          ? [data.graphData, data.evidenceMap]
+          : [data.graphData, data.activeRun, data.basket, data.evidenceMap];
+        if (shouldRenderSlice("graph", graphKey, isFirstLoad)) {
+          state.renderStats.graph += 1;
+          renderRelationshipGraph(data);
+        }
+        if (shouldRenderSlice("basket", [
+          data.basket, data.citationsPreview, data.evidenceMap,
+          data.configStatus?.zotero_local, state.inlineSubRunVersion
+        ], isFirstLoad)) {
+          state.renderStats.basket += 1;
+          renderBasket(data);
+        }
+        if (shouldRenderSlice("runs", [data.recentRuns, data.activeRun?.runId, data.runNavHistory], isFirstLoad)) {
+          state.renderStats.runs += 1;
+          renderRunsManager(data);
+        }
+        if (shouldRenderSlice("doc2md", [
+          data.doc2mdJobs, data.settings?.zoteroCollections, data.configStatus?.mineru_api_token,
+          data.configStatus?.zotero_local,
+          state.doc2mdSourceMode === "papers" ? [data.activeRun?.papers, data.basket] : null
+        ], isFirstLoad)) {
+          state.renderStats.doc2md += 1;
+          renderDoc2mdTab(data);
+        }
         const current = detailReturn?.paper;
         if (refreshReader && current?.paper_key && !activeLookup) {
           const next = findUpdatedPaper(current.paper_key);

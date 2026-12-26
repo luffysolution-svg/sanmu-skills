@@ -716,9 +716,15 @@
             filterButton.setAttribute("aria-expanded", String(!closing));
             contentEl.querySelector("#resultOptions").classList.toggle("hidden", closing);
           });
+          const syncSelectionCheckboxes = () => {
+            for (const chk of mainPapersEl.querySelectorAll(".paper-select-chk[data-paper-key]")) {
+              chk.checked = state.selectedPapers.has(chk.dataset.paperKey);
+            }
+            updateBatchSelectionCountUi();
+          };
           contentEl.querySelector("#clearPaperSelection").addEventListener("click", () => {
             state.selectedPapers.clear();
-            refreshFilteredMainPapers();
+            syncSelectionCheckboxes();
             contentEl.querySelector("#chkSelectAllPapers").focus();
           });
           refreshFilteredMainPapers();
@@ -758,7 +764,7 @@
               if (e.target.checked) state.selectedPapers.add(vp.paper_key);
               else state.selectedPapers.delete(vp.paper_key);
             }
-            refreshFilteredMainPapers();
+            syncSelectionCheckboxes();
           });
           onAction(contentEl.querySelector("#btnBatchAddBasket"), "click", async (e) => {
             const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));

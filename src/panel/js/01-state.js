@@ -1,12 +1,6 @@
       // =========================================================================
       // 1. MCP App Host Bridge
       // =========================================================================
-      const origGetElementById = document.getElementById.bind(document);
-      document.getElementById = (id) => {
-        if (id === "paperSortSelect") return origGetElementById("paperSortSelect") || origGetElementById("selResultSort");
-        if (id === "form-topic") return origGetElementById("form-topic") || origGetElementById("form-search");
-        return origGetElementById(id);
-      };
       let rpcId = 1;
       const pendingRpc = new Map();
       let hostInitialized = false;
@@ -54,6 +48,9 @@
         draftNotesByPaperKey: new Map(),
         draftTagsByPaperKey: new Map(),
         activeDraftFocus: null,
+        inlineSubRunVersion: 0,
+        renderSignatures: {},
+        renderStats: { settings: 0, activeRun: 0, graph: 0, basket: 0, runs: 0, doc2md: 0 },
         busy: false
       };
 

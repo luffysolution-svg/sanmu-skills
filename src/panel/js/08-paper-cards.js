@@ -415,7 +415,9 @@
         container.querySelectorAll(".sub-close-drawer-btn").forEach((btn) => {
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
-            state.inlineSubRuns.delete(btn.dataset.parentKey);
+            if (state.inlineSubRuns.delete(btn.dataset.parentKey)) {
+              state.inlineSubRunVersion += 1;
+            }
             updatePanelData(state.panelData);
           });
         });
@@ -595,8 +597,13 @@
             e.stopPropagation();
             const k = link.dataset.absKey;
             if (!k) return;
-            toggleAbstractExpanded(k);
-            updatePanelData(state.panelData);
+            const nowExp = toggleAbstractExpanded(k);
+            const box = link.closest(".raw-item-card")?.querySelector(".snippet-box");
+            if (box) {
+              box.classList.toggle("expanded", nowExp);
+              link.setAttribute("aria-expanded", String(nowExp));
+              link.textContent = nowExp ? "▴ 收起摘要" : "▾ 展开完整摘要";
+            }
           });
         });
         container.querySelectorAll(".raw-enrich-abs-btn").forEach((btn) => {
