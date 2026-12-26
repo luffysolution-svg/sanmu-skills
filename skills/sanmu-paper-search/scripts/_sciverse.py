@@ -70,36 +70,34 @@ def resolve_base_url(client):
     return raw.rstrip("/")
 
 
-def resolve_api_token(client):
-    for key_name in ("SCIVERSE_API_KEY", "SCIVERSE_API_TOKEN"):
-        val = (client.env.get(key_name) or "").strip()
-        if val:
-            return val
-    if (client.env.get("SANMU_DISABLE_SCIVERSE_CRED_FILE") or "").strip() != "1":
-        cred_file = Path.home() / ".sciverse" / "credentials.json"
-        if cred_file.is_file():
-            try:
-                data = json.loads(cred_file.read_text(encoding="utf-8"))
-                if isinstance(data, dict) and str(data.get("token") or "").strip():
-                    return str(data["token"]).strip()
-            except (OSError, ValueError):
-                pass
-    raise InputError("SCIVERSE_API_KEY (or SCIVERSE_API_TOKEN) is not configured")
+def _configured_token(env):
+    for name in ("SCIVERSE_API_KEY", "SCIVERSE_API_TOKEN"):
+        value = (env.get(name) or "").strip()
+        if value:
+            return value
+    if (env.get("SANMU_DISABLE_SCIVERSE_CRED_FILE") or "").strip() == "1":
+        return None
+    path = Path.home() / ".sciverse" / "credentials.json"
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return str(data.get("token") or "").strip() if isinstance(data, dict) else None
 
 
 def has_sciverse_token(env):
-    for key_name in ("SCIVERSE_API_KEY", "SCIVERSE_API_TOKEN"):
-        if (env.get(key_name) or "").strip():
-            return True
-    if (env.get("SANMU_DISABLE_SCIVERSE_CRED_FILE") or "").strip() != "1":
-        cred_file = Path.home() / ".sciverse" / "credentials.json"
-        if cred_file.is_file():
-            try:
-                data = json.loads(cred_file.read_text(encoding="utf-8"))
-                return bool(isinstance(data, dict) and str(data.get("token") or "").strip())
-            except (OSError, ValueError):
-                return False
-    return False
+    """Expose only the configured flag to the doctor command."""
+    return bool(_configured_token(env))
+
+
+def resolve_api_token(client):
+    token = _configured_token(client.env)
+    if not token:
+        raise InputError("SCIVERSE_API_KEY (or SCIVERSE_API_TOKEN) is not configured")
+    client.redactor.add_secret(token)
+    return token
 
 
 def validate_resource_file_name(file_name):
@@ -227,7 +225,7 @@ def request_sciverse(client, method, path, *, params=None, payload=None, timeout
                     or ""
                 ).strip()
             msg = f"SciVerse HTTP {status}" + (f": {err_detail}" if err_detail else "")
-            raise SourceError(msg, status)
+            raise SourceError(client.redactor.text(msg), status)
         if isinstance(parsed, dict) and "unparsed_body" in parsed:
             raise SourceError("Malformed JSON from SciVerse", status)
         return parsed

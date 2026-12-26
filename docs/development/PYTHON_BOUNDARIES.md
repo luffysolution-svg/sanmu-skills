@@ -76,3 +76,15 @@ evidence_tools / topic_tools / benchmark_collector / si_probe / extract_si_figur
 通用检索、作者、Europe PMC、Exa、AI4Scholar、SciVerse 的年份上下限与倒序校验统一在 `_core.paper_years`，保留各命令的参数校验顺序、缺省值和上游日期格式。Serper 的批量 JSON 还校验字段类型及字段组合，复用上下限常量并保留自己的诊断。响应中论文年份的容错解析属于入站数据清洗。Europe PMC 直接使用预检生成的查询，保留 `build_query` 返回查询串和布尔值的接口。
 
 [六个命令的参数矩阵](../../tests/sanmu-paper-search/test_core.py) 覆盖低于最小值、高于最大值和逆序。断言输入错误仍为退出码 2，未发起请求也未预占输出目录。
+
+### 5. 统一 SciVerse 配置发现与脱敏
+
+`_sciverse._configured_token` 按原顺序处理 `SCIVERSE_API_KEY`、`SCIVERSE_API_TOKEN` 与本地文件，遵循 `SANMU_DISABLE_SCIVERSE_CRED_FILE`。健康检查只得到布尔值。请求准备阶段将实际选中的值交给当前客户端的 `Redactor`，避免仅从凭证文件取得的值或其 URL 编码形式出现在异常和审计中。无需更改环境或新增持久化缓存。结构化字段规范名由 `SECRET_NAMES` 派生一次。
+
+[配置测试](../../tests/sanmu-paper-search/test_sciverse.py) 使用临时目录替代用户目录、虚构标识和离线传输。测试覆盖配置顺序、显式关闭、损坏文件、布尔报告与凭证回显。旧实现在只给文件值并模拟网络错误时未遮盖回显，新实现覆盖该路径。
+
+## 后续任务与验证边界
+
+- **检索适配器**。AI4Scholar 和 SciVerse 的 `execute` 同时处理多种请求、费用和结果变换。继续拆分前应按各自模式补全输入、计费和产物夹具，分组替换；避免把 AI4Scholar 的 SSE 结果、SciVerse 文件和元数据响应强制套进相同结构。
+- **跨语言规则**。Python 与 Node 的公式结构检查均需离线独立工作，由 [一致性用例](../../tests/sanmu-doc2md/test_math.py) 保证共同语义。移除任一运行端的诊断能力或改动文档格式需要另行确认。并发复用同一 Python 客户端、动态导入检查也未纳入现有契约。
+- **校验方式**。仓库根目录分别运行 `python -B -m unittest discover -s tests/sanmu-paper-search`、`python -B -m unittest discover -s tests/sanmu-paper-reader` 和 `python -B tests/sanmu-doc2md/_selftest.py`。文档测试依赖见 CI，Windows 推荐为当前测试进程设置 `PYTHONUTF8=1` 和 `PYTHONIOENCODING=utf-8`。离线夹具不验证在线服务可用性或真实计费。

@@ -18,6 +18,7 @@ SECRET_NAMES = ("S2_API_KEY", "SEMANTIC_SCHOLAR_API_KEY", "OPENALEX_API_KEY",
                 "UNPAYWALL_EMAIL", "CROSSREF_EMAIL", "SERPER_API_KEY", "EXA_API_KEY", "OPENALEX_EMAIL", "POLITE_EMAIL",
                 "EASYSCHOLAR_SECRET_KEY", "AI4SCHOLAR_API_KEY", "SCIVERSE_API_KEY", "SCIVERSE_API_TOKEN")
 # Canonicalized names are shared by structured fields and parsed URL queries.
+SECRET_FIELDS = frozenset(re.sub(r"[^a-z]", "", name.casefold()) for name in SECRET_NAMES)
 SENSITIVE = {"apikey", "authorization", "token", "accesstoken", "email", "mailto",
              "password", "secret", "xapikey", "key", "signature", "credential",
              "xamzsignature", "xamzcredential", "xamzsecuritytoken", "secretkey"}
@@ -25,8 +26,7 @@ SENSITIVE = {"apikey", "authorization", "token", "accesstoken", "email", "mailto
 
 def _sensitive_key(value, query=False):
     normalized = re.sub(r"[^a-z]", "", str(value).casefold())
-    secret_names = {re.sub(r"[^a-z]", "", name.casefold()) for name in SECRET_NAMES}
-    return normalized in secret_names or (normalized in SENSITIVE and (normalized != "key" or query))
+    return normalized in SECRET_FIELDS or (normalized in SENSITIVE and (normalized != "key" or query))
 
 
 def now():
@@ -54,11 +54,18 @@ def paper_years(args):
 class Redactor:
     def __init__(self, env=None):
         env = os.environ if env is None else env
-        values = {variant for name in SECRET_NAMES for variant in
-                  (env.get(name, ""), env.get(name, "").strip(), re.sub(r"\s+", "", env.get(name, "")))} - {""}
-        self.values = sorted({variant for value in values for variant in
-                              (value, quote(value, safe=""), urlencode({"v": value})[2:])},
-                             key=len, reverse=True)
+        self.values = []
+        for name in SECRET_NAMES:
+            self.add_secret(env.get(name, ""))
+
+    def add_secret(self, secret):
+        """Cover a credential acquired outside the environment, including encoded echoes."""
+        if not secret:
+            return
+        values = {secret, secret.strip(), re.sub(r"\s+", "", secret)} - {""}
+        variants = {variant for value in values for variant in
+                    (value, quote(value, safe=""), urlencode({"v": value})[2:])}
+        self.values = sorted(set(self.values) | variants, key=len, reverse=True)
 
     def text(self, text):
         def redact_query(match):

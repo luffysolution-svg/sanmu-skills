@@ -6,6 +6,8 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+from urllib.error import URLError
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "skills" / "sanmu-paper-search" / "scripts"
 if str(SCRIPTS) not in sys.path:
@@ -43,6 +45,57 @@ class FakeResponse:
 
 
 class SciVerseTests(unittest.TestCase):
+    def test_doctor_and_requests_share_local_credential_precedence(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_value=Path(tmp)):
+            cred = Path(tmp) / ".sciverse" / "credentials.json"
+            cred.parent.mkdir()
+            cred.write_text('{"token": " fallback-value "}', encoding="utf-8")
+            for env, expected in (({}, "fallback-value"), ({"SCIVERSE_API_TOKEN": "env-token"}, "env-token"),
+                                  ({"SCIVERSE_API_KEY": " env-key ", "SCIVERSE_API_TOKEN": "env-token"}, "env-key"),
+                                  ({"SANMU_DISABLE_SCIVERSE_CRED_FILE": "1"}, None)):
+                with self.subTest(env=env):
+                    def opener(req, timeout):
+                        self.assertIsNotNone(expected)
+                        self.assertEqual(req.get_header("Authorization"), "Bearer " + expected)
+                        return FakeResponse({})
+
+                    client = _providers.Client(env, opener)
+                    output = io.StringIO()
+                    with contextlib.redirect_stdout(output):
+                        self.assertEqual(paper_search.main(["doctor"], client), 0)
+                    self.assertIs(json.loads(output.getvalue())["configuration"]["sciverse_api_key"], bool(expected))
+                    if expected:
+                        self.assertNotIn(expected, output.getvalue())
+                        _sciverse.request_sciverse(client, "GET", "/test")
+                    else:
+                        with self.assertRaises(_core.InputError):
+                            _sciverse.request_sciverse(client, "GET", "/test")
+            for malformed in ("[", "[]", "{}", '{"token": "  "}'):
+                cred.write_text(malformed, encoding="utf-8")
+                with self.assertRaises(_core.InputError):
+                    _sciverse.resolve_api_token(_providers.Client({}))
+
+    def test_file_only_token_and_url_encoding_are_redacted_from_audits_and_errors(self):
+        secret = "fixture/private+token"
+        encoded = "fixture%2Fprivate%2Btoken"
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_value=Path(tmp)):
+            cred = Path(tmp) / ".sciverse" / "credentials.json"
+            cred.parent.mkdir()
+            cred.write_text(json.dumps({"token": secret}), encoding="utf-8")
+
+            def offline(req, timeout):
+                raise URLError(f"echo {secret} {encoded}")
+
+            env = {}
+            client = _providers.Client(env, offline)
+            with self.assertRaises(_providers.SourceError) as error:
+                _sciverse.request_sciverse(client, "GET", "/test")
+            for detail in (str(error.exception), json.dumps(client.raw)):
+                self.assertNotIn(secret, detail)
+                self.assertNotIn(encoded, detail)
+                self.assertIn("[REDACTED]", detail)
+            self.assertEqual(env, {})
+
     def test_meta_search_papers_authors_sources_and_secret_redaction(self):
         with tempfile.TemporaryDirectory() as tmp:
             calls = []

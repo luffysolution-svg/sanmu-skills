@@ -13,7 +13,7 @@ Examples:
   paper_search.py diff /path/to/work/runs/search-01 /path/to/work/runs/merged-01 --out /path/to/work/runs/diff-01
 
 Exit codes: 0 success, 1 partial, 2 invalid input, 3 no usable source, 4 failed integrity check.
-All stdout is JSON; credentials are read exclusively from environment variables.
+All stdout is JSON. SciVerse may also use its local credentials file unless disabled.
 """
 from __future__ import annotations
 
