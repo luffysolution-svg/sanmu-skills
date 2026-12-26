@@ -93,6 +93,7 @@ def check_navigation(page, frame):
     frame.locator("#drwToggleBasket").click()
     # The response replaces both the list buttons and the detail content.
     frame.locator("#bannerText").filter(has_text="已加入收藏篮").wait_for()
+    frame.locator('[data-reader="related"]').click()
     frame.locator(".drw-rel-btn").first.click()
     frame.locator("#drwSubPapersList .paper-title button").first.click()
     assert frame.locator("#detailTitle").text_content().startswith("Single-atom")

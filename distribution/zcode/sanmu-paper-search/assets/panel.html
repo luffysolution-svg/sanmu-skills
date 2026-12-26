@@ -135,6 +135,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       --type-caption: 12px;
       --type-body: 14px;
       --type-meta: 13px;
+      --type-reading: 15px;
+      --type-display: 24px;
       --reading-max: 760px;
       --type-input: 16px;
       --type-heading: 16px;
@@ -1257,35 +1259,109 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       padding-top: 6px;
       border-top: 1px dashed var(--border-secondary);
     }
-    .detail-view {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
     .detail-sticky-bar {
       position: sticky;
       top: 0;
-      z-index: 20;
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-primary);
-      border-radius: var(--radius-md);
-      padding: 8px 10px;
+      z-index: 4;
+      background: var(--bg-primary);
+      padding-block: var(--space-2);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      gap: var(--space-3);
     }
-    .section-box {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-primary);
-      border-radius: var(--radius-md);
-      padding: 10px 12px;
+    #detailKindBadge { color: var(--text-secondary); font-size: var(--type-meta); }
+    #btnBackToList { color: var(--accent); padding: 0; background: none; min-height: var(--control); }
+    #detailTitle {
+      margin: var(--space-4) 0 var(--space-3);
+      font-size: var(--type-display);
+      font-weight: 600;
+      letter-spacing: -.025em;
+      line-height: 1.3;
+      text-wrap: pretty;
     }
-    .section-box h4 {
-      margin: 0 0 6px;
-      font-size: 12px;
+    .reader-byline {
+      display: block;
+      border: 0;
+      background: none;
+      text-align: start;
       color: var(--text-secondary);
+      line-height: 1.7;
+      cursor: pointer;
+      padding: var(--space-2) 0;
+    }
+    .reader-byline .ui-icon { vertical-align: text-bottom; }
+    .reader-byline:hover { color: var(--accent); }
+    .reader-tools { margin-block: var(--space-3) var(--space-5); }
+    .reader-tools .btn { font-size: var(--type-body); gap: var(--space-2); min-height: var(--control-lg); }
+    .reader-tools :is(#drwOpenLocalPdf, .dl-pdf-btn) {
+      padding-inline: var(--space-4);
+      border-radius: var(--radius-md);
+      color: var(--bg-primary);
+      background: var(--text-primary);
+    }
+    .reader-tools .btn:is(#drwOpenLocalPdf, .dl-pdf-btn):hover:not(:disabled) { color: var(--on-accent); background: var(--accent); }
+    #drwToggleBasket[aria-pressed=true] { color: var(--accent); }
+    .reader-index {
+      display: flex;
+      gap: var(--space-6);
+      box-shadow: inset 0 -1px var(--border-secondary);
+    }
+    .reader-index button {
+      min-height: var(--control-lg);
+      color: var(--text-secondary);
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+    }
+    .reader-index button:hover { color: var(--accent); }
+    .reader-index button[aria-pressed=true] {
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: inset 0 -2px var(--accent);
+    }
+    .reader-page { padding-block: var(--space-5); }
+    .reader-page h3 { margin: var(--space-6) 0 var(--space-2); font-size: var(--type-heading); font-weight: 600; }
+    .reader-page :is(h3:first-child, .source-row h3) { margin: 0; }
+    .reader-page h3 span, .reader-page code, .reader-doi, .record-notes label, .record-notes span {
+      font-size: var(--type-meta);
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+    .reader-text, .reader-lead { max-width: 76ch; margin: 0 0 var(--space-4); font-size: var(--type-reading); line-height: 1.8; white-space: pre-line; text-wrap: pretty; }
+    .reader-lead { color: var(--text-secondary); }
+    .reader-doi { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+    .reader-page .source-row { min-height: var(--control-lg); gap: 0 var(--space-4); }
+    .reader-page .source-row + .source-row { border-top: 1px solid var(--border-secondary); }
+    .source-row code { display: block; }
+    .source-row .extra-facts { padding-top: 0; }
+    .reader-page .btn.ext-link-btn { justify-content: start; padding: 0; background: transparent; white-space: normal; text-align: start; }
+    .reader-page .btn { font-size: var(--type-meta); }
+    .reader-page .task-group { padding-bottom: var(--space-2); }
+    .reader-page .task-items .btn { font-size: var(--type-body); }
+    .reader-page .anchor-author-btn { color: var(--accent); }
+    .relation-links { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: var(--space-3); }
+    .relation-links .btn { gap: var(--space-2); min-height: var(--control-lg); font-size: var(--type-body); }
+    .relation-links span { font-variant-numeric: tabular-nums; color: var(--accent); }
+    .record-facts { display: grid; grid-template-columns: 8em 1fr; gap: var(--space-3); }
+    .record-facts dt { color: var(--text-secondary); }
+    .record-facts dd { margin: 0; }
+    .record-notes { display: grid; gap: var(--space-3); margin-bottom: var(--space-6); }
+    .record-notes input { margin-top: var(--space-1); }
+    #drwInlineRelatedMount .inline-subrun-drawer { padding: 0; border: 0; }
+    .reader-page .section-box { background: none; padding-inline: 0; }
+    .section-box { padding: var(--space-4) 0; }
+    .section-box h4 { margin: 0 0 var(--space-2); font-size: var(--type-body); }
+    @media (max-width: 479px) {
+      .reader-index { gap: var(--space-2); justify-content: space-between; font-size: var(--type-meta); }
+      .reader-tools .btn { gap: var(--space-1); font-size: var(--type-meta); }
+      .relation-links { gap: var(--space-2); }
+      .relation-links .btn { padding: var(--space-1); flex-wrap: wrap; font-size: var(--type-meta); }
+      .record-facts { grid-template-columns: 6em 1fr; }
+    }
+    @media (pointer: coarse) {
+      .reader-page .btn, .reader-byline, #btnBackToList { min-height: var(--control-lg); }
     }
     .pre-viewer {
       font-family: var(--font-mono);
@@ -1527,6 +1603,10 @@ SOFTWARE.
     <symbol id="ui-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
     <symbol id="ui-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="19" cy="12" r="1" /> <circle cx="5" cy="12" r="1" /></symbol>
     <symbol id="ui-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol>
+    <symbol id="ui-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+    <symbol id="ui-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10" /> <path d="M7 17 17 7" /></symbol>
+    <symbol id="ui-quote" viewBox="0 0 24 24"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" /> <path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" /></symbol>
+    <symbol id="ui-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
     <symbol id="ui-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol>
     <symbol id="ui-notebook-pen" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" /> <path d="M2 6h4" /> <path d="M2 10h4" /> <path d="M2 14h4" /> <path d="M2 18h4" /> <path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" /></symbol>
     <symbol id="ui-book-open" viewBox="0 0 24 24"><path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /></symbol>
@@ -2328,13 +2408,11 @@ SOFTWARE.
     <!-- IN-PANEL FULL-WIDTH DETAIL VIEW -->
     <div id="detailViewContainer" class="detail-view hidden">
       <div class="detail-sticky-bar">
-        <button class="btn sm primary" id="btnBackToList">← 返回列表</button>
-        <span class="pill info static" id="detailKindBadge">文献详情</span>
+        <button class="btn" id="btnBackToList">返回列表</button>
+        <span id="detailKindBadge"></span>
       </div>
-      <div class="card">
-        <h3 id="detailTitle" style="margin:0; font-size:14.5px; line-height:1.45; color:var(--text-primary);"></h3>
-      </div>
-      <div id="detailBody" style="display:flex; flex-direction:column; gap:10px;"></div>
+      <h2 id="detailTitle"></h2>
+      <div id="detailBody"></div>
     </div>
   </div>
 
@@ -3375,6 +3453,7 @@ SOFTWARE.
         // Keep one return point for the list, even when following a reference inside a detail.
         const changed = !detailReturn || detailReturn.kind !== kindLabel || detailReturn.identity !== identity;
         if (!detailReturn) detailReturn = { origin: document.activeElement, scroll: window.scrollY };
+        if (changed) detailReturn.section = "read";
         detailReturn.kind = kindLabel;
         detailReturn.identity = identity;
         const focusId = document.activeElement?.id;
@@ -3390,7 +3469,7 @@ SOFTWARE.
           };
           backBtn.textContent = backLabels[state.activeTab] || "← 返回结果列表";
         }
-        document.getElementById("detailKindBadge").textContent = kindLabel;
+        document.getElementById("detailKindBadge").textContent = kindLabel === "论文详情" ? "" : kindLabel;
         document.getElementById("detailTitle").textContent = title || "详细信息";
         const bodyEl = document.getElementById("detailBody");
         bodyEl.innerHTML = bodyHtml;
@@ -3554,6 +3633,7 @@ SOFTWARE.
           if (target && scope.id !== "detailBody") revealLookup(target);
           else if (nested) {
             inspectPaper(paper);
+            document.querySelector('[data-reader="related"]')?.click();
             revealLookup(document.getElementById("drwInlineRelatedMount"));
           }
         }
@@ -3617,7 +3697,6 @@ SOFTWARE.
         const zMatch = paper.zotero_match;
         const zOnline = Boolean(state.panelData?.configStatus?.zotero_local?.online);
         const pdfUrls = paperPdfUrls(paper);
-        const fallbackPdfJson = esc(JSON.stringify(pdfUrls));
         const sciverseConfigured = Boolean(state.panelData?.configStatus?.sciverse_api_key?.configured);
         const svDocId = paper.sciverse_doc_id || paper.identifiers?.sciverse_doc?.[0] || "";
         const svSchemaId = paper.sciverse_schema_id || paper.identifiers?.sciverse_schema?.[0] || "";
@@ -3626,219 +3705,132 @@ SOFTWARE.
         const userTagsList = Array.isArray(paper.user_tags) ? paper.user_tags : [];
         const userNoteStr = paper.user_note || "";
 
-        const linksHtml = (paper.clickable_links || [])
-          .map(
-            (l) =>
-              `<button class="btn sm ext-link-btn" data-url="${esc(safeWebUrl(l.url))}">${esc(l.label)}</button>` +
-              (l.isDirectPdf || l.kind === "pdf"
-                ? ` <button class="btn sm success dl-pdf-btn exec-btn" data-url="${esc(l.url)}" data-fallbacks="${fallbackPdfJson}" data-doi="${esc(doi)}" data-title="${esc(paper.title)}" data-year="${esc(paper.year || "")}" data-key="${esc(paper.paper_key)}">下载PDF到保存位置</button>`
-                : "")
-          )
-          .join(" ");
-
-        const authorsHtml = (paper.authors || [])
-          .map((a, idx) => {
-            const aff = (a.affiliations || []).join("；");
-            const oaId = a.identifiers?.openalex?.[0] || "";
-            const s2Id = a.identifiers?.semantic_scholar?.[0] || "";
-            return `<div style="padding:6px 8px; background:var(--bg-primary); border:1px solid var(--border-primary); border-radius:6px; margin-bottom:4px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px;">
-              <div>
-                <strong>${esc(a.name)}</strong>
-                ${aff ? `<div style="font-size:11px; color:var(--text-secondary);">${esc(aff)}</div>` : ""}
-              </div>
-              <div style="display:flex; gap:4px; flex-wrap:wrap;">
-                <button class="btn sm anchor-author-btn exec-btn" data-idx="${idx}" data-prov="openalex">OpenAlex 查作品${oaId ? " (已锚定ID)" : ""}</button>
-                <button class="btn sm anchor-author-btn exec-btn" data-idx="${idx}" data-prov="semantic-scholar">S2 查作品${s2Id ? " (已锚定ID)" : ""}</button>
-              </div>
-            </div>`;
-          })
-          .join("");
-
-        const oaLocsHtml = (paper.oa_locations || [])
-          .map((loc) => {
-            const isPdf = pdfUrls.includes(safeWebUrl(loc.url, true));
-            return `<div style="font-size:11.5px; padding:5px 0; border-bottom:1px dashed var(--border-secondary); display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-              <span>来源: <strong>${esc(loc.provider || "OA")}</strong> · 类型: ${isPdf ? "PDF全文流" : loc.license_status === "open" ? "开放获取网页" : "来源页"}</span>
-              <div style="display:flex; gap:4px;">
-                <button class="btn sm ext-link-btn" data-url="${esc(loc.url)}">浏览器打开</button>
-                ${isPdf ? `<button class="btn sm success dl-pdf-btn exec-btn" data-url="${esc(loc.url)}" data-fallbacks="${fallbackPdfJson}" data-doi="${esc(doi)}" data-title="${esc(paper.title)}" data-year="${esc(paper.year || "")}" data-key="${esc(paper.paper_key)}">下载PDF</button>` : ""}
-              </div>
-            </div>`;
-          })
-          .join("");
-
-        const correctionsHtml = (paper.comment_corrections || [])
-          .map(
-            (c) =>
-              `<div class="notice error" style="margin-bottom:4px;"><span>撤稿/勘误提醒: ${esc(c.relation || c.type || "记录")} (${esc(c.id || "")})</span></div>`
-          )
-          .join("");
-
-        const zColBadge = zMatch?.collections?.length ? ` · 分类: ${zMatch.collections.join(", ")}` : "";
-        const vr = paper.venue_rank || null;
-        const vrBadgesHtml = (vr?.badges || [])
-          .map((b) => {
-            const cls = b.includes("预警") ? "err" : b.includes("🏆") || b.includes("CCF A") ? "purple" : b.includes("Q1") || b.includes("1区") ? "ok" : "info";
-            return `<span class="pill static ${cls}">${esc(b)}</span>`;
-          })
-          .join(" ");
-
-        const venueRankSectionHtml = journalStr
-          ? `<div class="section-box">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-                <h4 style="margin:0;">期刊/会议等级与分区详情 (easyScholar)</h4>
-                <button class="btn sm exec-btn" id="drwLookupVenueRank">查询/刷新该刊分区等级</button>
-              </div>
-              ${
-                vr
-                  ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;">${vrBadgesHtml}</div>
-                     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:6px; font-size:12px;">
-                       <div><strong>中科院升级版：</strong>${esc(vr.cas_up || "未收录")}${vr.cas_top ? ` <span class="pill purple static">${esc(vr.cas_top)}</span>` : ""}</div>
-                       <div><strong>JCR 分区：</strong>${esc(vr.jcr || "未收录")}</div>
-                       <div><strong>SCI 影响因子 (IF)：</strong>${esc(vr.if_str || "未收录")}${vr.if5_str ? ` (5年IF: ${esc(vr.if5_str)})` : ""}</div>
-                       <div><strong>JCI 指数：</strong>${esc(vr.jci || "未收录")}</div>
-                       ${vr.ccf ? `<div><strong>CCF 推荐等级：</strong><span class="pill purple static">CCF ${esc(vr.ccf)}</span></div>` : ""}
-                       ${vr.esi ? `<div><strong>ESI 学科：</strong>${esc(vr.esi)}</div>` : ""}
-                       ${vr.warning ? `<div><strong>中科院预警：</strong><span class="pill err static">${esc(vr.warning)}</span></div>` : ""}
-                     </div>
-                     ${vr.cas_small ? `<div style="font-size:11.5px; color:var(--text-secondary); margin-top:4px;"><strong>小类分区：</strong>${esc(vr.cas_small)}</div>` : ""}`
-                  : `<div style="font-size:12px; color:var(--text-secondary);">尚未获取「${esc(journalStr)}」的等级数据，可点击右上角「查询/刷新该刊分区等级」立即查询。</div>`
-              }
-            </div>`
-          : "";
-
+        const primaryPdf = pdfUrls[0];
+        const webSources = new Map();
+        for (const link of [...(paper.clickable_links || []), ...(paper.oa_locations || [])]) {
+          const url = safeWebUrl(link.url);
+          if (url && !webSources.has(url)) webSources.set(url, link.label || link.provider || new URL(url).hostname);
+        }
+        for (const url of pdfUrls) {
+          if (!webSources.has(url)) webSources.set(url, new URL(url).hostname);
+        }
+        const download = (url, text) => `<button class="btn dl-pdf-btn exec-btn" data-url="${esc(url)}">${icon("download")}${text}</button>`;
+        const sources = [...webSources].map(([url, label]) => `
+          <div class="source-row">
+            <button class="btn ext-link-btn" data-url="${esc(url)}" title="${esc(url)}">${esc(label)} ${icon("arrow-up-right")}</button>
+            ${pdfUrls.includes(url) ? download(url, "下载 PDF") : ""}
+          </div>`).join("");
+        const authors = paper.authors || [];
+        const vr = paper.venue_rank || {};
+        const details = [
+          ["期刊", journalStr], ["发表年份", paper.year], ["被引次数", paper.citation_count],
+          ["参考文献", paper.reference_count], ["FWCI", paper.fwci],
+          ["中科院分区", vr.cas_up], ["TOP", vr.cas_top], ["小类分区", vr.cas_small],
+          ["JCR 分区", vr.jcr], ["影响因子", vr.if_str ?? vr.if], ["五年影响因子", vr.if5_str],
+          ["JCI 指数", vr.jci], ["CCF 推荐", vr.ccf], ["ESI 学科", vr.esi], ["期刊预警", vr.warning],
+          ["其他标注", !vr.cas_up && vr.badges?.join("　")],
+          ["数据源", [...new Set((paper.provenance || []).map(pr => pr.provider))].join("，")],
+          ["Zotero", zMatch?.matched ? [zMatch.itemKey, ...(zMatch.collections || [])].join("，") : zOnline ? "未收录" : "未连接"]
+        ];
+        const notes = `
+          <section class="record-notes">
+            <h3>标签与批注</h3>
+            <label>课题标签<input type="text" id="drwUserTagsInput" value="${esc(userTagsList.join(", "))}" placeholder="多个标签用逗号分隔"></label>
+            <label>批注<input type="text" id="drwUserNoteInput" value="${esc(userNoteStr)}" placeholder="按 Enter 或离开输入框保存"></label>
+            <div class="source-row"><span>存入 Zotero 时同步标签和笔记</span><button class="btn exec-btn" id="drwSaveNoteTagsBtn">保存批注</button></div>
+          </section>`;
+        const relations = [
+          ["references", "参考文献", paper.reference_count],
+          ["citations", "施引文献", paper.citation_count],
+          ["recommendations", "相似论文", null]
+        ];
+        const fileActions = `
+          ${!paper.local_pdf_path && doi ? '<button class="btn exec-btn" id="drwTryDoiPdf">通过 DOI 下载</button>' : ""}
+          <button class="btn exec-btn" id="drwClaimBrowserPdf" title="在下载目录匹配论文并归档">导入已下载 PDF</button>
+          ${seedId ? '<button class="btn exec-btn" id="drwResolveOa">查找开放全文</button>' : ""}
+          ${canFetchEpmcSuppl ? '<button class="btn exec-btn" id="drwFetchEpmcAll">下载补充材料 SI</button>' : ""}`;
+        const libraryActions = zMatch?.matched ? `<button class="btn" id="drwOpenZoteroItem">在 Zotero 打开</button>
+          ${canUndoZoteroImport(paper) ? '<button class="btn danger exec-btn" id="drwUndoZoteroItem">撤销 Zotero 导入</button>' : ""}`
+          : zOnline ? `<button class="btn exec-btn" id="drwSaveToZotero">存入 Zotero${paper.local_pdf_path ? "（含 PDF）" : ""}</button>` : "";
+        const analysisActions = `
+          <button class="btn" id="drwJumpToDoc2md">转为 Markdown</button>
+          ${hasDeepReadFiles(paper) ? `<button class="btn deep-read-handoff-btn" id="drwDeepReadHandoff" data-paper-key="${esc(paper.paper_key)}">精读与复现评估</button>` : ""}
+          <button class="btn" id="drwSendPaperChat">发送到对话分析</button>`;
+        const svActions = `
+          ${svDocId || sciverseConfigured ? '<button class="btn exec-btn" id="drwFetchSciverseContent">获取原文与配图</button>' : ""}
+          ${svSchemaId || sciverseConfigured ? '<button class="btn exec-btn" id="drwFetchSciverseMaterials">提取复现材料包</button>' : ""}`;
+        const savedFiles = [
+          ["PDF", paper.local_pdf_path, ""],
+          ["解析稿", paper.doc2md_out_dir, '<button class="btn" id="drwOpenDoc2mdMd">打开解析稿</button><button class="btn" id="drwOpenDoc2mdDir">打开目录</button>'],
+          ["补充材料", paper.epmc_saved_dir, ""],
+          ["SciVerse", paper.sciverse_saved_dir, '<button class="btn" id="drwOpenSciverseDir">打开目录</button>']
+        ].filter(([, path]) => path).map(([kind, path, buttons]) =>
+          `<div class="source-row"><div>${kind}<code>${esc(path)}</code></div><div class="task-items">${buttons}</div></div>`).join("");
+        const abstract = String(paper.abstract || "").trim();
+        const pages = [["read", "摘要"], ["related", "引文与作者"], ["files", "全文与解析"], ["record", "题录与批注"]];
         const html = `
-          ${correctionsHtml}
-          <div class="section-box">
-            <h4>核心出版信息</h4>
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap:6px; font-size:12px;">
-              <div><strong>发表年份：</strong>${esc(paper.year ?? "未知")}</div>
-              <div><strong>期刊/来源：</strong>${esc(journalStr || "未标注")} ${vrBadgesHtml}</div>
-              <div><strong>被引次数：</strong><span class="pill info static">${esc(paper.citation_count ?? "未统计")}</span></div>
-              <div><strong>参考文献数：</strong><span class="pill static">${esc(paper.reference_count ?? "未统计")}</span></div>
-              <div><strong>DOI：</strong>${doi ? `<code>${esc(doi)}</code> <button class="btn sm" id="drwCopyDoiBtn" style="padding:1px 6px; font-size:10.5px;">复制</button>` : "无"}</div>
-              <div><strong>Zotero本地库：</strong>${zMatch?.matched ? `<span class="pill ok static">已收录 (${esc(zMatch.itemKey)})${esc(zColBadge)}</span>` : `<span class="pill static">未收录</span>`}</div>
-            </div>
+          <div class="paper-meta">${paperFacts(paper)}${paperNotices(paper)}</div>
+          ${(paper.comment_corrections || []).map(c => `<p class="paper-warning">${esc(c.relation || c.type || "勘误")} ${esc(c.id || "")}</p>`).join("")}
+          ${authors.length ? `<button class="reader-byline" id="readerAuthors">${paperByline(paper)} ${icon("chevron-right")}</button>` : ""}
+          <div class="reader-tools task-items">
+            ${paper.local_pdf_path ? `<button class="btn" id="drwOpenLocalPdf">${icon("book-open")}打开 PDF</button>`
+              : primaryPdf ? download(primaryPdf, "下载 PDF") : ""}
+            <button class="btn" id="drwToggleBasket" aria-pressed="${Boolean(paper.in_basket)}">${icon("bookmark")}${paper.in_basket ? "已收藏" : "收藏"}</button>
+            <button class="btn" id="drwCopySingleCite" title="GB/T 7714">${icon("quote")}复制引用</button>
           </div>
-
-          ${venueRankSectionHtml}
-
-          <div class="section-box">
-            <h4>直达链接、Zotero 联动与全文/SI 下载</h4>
-            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-              ${linksHtml || '<span style="color:var(--text-secondary);">暂无直达外链</span>'}
-              ${!paper.local_pdf_path && doi ? `<button class="btn sm success exec-btn" id="drwTryDoiPdf" title="自动通过 Unpaywall、AI4Scholar S2 与出版商 PDF 规则解析下载全文">尝试下载PDF (DOI智能解析)</button>` : ""}
-              <button class="btn sm success exec-btn" id="drwClaimBrowserPdf" title="自动扫描本机 Downloads 目录最近下载的 PDF，校验首屏 DOI/标题后重命名归档到保存目录">导入已下载 PDF</button>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:6px; padding-top:8px; border-top:1px dashed var(--border-primary);">
-              <button class="btn sm ${paper.in_basket ? "success" : "primary"}" id="drwToggleBasket">${paper.in_basket ? "已在收藏篮 (点击移出)" : "加入收藏篮"}</button>
-              <button class="btn sm primary" id="drwJumpToDoc2md" title="将该文献带入「文档解析」工作台，一键转换为保留 LaTeX 公式与高清原图的 Obsidian Markdown 知识库">转 Markdown 知识库</button>
-              ${paper.doc2md_out_dir ? `<button class="btn sm success" id="drwOpenDoc2mdDir" title="打开已解析的 Markdown 知识库目录">打开已解析 Markdown</button>` : ""}
-              ${hasDeepReadFiles(paper) ? `<button class="btn sm primary deep-read-handoff-btn" id="drwDeepReadHandoff" data-paper-key="${esc(paper.paper_key)}" title="调用 /sanmu-paper-reader 对已落盘 PDF/解析稿与 SI 执行双模图文精读和实验复现充分性探针">启动三木精读 / 复现评估</button>` : ""}
-              <button class="btn sm" id="drwCopySingleCite" title="复制该篇文献的 GB/T 7714 标准参考文献格式">复制单篇引用</button>
-              ${
-                zMatch?.matched
-                  ? `<button class="btn sm success" id="drwOpenZoteroItem">在 Zotero 桌面端定位打开 (${esc(zMatch.itemKey)})</button>
-                     ${zMatch?.createdByPlugin === true ? '<button class="btn sm danger exec-btn" id="drwUndoZoteroItem" title="撤销由本插件创建的导入条目">撤销Zotero导入</button>' : ""}`
-                  : zOnline
-                    ? `<button class="btn sm primary exec-btn" id="drwSaveToZotero">一键存入本机 Zotero${paper.local_pdf_path ? " (含本地PDF)" : ""}</button>`
-                    : ""
-              }
-              ${!paper.abstract ? `<button class="btn sm primary exec-btn" id="drwEnrichAbstract">跨源补全完整摘要与题录</button>` : ""}
-              ${seedId ? `<button class="btn sm exec-btn" id="drwResolveOa">查找免费 OA 全文 (+Unpaywall)</button>` : ""}
-              ${canFetchEpmcSuppl ? `<button class="btn sm success exec-btn" id="drwFetchEpmcAll">下载 SI 补充材料包 (EPMC)</button>` : ""}
-              ${(svDocId || sciverseConfigured) ? `<button class="btn sm primary exec-btn" id="drwFetchSciverseContent" title="通过 SciVerse 读取该论文原文 Markdown 切片并自动提取下载正文高清原图">读取 SciVerse 原文切片与原图</button>` : ""}
-              ${(svSchemaId || sciverseConfigured) ? `<button class="btn sm primary exec-btn" id="drwFetchSciverseMaterials" title="通过 SciVerse Paper Schema 提取该论文的研究问题、核心贡献、实验设置、内部关系与证据材料包">提取 Paper Schema 复现材料包</button>` : ""}
-              <button class="btn sm primary" id="drwSendPaperChat">发送给对话 AI 精读分析</button>
-            </div>
-            ${oaLocsHtml ? `<div style="margin-top:8px;"><strong>已发现的全文/来源位置：</strong>${oaLocsHtml}</div>` : ""}
-            ${paper.local_pdf_path ? `<div class="notice success" style="margin-top:8px;"><span>已下载本地 PDF：<code>${esc(paper.local_pdf_path)}</code></span><button class="btn sm primary" id="drwOpenLocalPdf">打开 PDF</button></div>` : ""}
-            ${paper.doc2md_out_dir ? `<div class="notice success" style="margin-top:6px;"><span>已解析为 Markdown 知识库：<code>${esc(paper.doc2md_out_dir)}</code></span><button class="btn sm primary" id="drwOpenDoc2mdMd">打开解析稿</button></div>` : ""}
-            ${paper.epmc_saved_dir ? `<div class="notice success" style="margin-top:6px;"><span>已下载 SI 补充材料目录：<code>${esc(paper.epmc_saved_dir)}</code></span></div>` : ""}
-            ${paper.sciverse_saved_dir ? `<div class="notice success" style="margin-top:6px;"><span>已保存 SciVerse 原文切片/原图/材料包目录：<code>${esc(paper.sciverse_saved_dir)}</code></span><button class="btn sm primary" id="drwOpenSciverseDir">打开目录</button></div>` : ""}
-          </div>
-
-          <div id="drwInlineSciverseMount"></div>
-
-          ${svSchema ? `
-          <div class="section-box">
-            <h4>SciVerse Paper Schema 结构化论文剖析 (<code>${esc(svSchema.schema_id || svSchemaId)}</code>)</h4>
-            <div style="font-size:12px; line-height:1.6; display:flex; flex-direction:column; gap:5px;">
-              ${svSchema.research_problem ? `<div><strong>研究问题 (Problem)：</strong>${esc(svSchema.research_problem)}</div>` : ""}
-              ${svSchema.central_contribution ? `<div><strong>核心贡献 (Contribution)：</strong>${esc(svSchema.central_contribution)}</div>` : ""}
-              ${svSchema.headline_result ? `<div><strong>主要实验结论 (Headline Result)：</strong>${esc(svSchema.headline_result)}</div>` : ""}
-              ${svSchema.document_thesis ? `<div><strong>核心论点 (Thesis)：</strong>${esc(svSchema.document_thesis)}</div>` : ""}
-              <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:2px;">
-                ${svSchema.has_code ? `<span class="pill ok static">含开源代码</span>` : ""}
-                ${svSchema.has_data ? `<span class="pill ok static">含关联数据集</span>` : ""}
-                ${(svSchema.tasks || []).slice(0, 6).map((t) => `<span class="pill info static">任务: ${esc(t)}</span>`).join("")}
-              </div>
-            </div>
-          </div>` : ""}
-
-          ${svChunks.length > 0 ? `
-          <div class="section-box">
-            <h4>SciVerse 命中的原文证据片段 (${svChunks.length} 段 · 点击按钮可直接展开前后原文上下文与配图)</h4>
-            <div style="display:flex; flex-direction:column; gap:6px;">
-              ${svChunks
-                .map(
-                  (ck, cIdx) => `
-                  <div style="padding:8px 10px; background:var(--bg-primary); border:1px solid var(--border-primary); border-left:3px solid var(--accent); border-radius:6px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px; font-size:11px; color:var(--text-secondary);">
-                      <span>片段 #${cIdx + 1} · 字符偏移: <code>${esc(ck.offset ?? 0)}</code>${ck.page_no !== null && ck.page_no !== undefined ? ` · 页码: p.${esc(ck.page_no)}` : ""}${ck.score !== null && ck.score !== undefined ? ` · 相关性: ${esc(ck.score)}` : ""}</span>
-                      <button type="button" class="btn sm primary drw-read-chunk-btn exec-btn" data-doc-id="${esc(ck.doc_id || svDocId)}" data-offset="${Math.max(0, Number(ck.offset || 0) - 300)}">展开此处前后原文与配图</button>
-                    </div>
-                    <div style="font-size:12px; line-height:1.6; white-space:pre-wrap;">${esc(ck.chunk || "")}</div>
-                  </div>`
-                )
-                .join("")}
-            </div>
-          </div>` : ""}
-
-          <div class="section-box">
-            <h4>课题标签与 随手批注（失焦或回车即保存，存入 Zotero 时自动同步为标签与子笔记）</h4>
-            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-              <input type="text" id="drwUserTagsInput" value="${esc(userTagsList.join(", "))}" placeholder="课题标签（逗号分隔，如: 单原子Ni, 光催化析氢, 基准对比）" style="flex:1; min-width:160px;" />
-              <input type="text" id="drwUserNoteInput" value="${esc(userNoteStr)}" placeholder="一句话随手批注（如: 含 XPS Ni 2p 分峰拟合参数与 AQY 波长依赖表）" style="flex:2; min-width:200px;" />
-              <button type="button" class="btn sm primary exec-btn" id="drwSaveNoteTagsBtn">保存批注</button>
-            </div>
-          </div>
-
-          ${seedId ? `
-          <div class="section-box">
-            <h4>引文网络追踪（点击即在本页原位展开，不会丢失当前检索结果列表）</h4>
-            <div style="display:flex; flex-wrap:wrap; gap:6px;">
-              <button class="btn sm primary drw-rel-btn exec-btn" data-rel="references">查它引用的参考文献 (References)</button>
-              <button class="btn sm primary drw-rel-btn exec-btn" data-rel="citations">查引用它的后续研究 (Cited By)</button>
-              <button class="btn sm drw-rel-btn exec-btn" data-rel="recommendations">查相似推荐论文 (Recommendations)</button>
-            </div>
+          <nav class="reader-index" aria-label="论文内容">
+            ${pages.map(([key, label]) => `<button data-reader="${key}" aria-controls="reader-${key}">${label}</button>`).join("")}
+          </nav>
+          <section class="reader-page" id="reader-read">
+            ${tldrStr ? `<p class="reader-lead"><strong>要点</strong> ${esc(tldrStr)}</p>` : ""}
+            ${abstract ? `<p class="reader-text" dir="auto">${esc(abstract)}</p>`
+              : `<div class="source-row"><span>当前来源没有提供摘要。</span><button class="btn exec-btn" id="drwEnrichAbstract">从其他来源补全</button></div>`}
+            ${doi ? `<div class="reader-doi"><span>DOI　${esc(doi)}</span><button class="btn sm" id="drwCopyDoiBtn">${icon("copy")}复制 DOI</button></div>` : ""}
+          </section>
+          <section class="reader-page" id="reader-related">
+            ${seedId ? `<div class="relation-links" data-lookup-anchor>
+              ${relations.map(([rel, label, count]) => `<button class="btn drw-rel-btn exec-btn" data-rel="${rel}">${label}
+                ${count != null ? `<span>${esc(count)}</span>` : icon("arrow-up-right")}</button>`).join("")}
+            </div>` : ""}
             <div id="drwInlineRelatedMount"></div>
-          </div>` : `<div id="drwInlineRelatedMount"></div>`}
-
-          ${tldrStr ? `
-          <div class="section-box">
-            <h4>一句话智能要点 (TLDR)</h4>
-            <div style="font-size:12.5px; color:var(--text-primary); background:var(--accent-soft); padding:8px 10px; border-radius:6px;">
-              ${esc(tldrStr)}
+            ${authors.length ? `<h3>作者与代表作 <span>${authors.length}</span></h3>
+              ${authors.map((a, i) => `
+                <div class="source-row" data-lookup-anchor>
+                  <div><strong>${esc(a.name)}</strong><div class="extra-facts">${esc((a.affiliations || []).join("；"))}</div></div>
+                  <div class="task-items">
+                    ${[["openalex","OpenAlex"], ["semantic-scholar","Semantic Scholar"]].map(([provider, label]) => {
+                      const id = a.identifiers?.[provider.replace("-", "_")]?.[0];
+                      return `<button class="btn anchor-author-btn exec-btn" data-idx="${i}" data-prov="${provider}" title="${esc(id || "按姓名检索")}" aria-label="用 ${label} 查找 ${esc(a.name)} 的代表作">${label}</button>`;
+                    }).join("")}
+                  </div>
+                </div>`).join("")}` : "<p>未提供作者信息。</p>"}
+          </section>
+          <section class="reader-page" id="reader-files">
+            ${actionGroup("获取全文", fileActions)}
+            ${actionGroup("Zotero", libraryActions)}
+            ${actionGroup("解析与精读", analysisActions)}
+            ${actionGroup("SciVerse", svActions)}
+            <div id="drwInlineSciverseMount"></div>
+            ${savedFiles ? `<h3>本地文件</h3>${savedFiles}` : ""}
+            ${sources ? `<h3>原文来源</h3>${sources}` : ""}
+            ${svSchema ? `<h3>Paper Schema <span>${esc(svSchema.schema_id || svSchemaId)}</span></h3>
+              ${[["研究问题", svSchema.research_problem], ["核心贡献", svSchema.central_contribution], ["实验结论", svSchema.headline_result],
+                ["核心论点", svSchema.document_thesis]].filter(([, value]) => value).map(([label, value]) => `<p><strong>${label}</strong>　${esc(value)}</p>`).join("")}
+              ${esc([svSchema.has_code && "含开源代码", svSchema.has_data && "含关联数据集", ...(svSchema.tasks || [])].filter(Boolean).join("，"))}` : ""}
+            ${svChunks.length ? `<h3>原文证据 <span>${svChunks.length} 段</span></h3>` : ""}
+            ${svChunks.map(ck => `<div class="source-row">
+              <span>偏移 ${esc(ck.offset ?? 0)}${ck.page_no != null ? `　页码 ${esc(ck.page_no)}` : ""}${ck.score != null ? `　相关性 ${esc(ck.score)}` : ""}</span>
+              <button class="btn drw-read-chunk-btn exec-btn" data-doc-id="${esc(ck.doc_id || svDocId)}" data-offset="${Math.max(0, Number(ck.offset || 0) - 300)}">查看上下文与配图</button>
+            </div><p class="reader-text">${esc(ck.chunk || "")}</p>`).join("")}
+          </section>
+          <section class="reader-page" id="reader-record">
+            ${notes}
+            <div class="source-row">
+              <h3>出版信息</h3>
+              ${journalStr ? '<button class="btn exec-btn" id="drwLookupVenueRank">查询或更新分区</button>' : ""}
             </div>
-          </div>` : ""}
-
-          <div class="section-box">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <h4 style="margin:0;">论文完整摘要 (Abstract)</h4>
-              ${!paper.abstract ? `<button class="btn sm primary exec-btn" id="drwEnrichAbstract2">一键跨源补全摘要</button>` : ""}
-            </div>
-            <div style="font-size:12.5px; line-height:1.65; white-space:pre-wrap; background:var(--bg-primary); padding:10px; border-radius:6px; border:1px solid var(--border-primary);">
-              ${paper.abstract ? esc(paper.abstract) : '<span style="color:var(--text-secondary);">当前来源未返回摘要。可点击右上角「一键跨源补全摘要」自动从 OpenAlex / Semantic Scholar / Europe PMC 补齐。</span>'}
-            </div>
-          </div>
-
-          <div class="section-box">
-            <h4>作者列表与一键查代表作 (${(paper.authors || []).length} 人)</h4>
-            <div style="max-height:240px; overflow-y:auto;">
-              ${authorsHtml || "未返回作者列表"}
-            </div>
-          </div>
+            <dl class="record-facts">${details.filter(([, v]) => v || v === 0).map(([k,v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+          </section>
         `;
 
         openDetailView("论文详情", paper.title || "Untitled Paper", html, (container) => {
@@ -3846,26 +3838,38 @@ SOFTWARE.
           const mount = container.querySelector("#drwInlineRelatedMount");
           const stillReading = () => detailReturn && mount === container.querySelector("#drwInlineRelatedMount");
           const refreshDetail = (updated) => { if (stillReading()) inspectPaper(updated); };
+          const changeSection = (next, focus = false) => {
+            if (detailReturn.section !== next) stopLookup();
+            detailReturn.section = next;
+            for (const btn of container.querySelectorAll("[data-reader]")) {
+              const current = btn.dataset.reader === next;
+              btn.setAttribute("aria-pressed", String(current));
+              container.querySelector("#" + btn.getAttribute("aria-controls")).classList.toggle("hidden", !current);
+              if (current && focus) btn.focus({ preventScroll: true });
+            }
+          };
+          changeSection(detailReturn.section || "read");
+          container.querySelectorAll("[data-reader]").forEach(btn => {
+            btn.addEventListener("click", () => changeSection(btn.dataset.reader));
+          });
+          container.querySelector("#readerAuthors")?.addEventListener("click", () => changeSection("related", true));
           container.querySelectorAll(".ext-link-btn").forEach((btn) => {
             onAction(btn, "click", async () => openExternalUrl(btn.dataset.url));
           });
           container.querySelectorAll(".dl-pdf-btn").forEach((btn) => {
             onAction(btn, "click", async () => {
               const saveDir = getChosenSaveDir();
-              let fallbackUrls = [];
-              try {
-                fallbackUrls = JSON.parse(btn.dataset.fallbacks || "[]");
-              } catch {}
+              const fallbackUrls = pdfUrls.filter(url => url !== btn.dataset.url);
               const res = await callTool(
                 "resolve_oa_and_pdf",
                 {
                   action: "download_pdf",
                   pdfUrl: btn.dataset.url,
                   fallbackUrls,
-                  doi: btn.dataset.doi || undefined,
-                  title: btn.dataset.title || undefined,
-                  year: btn.dataset.year || undefined,
-                  paperKey: btn.dataset.key || undefined,
+                  doi: doi || undefined,
+                  title: paper.title || undefined,
+                  year: paper.year || undefined,
+                  paperKey: paper.paper_key || undefined,
                   saveDir
                 },
                 `正在下载 PDF（支持自动回退备选 OA 源）并保存到 ${saveDir} ...`,
@@ -3956,32 +3960,9 @@ SOFTWARE.
           onAction(container.querySelector("#drwDeepReadHandoff"), "click", async () => {
             await triggerDeepReadHandoff(findUpdatedPaper(paper.paper_key, paper));
           });
-          const saveDetailNoteAndTags = async (triggerBtn = null) => {
-            const tagsRaw = container.querySelector("#drwUserTagsInput")?.value || "";
-            const noteRaw = container.querySelector("#drwUserNoteInput")?.value || "";
-            const nextTags = tagsRaw
-              .split(/[,，;；]+/)
-              .map((s) => s.trim())
-              .filter(Boolean);
-            const nextNote = noteRaw.trim();
-            await callTool(
-              "manage_basket",
-              {
-                action: "update_evidence",
-                paperKey: paper.paper_key,
-                user_tags: nextTags,
-                user_note: nextNote
-              },
-              "正在保存课题标签与随手批注...",
-              triggerBtn
-            );
-            paper.user_tags = nextTags;
-            paper.user_note = nextNote;
-            showBanner("已保存课题标签与随手批注（存入 Zotero 时将自动同步为标签与子笔记）", "success");
-          };
-          onAction(container.querySelector("#drwSaveNoteTagsBtn"), "click", async (e) => {
-            await saveDetailNoteAndTags(e.currentTarget);
-          });
+          const saveDetailNoteAndTags = () => savePaperNotes(paper,
+            container.querySelector("#drwUserTagsInput"), container.querySelector("#drwUserNoteInput"));
+          onAction(container.querySelector("#drwSaveNoteTagsBtn"), "click", saveDetailNoteAndTags);
           for (const inputId of ["#drwUserTagsInput", "#drwUserNoteInput"]) {
             const inp = container.querySelector(inputId);
             if (inp) {
@@ -4021,8 +4002,8 @@ SOFTWARE.
               refreshDetail(findUpdatedPaper(paper.paper_key, paper));
             }
           });
-          container.querySelectorAll("#drwEnrichAbstract, #drwEnrichAbstract2").forEach((btn) => {
-            onAction(btn, "click", async () => {
+          onAction(container.querySelector("#drwEnrichAbstract"), "click", async (event) => {
+              const btn = event.currentTarget;
               state.collapsedAbstracts.delete(paper.paper_key);
               state.expandedAbstracts.add(paper.paper_key);
               const res = await callTool(
@@ -4037,7 +4018,6 @@ SOFTWARE.
                 showBanner("已更新题录（公开源暂未收录该文摘要文本）", "warn");
               }
               refreshDetail(findUpdatedPaper(paper.paper_key, paper));
-            });
           });
           onAction(container.querySelector("#drwOpenLocalPdf"), "click", async () => {
             if (paper.local_pdf_path) await openLocalPathInSystem(paper.local_pdf_path, "local");
@@ -4231,20 +4211,16 @@ SOFTWARE.
             if (!mountEl || !subBundle) return;
             const subPapers = subBundle.papers || [];
             mountEl.innerHTML = `
-              <div class="inline-subrun-drawer" style="margin-top:10px;">
+              <div class="inline-subrun-drawer">
                 <div class="inline-subrun-header">
-                  <div>
-                    <strong style="color:var(--accent); font-size:12.5px;">${esc(labelTitle)}（共 ${subPapers.length} 篇）</strong>
-                    <span style="font-size:11px; color:var(--text-secondary); margin-left:6px;">已自动汇入关系图谱，原检索结果列表保持不变</span>
-                  </div>
-                  <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                    <button class="btn sm" id="drwSubJumpGraph">在图谱中查看</button>
-                    <button class="btn sm primary" id="drwSubPromoteMain">设为独立主结果页</button>
+                  <strong>${esc(labelTitle)}（${subPapers.length} 篇）</strong>
+                  <div class="task-items">
+                    <button class="btn" id="drwSubJumpGraph">查看图谱</button>
+                    <button class="btn" id="drwSubPromoteMain">在结果页打开</button>
                   </div>
                 </div>
-                ${subPapers.length > 0 ? `<div class="paper-list" id="drwSubPapersList">${subPapers.map((p) => renderPaperCardHtml(p)).join("")}</div>` : `<div style="font-size:12px; color:var(--text-secondary);">未检索到对应关联文献条目。</div>`}
-              </div>
-            `;
+                ${subPapers.length ? `<div class="paper-list" id="drwSubPapersList" data-origin-run="${esc(subBundle.runId)}">${subPapers.map(p => renderPaperCardHtml(p, true)).join("")}</div>` : "没有找到相关文献。"}
+              </div>`;
             const subListEl = mountEl.querySelector("#drwSubPapersList");
             if (subListEl) bindPaperListEvents(subListEl, subPapers);
             mountEl.querySelector("#drwSubJumpGraph")?.addEventListener("click", () => {
@@ -5006,6 +4982,30 @@ SOFTWARE.
         `;
       }
 
+      async function savePaperNotes(p, tagsEl, noteEl) {
+        const pk = p.paper_key;
+        const nextTags = (tagsEl ? tagsEl.value : (p.user_tags || []).join(","))
+          .split(/[,，;；]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const nextNote = noteEl ? noteEl.value.trim() : (p.user_note || "");
+        const signature = JSON.stringify([nextTags, nextNote]);
+        if (savingDrafts.get(pk)?.signature === signature || (!savingDrafts.has(pk)
+          && signature === JSON.stringify([p.user_tags || [], p.user_note || ""]))) return;
+        const submission = { signature };
+        savingDrafts.set(pk, submission);
+        try {
+          await callTool("manage_basket", {
+            action: "update_evidence", paperKey: pk, user_tags: nextTags, user_note: nextNote
+          }, "正在保存课题标签与批注…");
+          p.user_tags = nextTags;
+          p.user_note = nextNote;
+        } finally {
+          if (savingDrafts.get(pk) === submission) savingDrafts.delete(pk);
+        }
+        showBanner("已保存标签与批注", "success");
+      }
+
       function bindPaperListEvents(container, papersList) {
         if (!container) return;
         const paperMap = new Map((papersList || []).map((p) => [p.paper_key, p]));
@@ -5294,26 +5294,7 @@ SOFTWARE.
           if (!p) return;
           const tagsEl = barEl.querySelector(".inline-tags-input");
           const noteEl = barEl.querySelector(".inline-note-input");
-          const nextTags = (tagsEl ? tagsEl.value : (p.user_tags || []).join(","))
-            .split(/[,，;；]+/)
-            .map((s) => s.trim())
-            .filter(Boolean);
-          const nextNote = noteEl ? noteEl.value.trim() : (p.user_note || "");
-          const signature = JSON.stringify([nextTags, nextNote]);
-          if (savingDrafts.get(pk)?.signature === signature || (!savingDrafts.has(pk)
-            && signature === JSON.stringify([p.user_tags || [], p.user_note || ""]))) return;
-          const submission = { signature };
-          savingDrafts.set(pk, submission);
-          try {
-            await callTool("manage_basket", {
-              action: "update_evidence", paperKey: pk, user_tags: nextTags, user_note: nextNote
-            }, "正在保存课题标签与批注…");
-            p.user_tags = nextTags;
-            p.user_note = nextNote;
-          } finally {
-            if (savingDrafts.get(pk) === submission) savingDrafts.delete(pk);
-          }
-          showBanner("已保存课题标签与随手批注（存入 Zotero 时将自动同步为标签与子笔记）", "success");
+          await savePaperNotes(p, tagsEl, noteEl);
         };
         container.querySelectorAll(".inline-note-tags-bar").forEach((barEl) => {
           const pk = barEl.dataset.paperKey;

@@ -1,0 +1,119 @@
+"""Offline acceptance of a populated sidebar. Use only synthetic bibliographic and configuration data."""
+import argparse
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+from check_layout import HOST, PANEL, ROOT
+
+
+RICH = """
+const lead = papers[0];
+const file = "https://example.org/primary.pdf";
+Object.assign(lead, {
+  index: 1, year: 2024, venue: "Nature Communications",
+  title: "Designing carbon dot nanoreactors for alcohol oxidation coupled with hydrogen evolution",
+  citation_count: 101, reference_count: 91, identifiers: {doi: ["10.1234/sample.0"]},
+  authors: ["Qitao Chen", "Baodong Ma", "Yanhong Li", "Yunjie Zhou", "Hui Huang",
+    "E. King", "T. Chen", "Morgan Yu", "Lin Zhou", "J. Qi"].map((name, i) =>
+      ({name, affiliations:["Institute of Molecular Science"], identifiers:{openalex:["A" + (i+1)]}})),
+  abstract: "The selective oxidation of alcohols and the production of hydrogen can take place in the same reactor. " +
+    "We examine how the distance between active sites changes the transfer of charge across a carbon interface. " +
+    "Optical measurements and isotope tracing distinguish reactions at the particle surface from those in solution. " +
+    "Under visible light, the two pathways are coupled through the movement of electrons. " +
+    "These observations suggest a design principle for the simultaneous formation of useful oxidation products and hydrogen.",
+  provenance: [{provider:"OpenAlex"}],
+  venue_rank: {badges:["🏆 综合性期刊1区 TOP", "JCR Q1", "IF 18.1"], cas_up:"综合性期刊1区", cas_top:"综合性期刊TOP",
+    if:18.1, if_str:"18.1", if5_str:"18.9", jcr:"Q1", jci:"3.47", esi:"多学科", is_top_tier:true},
+  primary_pdf_url: file,
+  clickable_links: [{label:"DOI",url:"https://doi.org/10.1234/sample.0"}, {label:"OpenAlex",url:"https://example.org/article"},
+    {label:"Nature",url:file,kind:"pdf"}, {label:"PMC",url:"https://example.org/2.pdf",isDirectPdf:true}],
+  oa_locations:[{provider:"Nature",url:file}, {provider:"DOAJ",url:"https://example.org/open"}]
+});
+Object.assign(papers[1], {year:2023, citation_count:62, index:2, authors:lead.authors.slice(2,5), abstract:lead.abstract.slice(100,343)});
+papers[2].index = 3;
+data.activeRun.run.humanSummary = {title:"CdS photocatalytic hydrogen evolution", subtitle:"OpenAlex / Crossref"};
+data.activeRun.run.source_status = {OpenAlex:{status:"ok",fetched:3}, Crossref:{status:"ok",fetched:2}};
+data.recentRuns = data.runNavHistory = [
+  {runId:"older", humanTitle:"检索：Photocatalysis under visible light", count:12},
+  {runId:"example", humanTitle:data.activeRun.run.humanSummary.title, count:3}
+];
+for (const k of ["sciverse_api_key","easyscholar_secret_key","ai4scholar_api_key","serper_api_key","exa_api_key"])
+  data.configStatus[k]={configured:true,source:"env"};
+"""
+
+
+def capture(page, frame, out, name):
+    page.mouse.move(0, 0)
+    frame.locator("body").evaluate("""b => Promise.allSettled(b.getAnimations({subtree:true})
+      .filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished))""")
+    assert frame.locator("body").evaluate("() => document.documentElement.scrollWidth <= innerWidth"), name
+    page.screenshot(path=out / f"{name}.png", animations="disabled")
+
+
+def exercise(page, frame, out, width, baseline):
+    def shot(view):
+        capture(page, frame, out, f"{view}-{width}")
+
+    page.set_viewport_size({"width":width, "height":820})
+    frame.locator("[data-tab=results]").click()
+    shot("results")
+    item = frame.locator("#mainPapersList > .paper-card").first
+    item.locator('.more-actions summary, [data-paper-tool="actions"]').first.click()
+    shot("actions")
+    item.locator(".paper-title button").first.click()
+    shot("read")
+    if not baseline:
+        for view in ["related", "files", "record"]:
+            frame.locator(f'[data-reader="{view}"]').click()
+            shot(view)
+    frame.locator("#btnBackToList").click()
+    frame.locator("#btnToggleConfig").click()
+    shot("settings")
+    if not baseline:
+        assert not frame.locator("#configPanel input:visible").count()
+        editor = frame.locator(".config-item:has(#cfgAi4scholarKey)")
+        editor.locator("summary").press("Enter")
+        field = editor.locator("input")
+        field.fill("synthetic")
+        editor.locator(".api-vis-btn").click()
+        assert field.get_attribute("type") == "text"
+        frame.locator(".config-item:has(#cfgSciverseKey)").locator("summary").press("Space")
+        assert frame.locator(".config-item[open]").count() == 1
+        editor.locator('input[type="password"]').wait_for(state="attached")
+        assert field.input_value() == "synthetic"
+        assert frame.locator("#badgeAi4scholarKey").text_content() == "待保存"
+        assert frame.locator("#btnSaveConfig").is_visible()
+        shot("settings-edit")
+    frame.locator("#btnCloseConfig").click()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=ROOT / "dist/reader")
+    parser.add_argument("--panel", type=Path, default=PANEL)
+    parser.add_argument("--baseline", action="store_true")
+    parser.add_argument("--width", nargs="+", type=int, default=[685, 390, 320, 768, 1440])
+    args = parser.parse_args()
+    args.out.mkdir(exist_ok=True, parents=True)
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chromium", headless=True)
+        page = browser.new_page(locale="zh-CN")
+        page.set_default_timeout(4000)
+        page.on("pageerror",lambda exc: errors.append(str(exc)))
+        page.route("**/*", lambda route: route.abort())
+        for width in args.width:
+            page.set_content(HOST.replace('addEventListener("message"', RICH + 'addEventListener("message"'))
+            page.locator("iframe").evaluate("(el, html) => el.srcdoc = html", args.panel.read_text(encoding="utf-8"))
+            frame = page.frame_locator("iframe")
+            frame.locator("#btnJumpFullResults").wait_for()
+            exercise(page, frame, args.out, width, args.baseline)
+            assert not errors, errors
+            page.goto("about:blank")
+            print(width, "ok")
+        browser.close()
+
+
+if __name__ == "__main__":
+    main()
