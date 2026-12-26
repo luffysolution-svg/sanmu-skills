@@ -463,8 +463,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .empty-library .ui-icon { width: 28px; height: 28px; margin-bottom: var(--space-2); color: var(--text-secondary); }
     .empty-library strong { font-size: var(--type-heading); }
     .empty-library p { margin: 0 0 var(--space-3); color: var(--text-secondary); }
-    #tab-runs.no-runs :is(.card-header, .sub-fold),
-    #tab-basket.no-papers :is(.card-header, .card + .card) { display: none; }
     #doc2mdSourceBar { border-radius: var(--radius-md); background: var(--bg-secondary); padding: var(--space-1); }
     #doc2mdSourceBar .active { color: var(--text-primary); background: var(--bg-primary); }
     #doc2mdMineruHint { padding: var(--space-3); color: var(--text-secondary); border: 0; }
@@ -1468,22 +1466,103 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       color: var(--success);
       border-color: rgba(26, 127, 55, 0.4);
     }
-    details.sub-fold {
-      background: var(--bg-primary);
-      border: 0;
-      border-radius: var(--radius-sm);
-      padding: 6px 8px;
+    .no-runs .shelf-toolbar, .no-papers .shelf-toolbar { display: none; }
+    .shelf-heading, .shelf-actions, .run-item-card {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
     }
-    details.sub-fold > summary {
-      cursor: pointer;
-      font-size: 11.5px;
+    .shelf-heading, .shelf-actions { flex-wrap: wrap; }
+    .shelf-heading h2 {
+      margin: 0 auto 0 0;
       font-weight: 600;
+      font-size: var(--type-title);
+    }
+    .shelf-heading h2 span, .run-date, #selectedRunsLabel {
       color: var(--text-secondary);
-      user-select: none;
+      font-size: var(--type-meta);
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
     }
-    details.sub-fold > summary:hover {
-      color: var(--accent);
+    .shelf-heading h2 span { margin-inline-start: var(--space-1); }
+    .shelf-heading .btn, .shelf-actions .btn {
+      font-size: var(--type-meta);
+      min-height: var(--control-lg);
+      color: var(--text-secondary);
+      background: none;
     }
+    .shelf-heading .btn:last-child { padding-inline-end: 0; justify-content: end; min-width: var(--control-lg); }
+    #tab-runs .shelf-toolbar:has(#runsManageToggle[aria-expanded="true"]) {
+      position: sticky;
+      top: var(--sticky-offset, 84px);
+      z-index: 2;
+      background: var(--bg-primary);
+      padding-bottom: var(--space-1);
+    }
+    #tab-runs .run-select-chk { scroll-margin-block-start: calc(3 * var(--control-lg)); }
+    #historyTools { margin-top: 0; }
+    .shelf-heading .btn[aria-expanded="true"], #btnCopyCitation { color: var(--accent); }
+    .shelf-panel {
+      margin-block: var(--space-2);
+      padding: var(--space-2) var(--space-3);
+      background: var(--bg-secondary);
+      border-radius: var(--radius-md);
+      font-variant-numeric: tabular-nums;
+    }
+    .shelf-actions .filter-chip { overflow-wrap: anywhere; max-width: 100%; }
+    #basketTagFilterBar .active { background: var(--accent-soft); }
+    #basketTagFilterBar summary {
+      color: var(--text-secondary);
+      font-size: var(--type-meta);
+      padding-block: var(--space-2);
+      cursor: pointer;
+    }
+    #basketTagFilterBar details[open] { width: 100%; }
+    #btnCopyCitation, #historyTools .danger { margin-inline-start: auto; }
+    #basketCitation:has([data-cite="bibtex"].active) pre { font-family: var(--font-mono); }
+    #citationPreviewBox {
+      font: var(--type-meta)/1.65 var(--font-sans);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin: var(--space-2) var(--space-2) var(--space-3);
+    }
+    .shelf-cleanup { margin-top: var(--space-2); border-block-start: 1px solid var(--border-secondary); }
+    .run-date { margin: var(--space-6) 0 var(--space-1); font-weight: 500; }
+    .history-row {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      padding: var(--space-3) 0;
+      background: none;
+      text-align: start;
+      font: inherit;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: var(--space-3);
+      align-items: center;
+      min-height: var(--control-lg);
+    }
+    .history-row .ui-icon { transform: rotate(-90deg); }
+    .history-row time, .history-row .ui-icon, .history-row small {
+      font-size: var(--type-meta);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+    }
+    .history-row time { align-self: start; padding-block-start: var(--space-1); min-width: 5ch; }
+    .history-row strong {
+      display: block;
+      font-size: var(--type-heading);
+      font-weight: 500;
+      text-wrap: pretty;
+      overflow-wrap: anywhere;
+    }
+    .history-row small { display: block; margin-top: var(--space-1); overflow-wrap: anywhere; }
+    .history-row .run-current { color: var(--accent); margin-inline-end: var(--space-2); }
+    .history-row:hover strong, .history-row:has(:checked) strong { color: var(--accent); }
+    .run-item-card + .run-item-card { border-block-start: 1px solid var(--border-secondary); }
+    .run-item-card .run-select-chk { margin: 0; width: var(--space-4); height: var(--space-4); accent-color: var(--accent); }
     .file-grid {
       display: flex;
       flex-wrap: wrap;
@@ -2266,53 +2345,56 @@ SOFTWARE.
 
       <!-- TAB 3: BASKET (FAVORITES) -->
       <div id="tab-basket" class="tab-pane hidden">
-        <div class="card">
-          <div class="card-header">
-            <h3 class="card-title">收藏篮</h3>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="btn primary sm exec-btn" id="btnBatchSaveBasketToZotero">存入 Zotero</button>
-              <button class="btn sm" id="btnSendBasketToChat">发送到对话</button>
-              <button class="btn sm danger" id="btnClearBasket">清空收藏篮</button>
+        <div class="shelf-toolbar">
+          <header class="shelf-heading">
+            <h2>收藏文献 <span id="basketTotal"></span></h2>
+            <button class="btn" id="basketCiteToggle" aria-expanded="false" aria-controls="basketCitation">引用</button>
+            <button class="btn" id="basketManageToggle" aria-expanded="false" aria-controls="basketManage">管理</button>
+          </header>
+          <section id="basketCitation" class="shelf-panel hidden" aria-label="全部收藏的参考文献">
+            <div class="shelf-actions" role="group" aria-label="引用格式">
+              <button class="filter-chip cite-tab active" data-cite="gbt7714" aria-pressed="true">GB/T 7714</button>
+              <button class="filter-chip cite-tab" data-cite="bibtex" aria-pressed="false">BibTeX</button>
+              <button class="filter-chip cite-tab" data-cite="apa" aria-pressed="false">APA</button>
+              <button class="btn" id="btnCopyCitation">复制全部</button>
             </div>
-          </div>
-          <div id="basketTagFilterBar" class="hidden" style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-bottom:8px; padding-bottom:6px; border-bottom:1px dashed var(--border-primary);"></div>
-          <div id="basketListContainer"></div>
-        </div>
-
-        <div class="card" style="margin-top:8px;">
-          <div class="card-header">
-            <h3 class="card-title">引用格式</h3>
-            <div style="display:flex; gap:4px; flex-wrap:wrap;">
-              <button class="btn sm cite-tab active" data-cite="gbt7714">GB/T 7714 (国标)</button>
-              <button class="btn sm cite-tab" data-cite="bibtex">BibTeX</button>
-              <button class="btn sm cite-tab" data-cite="apa">APA</button>
-              <button class="btn primary sm" id="btnCopyCitation">复制</button>
+            <pre id="citationPreviewBox"></pre>
+          </section>
+          <section id="basketManage" class="shelf-panel hidden" aria-label="管理全部收藏">
+            <div class="task-group">
+              <strong id="basketScope"></strong>
+              <div class="task-items">
+                <button class="btn exec-btn" id="btnBatchSaveBasketToZotero">存入 Zotero</button>
+                <button class="btn" id="btnSendBasketToChat">发到对话作比较</button>
+              </div>
             </div>
-          </div>
-          <pre class="pre-viewer" id="citationPreviewBox">收藏篮为空，在检索结果卡片上点击「收藏」即可自动生成参考文献。</pre>
+            <div class="task-items shelf-cleanup">
+              <button class="btn danger" id="btnClearBasket">清空收藏篮</button>
+            </div>
+          </section>
+          <div id="basketTagFilterBar" class="shelf-actions hidden" role="group" aria-label="筛选课题"></div>
         </div>
+        <div id="basketListContainer"></div>
       </div>
 
       <!-- TAB 4: SEARCH HISTORY & CLEANUP -->
       <div id="tab-runs" class="tab-pane hidden">
-        <div class="card">
-          <div class="card-header">
-            <h3 class="card-title">检索历史</h3>
-            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-              <button class="btn sm exec-btn" id="btnDeleteSelectedRuns" title="删除下方打勾的历史记录">删除勾选</button>
-              <button class="btn sm danger" id="btnClearAllRuns">清空历史</button>
+        <div class="shelf-toolbar">
+          <header class="shelf-heading">
+            <h2>检索历史</h2>
+            <button class="btn" id="runsManageToggle" aria-expanded="false" aria-controls="historyTools">管理</button>
+          </header>
+          <div class="shelf-panel hidden" id="historyTools">
+            <div class="task-items">
+              <span id="selectedRunsLabel" role="status"></span>
+              <button class="btn exec-btn hidden" id="btnMergeSelectedRuns">合并去重</button>
+              <button class="btn exec-btn hidden" id="btnDiffSelectedRuns">对比两次结果</button>
+              <button class="btn danger exec-btn hidden" id="btnDeleteSelectedRuns">删除已选</button>
+              <button class="btn danger" id="btnClearAllRuns">清空全部历史</button>
             </div>
           </div>
-          <details class="sub-fold" style="margin-bottom:8px;">
-            <summary>合并或对比已选批次</summary>
-            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px;">
-              <button class="btn primary sm exec-btn" id="btnMergeSelectedRuns">合并勾选记录并去重</button>
-              <button class="btn sm exec-btn" id="btnDiffSelectedRuns">对比勾选的 2 条记录</button>
-              <span style="font-size:11px; color:var(--text-secondary);">（在下方列表左侧打勾后点击对应按钮）</span>
-            </div>
-          </details>
-          <div id="runsListContainer"></div>
         </div>
+        <div id="runsListContainer"></div>
       </div>
 
       <!-- TAB 6: DOCUMENT PARSING & OBSIDIAN KNOWLEDGE BASE (sanmu-doc2md) -->
@@ -2597,7 +2679,7 @@ SOFTWARE.
         resultSort: "default",
         resultFilter: "all",
         resultKeyword: "",
-        basketTagFilter: "all",
+        basketTagFilter: "",
         inlineSubRuns: new Map(),
         runOrigins: new Map(),
         navStack: [],
@@ -8240,144 +8322,173 @@ SOFTWARE.
       document.getElementById("btnGraphZoomIn")?.addEventListener("click", () => zoomGraphByFactor(1.2));
       document.getElementById("btnGraphZoomOut")?.addEventListener("click", () => zoomGraphByFactor(0.84));
 
+      const basketToolbar = document.querySelector("#tab-basket .shelf-toolbar");
+      const basketActions = basketToolbar.querySelectorAll("[aria-controls]");
+      function showBasketTools(active) {
+        for (const button of basketActions) {
+          button.setAttribute("aria-expanded", String(button === active));
+          document.getElementById(button.getAttribute("aria-controls")).classList.toggle("hidden", button !== active);
+        }
+      }
+      basketActions.forEach(button => button.addEventListener("click", () => {
+        showBasketTools(button.getAttribute("aria-expanded") === "true" ? null : button);
+      }));
+      basketToolbar.addEventListener("keydown", event => {
+        if (event.key !== "Escape") return;
+        const button = basketToolbar.querySelector('[aria-expanded="true"]');
+        if (button) {
+          showBasketTools(null);
+          button.focus();
+        }
+      });
+
       function renderBasket(data) {
         const basket = data?.basket || [];
         setTabCount("tabCountBasket", basket.length);
         const container = document.getElementById("basketListContainer");
-        const tagBar = document.getElementById("basketTagFilterBar");
-
-        const tagCounts = new Map();
-        for (const p of basket) {
-          for (const rawTag of p.user_tags || []) {
-            const t = String(rawTag || "").trim();
-            if (!t) continue;
-            tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
-          }
-        }
-        if (state.basketTagFilter !== "all" && !tagCounts.has(state.basketTagFilter)) {
-          state.basketTagFilter = "all";
-        }
-
-        if (tagBar) {
-          if (basket.length > 0 && tagCounts.size > 0) {
-            tagBar.classList.remove("hidden");
-            const chips = [
-              `<button type="button" class="filter-chip basket-tag-chip ${state.basketTagFilter === "all" ? "active" : ""}" data-tag="all" aria-pressed="${state.basketTagFilter === "all"}"> 全部课题 (${basket.length})</button>`,
-              ...[...tagCounts.entries()].map(
-                ([tag, cnt]) =>
-                  `<button type="button" class="filter-chip basket-tag-chip ${state.basketTagFilter === tag ? "active" : ""}" data-tag="${esc(tag)}" aria-pressed="${state.basketTagFilter === tag}"> ${esc(tag)} (${cnt})</button>`
-              )
-            ];
-            tagBar.innerHTML = `<span style="font-size:11px; font-weight:600; color:var(--text-secondary);">按课题标签筛选:</span> ${chips.join(" ")}`;
-            tagBar.querySelectorAll(".basket-tag-chip").forEach((chip) => {
-              chip.addEventListener("click", () => {
-                state.basketTagFilter = chip.dataset.tag || "all";
-                renderBasket(state.panelData);
-              });
-            });
-          } else {
-            tagBar.classList.add("hidden");
-            tagBar.innerHTML = "";
-          }
-        }
-
-        const visibleBasket =
-          state.basketTagFilter === "all"
-            ? basket
-            : basket.filter((p) => Array.isArray(p.user_tags) && p.user_tags.includes(state.basketTagFilter));
-
         document.getElementById("tab-basket").classList.toggle("no-papers", !basket.length);
-        if (basket.length === 0) {
+        if (!basket.length) {
+          state.basketTagFilter = "";
+          showBasketTools(null);
+          document.getElementById("basketTagFilterBar").innerHTML = "";
+          document.getElementById("citationPreviewBox").textContent = "";
           container.innerHTML = emptyLibrary("bookmark", "还没有收藏文献", "在结果中点选收藏，即可整理题录、复制引用或存入 Zotero。");
           bindNewSearch(container);
-        } else if (visibleBasket.length === 0) {
-          container.innerHTML = `<p style="color:var(--text-secondary); margin:0;">当前课题标签「${esc(state.basketTagFilter)}」下暂无文献。</p>`;
-        } else {
-          captureDraftAndFocusState();
-          isRebuildingPaperList = true;
-          try {
-            container.innerHTML = `<div class="paper-list" id="basketPapersList">${visibleBasket.map((p) => renderPaperCardHtml(p)).join("")}</div>`;
-            bindPaperListEvents(container.querySelector("#basketPapersList"), visibleBasket);
-          } finally {
-            isRebuildingPaperList = false;
-          }
-          restoreDraftFocusState();
+          return;
         }
+
+        // Filtering only changes the list. Export, citations and cleanup always use the entire basket.
+        document.getElementById("basketTotal").textContent = `${basket.length} 篇`;
+        document.getElementById("basketScope").textContent = `全部 ${basket.length} 篇`;
+        const tags = new Map([["", basket]]);
+        for (const paper of basket) {
+          const labels = (paper.user_tags || []).map(raw => String(raw || "").trim()).filter(Boolean);
+          for (const tag of new Set(labels)) {
+            if (!tags.has(tag)) tags.set(tag, []);
+            tags.get(tag).push(paper);
+          }
+        }
+        if (!tags.has(state.basketTagFilter)) state.basketTagFilter = "";
+        const tagBar = document.getElementById("basketTagFilterBar");
+        tagBar.classList.toggle("hidden", tags.size === 1);
+        const chips = [...tags].map(([tag, group]) => {
+          const active = state.basketTagFilter === tag;
+          return `<button type="button" class="filter-chip basket-tag-chip ${active ? "active" : ""}"
+            data-tag="${esc(tag)}" aria-pressed="${active}">${tag ? esc(tag) + " " + group.length : "全部课题"}</button>`;
+        }).join("");
+        tagBar.innerHTML = tags.size > 5
+          ? `<details><summary>${esc(state.basketTagFilter || "全部课题")} · ${tags.get(state.basketTagFilter).length} 篇</summary>
+              <div class="shelf-actions">${chips}</div></details>` : chips;
+        tagBar.querySelectorAll(".basket-tag-chip").forEach(chip => {
+          chip.addEventListener("click", () => {
+            state.basketTagFilter = chip.dataset.tag;
+            renderBasket(state.panelData);
+            (tagBar.querySelector("summary") || tagBar.querySelector(".active"))?.focus({ preventScroll: true });
+          });
+        });
+
+        const visible = tags.get(state.basketTagFilter);
+        captureDraftAndFocusState();
+        isRebuildingPaperList = true;
+        try {
+          container.innerHTML = `<div class="paper-list" id="basketPapersList">${visible.map(p => renderPaperCardHtml(p)).join("")}</div>`;
+          bindPaperListEvents(container.querySelector("#basketPapersList"), visible);
+        } finally {
+          isRebuildingPaperList = false;
+        }
+        restoreDraftFocusState();
         updateCitationPreview();
       }
 
       function updateCitationPreview() {
-        const cites = state.panelData?.citationsPreview || {};
-        const box = document.getElementById("citationPreviewBox");
-        const text = cites[state.citeFormat] || "";
-        box.textContent = text || "收藏篮为空，加入文献后自动生成对应格式的参考文献。";
+        const text = state.panelData?.citationsPreview?.[state.citeFormat];
+        document.getElementById("citationPreviewBox").textContent = text || "暂未生成该格式的引用。";
+        document.getElementById("btnCopyCitation").disabled = !text?.trim();
+      }
+
+      const manageRuns = document.getElementById("runsManageToggle");
+      function updateRunActions() {
+        const count = state.selectedRuns.size;
+        document.getElementById("selectedRunsLabel").textContent = count ? `已选 ${count} 条` : "选择批次以合并或对比";
+        document.getElementById("btnMergeSelectedRuns").classList.toggle("hidden", !count);
+        document.getElementById("btnDiffSelectedRuns").classList.toggle("hidden", count !== 2);
+        document.getElementById("btnDeleteSelectedRuns").classList.toggle("hidden", !count);
+        document.getElementById("btnClearAllRuns").classList.toggle("hidden", count > 0);
+      }
+      function setRunsManaging(open) {
+        manageRuns.setAttribute("aria-expanded", String(open));
+        manageRuns.textContent = open ? "完成" : "管理";
+        document.getElementById("historyTools").classList.toggle("hidden", !open);
+        if (!open) state.selectedRuns.clear();
+      }
+      manageRuns.addEventListener("click", () => {
+        setRunsManaging(manageRuns.getAttribute("aria-expanded") !== "true");
+        renderRunsManager(state.panelData);
+      });
+      document.getElementById("tab-runs").addEventListener("keydown", event => {
+        if (event.key === "Escape" && manageRuns.getAttribute("aria-expanded") === "true") {
+          manageRuns.click();
+          manageRuns.focus();
+        }
+      });
+
+      function runTime(run) {
+        if (Number.isFinite(run?.mtimeMs)) return run.mtimeMs;
+        return Date.parse(run?.timestamp || "") || 0;
       }
 
       function renderRunsManager(data) {
         const runs = data?.recentRuns || [];
         setTabCount("tabCountRuns", runs.length);
         const container = document.getElementById("runsListContainer");
-
         document.getElementById("tab-runs").classList.toggle("no-runs", !runs.length);
-        if (runs.length === 0) {
+        if (!runs.length) {
+          setRunsManaging(false);
           container.innerHTML = emptyLibrary("history", "还没有检索历史", "完成检索后，可在这里重开、合并或对比批次。");
           bindNewSearch(container);
           return;
         }
-        container.innerHTML = `<div class="paper-list">${runs
-          .map((r) => {
-            const checked = state.selectedRuns.has(r.runId) ? "checked" : "";
-            const isActive = state.panelData?.activeRun?.runId === r.runId;
-            const countNum = r.paperCount || r.resultCount || (r.action === "fetch_pdf" ? 1 : 0);
-            const btnLabel = r.action === "fetch_pdf" ? "查看 PDF" : `查看结果 (${countNum})`;
-            const timeStr = String(r.timestamp || "").slice(0, 16).replace("T", " ");
-            return `
-              <div class="paper-card run-item-card" data-run-id="${esc(r.runId)}" style="${isActive ? "border-color:var(--accent);" : ""}">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                  <label class="checkbox-label" onclick="event.stopPropagation();">
-                    <input type="checkbox" class="run-select-chk" value="${esc(r.runId)}" ${checked} />
-                    <strong style="color:var(--accent); font-size:13px;">${esc(r.humanTitle || r.runId)}</strong>
-                    ${isActive ? `<span class="pill info static">当前查看</span>` : ""}
-                  </label>
-                  <div style="display:flex; gap:5px;" onclick="event.stopPropagation();">
-                    <button class="btn sm primary load-run-btn" data-run-id="${esc(r.runId)}">${btnLabel}</button>
-                    <button class="btn sm danger del-single-run-btn exec-btn" data-run-id="${esc(r.runId)}" title="删除此条历史记录">删除</button>
-                  </div>
-                </div>
-                <div class="paper-meta" style="margin-top:5px; margin-bottom:0;">
-                  <span class="pill static">${esc(r.modeLabel || r.action)}</span>
-                  <span>${esc(r.humanSubtitle || `${countNum} 条结果`)}</span>
-                  <span style="color:var(--text-tertiary);">${esc(timeStr)}</span>
-                </div>
-              </div>
-            `;
-          })
-          .join("")}</div>`;
-
-        container.querySelectorAll(".run-select-chk").forEach((chk) => {
+        const managing = manageRuns.getAttribute("aria-expanded") === "true";
+        const focusedRun = document.activeElement?.closest(".run-item-card")?.dataset.runId;
+        updateRunActions();
+        const dateFormatter = new Intl.DateTimeFormat("zh-CN", {year:"numeric", month:"long", day:"numeric"});
+        const timeFormatter = new Intl.DateTimeFormat("zh-CN", {hour:"2-digit", minute:"2-digit", hour12:false});
+        let lastDate;
+        container.innerHTML = [...runs].sort((a, b) => runTime(b) - runTime(a)).map(run => {
+          const id = esc(run.runId);
+          const title = esc(String(run.humanTitle || run.modeLabel || run.runId).replace(/^检索：「(.+)」$/, "$1"));
+          const time = runTime(run);
+          const date = time ? dateFormatter.format(time) : "未记录日期";
+          const heading = date !== lastDate ? `<h3 class="run-date">${date}</h3>` : "";
+          lastDate = date;
+          const current = data.activeRun?.runId === run.runId ? '<span class="run-current">当前</span>' : "";
+          const count = run.paperCount || run.resultCount || (run.action === "fetch_pdf" ? 1 : 0);
+          const note = run.humanSubtitle || `${count} 条结果`;
+          const info = `<time>${time ? timeFormatter.format(time) : ""}</time>
+            <span><strong>${title}</strong><small>${current}${esc(note)}</small></span>`;
+          const action = run.action === "fetch_pdf" ? "查看 PDF" : "查看结果";
+          const row = managing
+            ? `<label class="history-row">${info}<input type="checkbox" class="run-select-chk" value="${id}" ${state.selectedRuns.has(run.runId) ? "checked" : ""}></label>`
+            : `<button class="history-row load-run-btn" data-run-id="${id}" title="${esc(run.modeLabel || action)}" aria-label="${action} ${title}">${info}${icon("chevron-down")}</button>`;
+          return `${heading}<div class="run-item-card" data-run-id="${id}">${row}</div>`;
+        }).join("");
+        container.querySelectorAll(".run-select-chk").forEach(chk => {
           chk.addEventListener("change", () => {
             if (chk.checked) state.selectedRuns.add(chk.value);
             else state.selectedRuns.delete(chk.value);
+            updateRunActions();
           });
         });
-        container.querySelectorAll(".run-item-card, .load-run-btn").forEach((el) => {
-          onAction(el, "click", async () => {
-            const runId = el.dataset.runId;
-            if (!runId) return;
-            await callTool("manage_runs", { operation: "load", runId }, "正在加载历史检索记录...");
+        container.querySelectorAll(".load-run-btn").forEach(btn => {
+          onAction(btn, "click", async () => {
+            await callTool("manage_runs", { operation: "load", runId: btn.dataset.runId }, "正在打开这次检索…", btn);
             switchTab("results");
           });
         });
-        container.querySelectorAll(".del-single-run-btn").forEach((btn) => {
-          onAction(btn, "click", async () => {
-            const runId = btn.dataset.runId;
-            if (!runId) return;
-            if (!await confirmAction("删除这条检索历史？", `批次 ${runId} 及其目录内的文件会被永久删除。`, "删除")) return;
-            await callTool("manage_runs", { operation: "delete", runId }, "正在删除历史记录...", btn);
-            state.selectedRuns.delete(runId);
-            showBanner("已删除该条历史记录", "success");
-          });
-        });
+        if (focusedRun) {
+          const row = [...container.querySelectorAll(".run-item-card")].find(el => el.dataset.runId === focusedRun);
+          (row?.querySelector("input, button") || manageRuns).focus({ preventScroll: true });
+        }
       }
 
       // =========================================================================
@@ -9469,7 +9580,10 @@ SOFTWARE.
       document.querySelectorAll(".cite-tab").forEach((btn) => {
         btn.addEventListener("click", () => {
           state.citeFormat = btn.dataset.cite;
-          document.querySelectorAll(".cite-tab").forEach((b) => b.classList.toggle("active", b === btn));
+          document.querySelectorAll(".cite-tab").forEach(b => {
+            b.classList.toggle("active", b === btn);
+            b.setAttribute("aria-pressed", String(b === btn));
+          });
           updateCitationPreview();
         });
       });
@@ -9538,14 +9652,14 @@ SOFTWARE.
       // History Cleanup, Merge & Diff
       onAction(document.getElementById("btnDeleteSelectedRuns"), "click", async ({ currentTarget }) => {
         const ids = [...state.selectedRuns];
-        if (ids.length < 1) return showBanner("请先在下方列表左侧打勾选择要删除的历史记录", "error");
-        if (!await confirmAction(`删除勾选的 ${ids.length} 条检索历史？`, "所选批次及其目录内的文件会被永久删除。", "删除")) return;
-        await callTool(
-          "manage_runs",
-          { operation: "delete", runIds: ids },
-          `正在删除选中的 ${ids.length} 条历史记录...`,
-          currentTarget
-        );
+        if (!ids.length) return;
+        const single = ids.length === 1;
+        const title = single ? "删除这条检索历史？" : `删除已选的 ${ids.length} 条检索历史？`;
+        const subject = single ? `批次 ${ids[0]}` : "所选批次";
+        if (!await confirmAction(title, `${subject} 及其目录内的文件会被永久删除。`, "删除")) return;
+        await callTool("manage_runs", {
+          operation: "delete", ...(single ? { runId: ids[0] } : { runIds: ids })
+        }, "正在删除已选记录…", currentTarget);
         showBanner(`已删除 ${ids.length} 条历史记录`, "success");
       });
 
@@ -9572,14 +9686,7 @@ SOFTWARE.
         const ids = [...state.selectedRuns];
         if (ids.length !== 2) return showBanner("请恰好勾选 2 条历史记录进行对比", "error");
         const runMap = new Map((state.panelData?.recentRuns || []).map((r) => [r.runId, r]));
-        const getRunTime = (id) => {
-          const r = runMap.get(id);
-          if (!r) return 0;
-          if (typeof r.mtimeMs === "number") return r.mtimeMs;
-          const parsed = Date.parse(r.timestamp || "");
-          return Number.isFinite(parsed) ? parsed : 0;
-        };
-        const sortedIds = ids.slice().sort((a, b) => getRunTime(a) - getRunTime(b));
+        const sortedIds = ids.sort((a, b) => runTime(runMap.get(a)) - runTime(runMap.get(b)));
         await callTool(
           "manage_runs",
           { operation: "diff", beforeRunId: sortedIds[0], afterRunId: sortedIds[1] },

@@ -329,12 +329,19 @@ test('destructive actions require an explicit choice and send only one request f
   const dialog = p.document.getElementById('confirmActionDialog');
   for (const [selector, name, args] of [
     ['#btnClearBasket', 'manage_basket', { action: 'clear' }],
-    ['.del-single-run-btn', 'manage_runs', { operation: 'delete', runId: 'first' }],
+    ['#btnDeleteSelectedRuns', 'manage_runs', { operation: 'delete', runId: 'first' }],
     ['.doc2md-del-job-btn', 'manage_doc2md', { action: 'delete', jobId: 'doc' }],
     ['#btnClearDoc2mdJobs', 'manage_doc2md', { action: 'clear_all' }],
     ['#drwUndoZoteroItem', 'manage_basket', { action: 'undo_zotero_save', zoteroItemKey: 'ABCDEFGH', paperKey: item.paper_key }]
   ]) {
     p.updatePanelData(data);
+    if (selector === '#btnClearBasket') await click(p, 'basketManageToggle');
+    if (selector === '#btnDeleteSelectedRuns') {
+      await click(p, 'runsManageToggle');
+      const box = p.document.querySelector('.run-select-chk');
+      box.checked = true;
+      box.dispatchEvent({ type: 'change' });
+    }
     if (selector === '#drwUndoZoteroItem') p.inspectPaper(item);
     const trigger = p.document.querySelector(selector);
     const before = tools(p).length;
@@ -413,8 +420,11 @@ test('failed history deletion preserves selections for retry', async () => {
   await initialize(p);
   const data = { ...emptyState(), recentRuns: [{ runId: 'a' }, { runId: 'b' }] };
   p.updatePanelData(data);
-  p.state.selectedRuns.add('a');
-  p.state.selectedRuns.add('b');
+  await click(p, 'runsManageToggle');
+  for (const box of p.document.querySelectorAll('.run-select-chk')) {
+    box.checked = true;
+    box.dispatchEvent({ type: 'change' });
+  }
   await click(p, 'btnDeleteSelectedRuns');
   assert.equal(tools(p).length, 0);
   await click(p, 'confirmActionAccept');
@@ -422,13 +432,15 @@ test('failed history deletion preserves selections for retry', async () => {
   p.reply(tools(p).at(-1), { isError: true, content: [{ text: 'delete failed' }] });
   await flush();
   assert.deepEqual(Array.from(p.state.selectedRuns), ['a', 'b']);
+  await click(p, 'runsManageToggle');
+  await click(p, 'runsManageToggle');
   await click(p, 'btnClearAllRuns');
   assert.equal(tools(p).length, 1);
   await click(p, 'confirmActionAccept');
   assert.equal(tools(p).at(-1).params.arguments.operation, 'clear_all');
   p.reply(tools(p).at(-1), { isError: true, content: [{ text: 'clear failed' }] });
   await flush();
-  assert.deepEqual(Array.from(p.state.selectedRuns), ['a', 'b']);
+  assert.deepEqual(Array.from(p.state.panelData.recentRuns, run => run.runId), ['a', 'b']);
 });
 
 test('folder and run-file open failures are caught by UI actions', async () => {
@@ -1417,4 +1429,65 @@ test('search path titles escape external text, avoid exposing paths and keep lon
   assert.ok(nav.querySelector('#btnRunPath').textContent.includes(title));
   assert.ok(!nav.innerHTML.includes('<span>Research</span>'));
   assert.ok(!nav.innerHTML.includes('article.pdf'));
+});
+
+test('history management selects whole rows and compares exactly two runs from older to newer', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const data = { ...emptyState(), recentRuns: [
+    { runId: 'old', mtimeMs: 100, humanTitle: 'Older work' },
+    { runId: 'new', mtimeMs: 300, humanTitle: 'Latest work' },
+    { runId: 'middle', mtimeMs: 200, humanTitle: 'Work from yesterday' }
+  ] };
+  p.updatePanelData(data);
+  const hidden = id => p.document.getElementById(id).classList.contains('hidden');
+  assert.ok(hidden('historyTools'));
+  assert.equal(p.document.querySelector('.load-run-btn').dataset.runId, 'new');
+  await click(p, 'runsManageToggle');
+  assert.ok(!hidden('historyTools'));
+  assert.ok(hidden('btnDeleteSelectedRuns'));
+  assert.equal(p.document.querySelector('.load-run-btn'), null);
+  const [latest, middle, older] = p.document.querySelectorAll('.run-select-chk');
+  const choose = (el, checked = true) => {
+    el.checked = checked;
+    el.dispatchEvent({ type: 'change' });
+  };
+  choose(latest);
+  assert.ok(hidden('btnClearAllRuns'));
+  assert.ok(hidden('btnDiffSelectedRuns'));
+  assert.ok(!hidden('btnMergeSelectedRuns'));
+  choose(older);
+  assert.ok(!hidden('btnDiffSelectedRuns'));
+  choose(middle);
+  assert.ok(hidden('btnDiffSelectedRuns'));
+  choose(middle, false);
+  await click(p, 'btnDiffSelectedRuns');
+  assert.deepEqual({ ...tools(p).at(-1).params.arguments }, { operation: 'diff', beforeRunId: 'old', afterRunId: 'new' });
+  answer(p, data);
+  await flush();
+  await click(p, 'runsManageToggle');
+  assert.equal(p.state.selectedRuns.size, 0);
+  assert.ok(hidden('historyTools'));
+});
+
+test('basket filters deduplicate normalized tags and keep whole-basket citation scope explicit', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const all = { ...paper('a'), user_tags: [' all ', 'all'] };
+  const other = { ...paper('b'), user_tags: ['chemistry'] };
+  p.updatePanelData({ ...emptyState(), basket: [all, other], citationsPreview: { apa: 'A and B' } });
+  const tag = p.document.querySelector('.basket-tag-chip[data-tag="all"]');
+  assert.equal(tag.textContent.trim(), 'all 1');
+  tag.click();
+  assert.equal(p.document.querySelectorAll('#basketListContainer .paper-card').length, 1);
+  await click(p, 'basketCiteToggle');
+  const apa = p.document.querySelector('[data-cite="apa"]');
+  apa.click();
+  assert.equal(apa.getAttribute('aria-pressed'), 'true');
+  assert.equal(p.document.getElementById('citationPreviewBox').textContent, 'A and B');
+  await click(p, 'basketManageToggle');
+  assert.ok(p.document.getElementById('basketCitation').classList.contains('hidden'));
+  assert.equal(p.document.getElementById('basketScope').textContent, '全部 2 篇');
+  p.updatePanelData(emptyState());
+  assert.equal(p.document.getElementById('citationPreviewBox').textContent, '');
 });

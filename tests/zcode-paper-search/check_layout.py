@@ -162,6 +162,7 @@ def check_interactions(page, frame, out):
     frame.locator("#btnDismissBanner").click()
     toggle.click()
     frame.locator("[data-tab=basket]").click()
+    frame.locator("#basketManageToggle").click()
     frame.locator("#btnClearBasket").press("Enter")
     cancel = frame.locator("#confirmActionCancel")
     assert cancel.evaluate("b => b === document.activeElement")
