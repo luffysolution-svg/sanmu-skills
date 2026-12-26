@@ -1,0 +1,386 @@
+    /* Navigation stays a single continuous control in a narrow host. */
+    .tabs {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      padding: var(--space-1);
+      margin: 0 auto var(--space-6);
+      max-width: var(--nav-max);
+      border-radius: var(--glass-radius);
+      background: var(--bg-secondary);
+      isolation: isolate;
+    }
+    @supports (backdrop-filter: blur(1px)) {
+      .tabs {
+        background: var(--glass-fill);
+        backdrop-filter: blur(18px) saturate(120%);
+        box-shadow: 0 4px 16px -8px var(--glass-shadow),
+                    inset 0 0 0 1px var(--glass-edge);
+      }
+    }
+    .tab-btn, .mode-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      padding: var(--space-2);
+      color: var(--text-secondary);
+      background: transparent;
+      cursor: pointer;
+      min-width: 0;
+      font-size: var(--type-body);
+      font-weight: 500;
+      border: 0;
+    }
+    .tab-btn {
+      position: relative;
+      min-height: var(--control-lg);
+      border-radius: calc(var(--glass-radius) - var(--space-1));
+    }
+    .tab-btn span {
+      display: none;
+      font: var(--type-caption) var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .tab-btn:hover, .mode-chip:hover { color: var(--text-primary); background-color: var(--accent-soft); }
+    .tab-btn.active, .mode-chip.active {
+      font-weight: 600;
+      color: var(--text-primary);
+      background-color: var(--glass-active);
+      box-shadow: 0 1px 5px var(--glass-shadow);
+    }
+    .tab-btn.active .ui-icon { stroke-width: 2; }
+    #navLens { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
+    .tabs.optical .tab-btn.active { background: transparent; box-shadow: none; }
+    .tabs .tab-btn:focus-visible, #btnToggleConfig:focus-visible { outline-offset: -2px; }
+    #btnToggleConfig { min-height: var(--control-lg); }
+    button, .btn, summary {
+      transition: transform var(--motion) var(--ease), color var(--motion), background-color var(--motion),
+                  border-color var(--motion), box-shadow var(--motion);
+    }
+    button:active:not(:disabled), summary:active { transform: scale(.97); }
+    .tab-pane:not(.hidden), .mode-form:not(.hidden), dialog[open], #configPanel:not(.hidden) {
+      animation: reveal var(--motion) var(--ease);
+    }
+    @keyframes reveal { from { opacity: .32; transform: translateY(3px); } }
+    .card {
+      background: var(--bg-primary);
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-lg);
+      padding: var(--panel-pad);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      margin-bottom: var(--space-4);
+      flex-wrap: wrap;
+    }
+    .tab-pane > .card {
+      border: 0;
+      border-radius: 0;
+      padding: var(--space-2) 0;
+    }
+    .tab-pane > .card + .card { border-top: 1px solid var(--border-secondary); padding-top: var(--space-5); }
+    .empty-library {
+      display: grid;
+      justify-items: center;
+      gap: var(--space-2);
+      padding: clamp(var(--control-lg), 12vw, calc(3.5 * var(--space-8))) var(--space-3);
+      text-align: center;
+    }
+    .empty-library .ui-icon { width: var(--icon-empty); height: var(--icon-empty); margin-bottom: var(--space-2); color: var(--text-secondary); }
+    .empty-library strong { font-size: var(--type-heading); }
+    .empty-library p { margin: 0 0 var(--space-3); color: var(--text-secondary); }
+    .card-title { font-size: var(--type-heading); font-weight: 600; margin: 0; }
+    #tab-search { max-width: var(--reading-max); margin-inline: auto; }
+    .wordmark {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-3);
+      margin: var(--space-5) 0 var(--space-4);
+    }
+    #landscape {
+      width: min(48%, var(--landscape));
+      height: auto;
+      color: var(--text-primary);
+      mask-image: linear-gradient(90deg, transparent, #000 26%, #000 95%, transparent);
+    }
+    .wordmark h1 { margin: 0; font-size: var(--type-display); font-weight: 600; letter-spacing: -.02em; }
+    @media (max-width: 479px) {
+      .wordmark { margin-block: var(--space-4) var(--space-6); }
+      .wordmark h1 { font-size: var(--type-title); }
+    }
+    @media (min-width: 1024px) {
+      .wordmark { margin: 0 0 var(--space-6); }
+    }
+    .mode-bar { display: grid; gap: var(--space-1); margin-bottom: var(--space-2); }
+    .mode-chip { border-radius: var(--radius-md); min-height: var(--control); }
+    .composer {
+      background: var(--bg-secondary);
+      padding: var(--space-3);
+      border-radius: var(--radius-xl);
+    }
+    #qSearch {
+      width: 100%;
+      background: transparent;
+      border: none;
+      field-sizing: content;
+      resize: none;
+      max-height: var(--query-max);
+      display: block;
+      font: 400 var(--type-input)/1.5 var(--font-sans);
+      color: var(--text-primary);
+      padding: var(--space-2) var(--space-3);
+      min-height: var(--control-lg);
+      box-shadow: none;
+      outline: none;
+    }
+    #qSearch::placeholder { color: var(--text-secondary); }
+    .composer:has(#qSearch:focus-visible) { background: var(--bg-tertiary); }
+    #qSearch:focus { caret-color: var(--accent); }
+    @media (forced-colors: active) { #qSearch:focus { outline: 2px solid Highlight; } }
+    .query-options { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
+    .query-options button, #btnToggleConfig {
+      min-height: var(--control);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-3);
+      border: none;
+      border-radius: var(--radius-xl);
+      color: var(--text-secondary);
+      background: transparent;
+      font-size: var(--type-body);
+      cursor: pointer;
+    }
+    .query-options button:hover, #btnToggleConfig:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+    #modeToggle { anchor-name: --mode-trigger; }
+    #modeToggle .ui-icon { width: var(--icon-sm); height: var(--icon-sm); }
+    #searchModeBar {
+      margin: auto;
+      padding: var(--space-2);
+      border: 0;
+      border-radius: var(--radius-lg);
+      color: var(--text-primary);
+      background: var(--bg-primary);
+      box-shadow: 0 8px 32px var(--glass-shadow);
+    }
+    @supports (position-area: bottom span-right) {
+      #searchModeBar[popover] {
+        position-anchor: --mode-trigger;
+        position-area: bottom span-right;
+        position-try-fallbacks: flip-block;
+        inset: auto;
+        margin: var(--space-1) 0;
+      }
+    }
+    #searchModeBar:popover-open { animation: reveal var(--motion) var(--ease); }
+    #searchModeBar .mode-chip { display: flex; justify-content: flex-start; width: 100%; padding-inline: var(--space-4); gap: var(--space-3); }
+    #searchModeBar .active { color: var(--text-primary); background: var(--bg-secondary); box-shadow: none; }
+    #btnExecSearch {
+      margin-left: auto;
+      width: var(--control-lg);
+      height: var(--control-lg);
+      padding: 0;
+      color: var(--bg-primary);
+      background: var(--text-primary);
+    }
+    #btnExecSearch:hover:not(:disabled) { color: var(--on-accent); background: var(--accent); }
+    #btnExecSearch .ui-icon { width: var(--icon-lg); height: var(--icon-lg); }
+    #filterToggle.has-filters, #filterToggle[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft); }
+    #queryFilters:not(.hidden) { animation: reveal var(--motion) var(--ease); }
+    #queryFilters .checkbox-group { margin: var(--space-6) 0 var(--space-4); gap: var(--space-4); }
+    .search-layout:has(#form-search.hidden) :is(.wordmark, #qSearch, #filterToggle, #btnExecSearch) { display: none; }
+    .search-layout:has(#form-search.hidden) .composer { background: none; padding: 0; margin-bottom: var(--space-5); }
+    .search-layout:has(#form-search.hidden) #modeToggle { padding-inline: 0; color: var(--text-primary); font-size: var(--type-title); }
+    .mode-form { min-width: 0; }
+    #form-epmc .checkbox-group { flex: 1 1 24em; }
+    #form-epmc .epmc-submit { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: flex-end; }
+    .mode-form .form-grid { gap: var(--space-5); }
+    .mode-form .form-row { align-items: end; gap: var(--space-4); }
+    .mode-form .field { gap: var(--space-2); }
+    .mode-form .field label { font-size: var(--type-meta); font-weight: 500; }
+    .field.field-wide { flex: 2 1 52%; }
+    .field.field-limit { flex: 0 1 8em; }
+    .field.submit-field { flex: none; }
+    .mode-form .form-grid > .form-row .btn.primary {
+      padding-inline: var(--space-4);
+      min-height: var(--control);
+      color: var(--bg-primary);
+      background: var(--text-primary);
+    }
+    .mode-form .form-grid > .form-row .btn.primary:hover { color: var(--on-accent); background: var(--accent); }
+    .mode-form .form-row.studio-submit { justify-content: space-between; align-items: center; font-size: var(--type-meta); color: var(--text-secondary); }
+    #qStudioPrompt { resize: vertical; }
+    #serperKeyHint { color: var(--text-secondary); font-size: var(--type-meta); }
+    #serperKeyHint .btn { background: none; color: var(--accent); }
+    .sub-fold summary { cursor: pointer; color: var(--text-secondary); font-size: var(--type-meta); }
+    @media (max-width: 479px) {
+      .field.field-wide { flex-basis: 100%; }
+      .mode-form .form-row { gap: var(--space-3); }
+    }
+    @media (pointer: coarse) {
+      .mode-form .form-grid :is(input:not([type=checkbox]), select, .form-row .btn.primary, .checkbox-label, summary) { min-height: var(--control-lg); }
+    }
+    .search-filters {
+      display: grid;
+      gap: var(--space-3);
+      grid-template-columns: minmax(8em, 1.4fr) repeat(3, minmax(0, 1fr));
+      align-items: end;
+    }
+    .search-filters .field { min-width: 0; }
+    .search-filters input, .search-filters select { min-height: var(--control); }
+    .search-filters:not(.hidden) { animation: reveal var(--motion) var(--ease); }
+    #quickStatusBarCard {
+      margin-top: var(--space-12);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding-bottom: var(--space-3);
+      border-bottom: 0;
+    }
+    #quickStatusBarCard { cursor: pointer; }
+    .batch-links, .batch-title {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+    .batch-title strong { font-size: var(--type-heading); font-weight: 600; }
+    .batch-title span, .batch-paper span { font-size: var(--type-caption); color: var(--text-secondary); }
+    .batch-paper {
+      width: 100%;
+      display: grid;
+      align-items: baseline;
+      grid-template-columns: 4ch minmax(0, 1fr) minmax(0, 26%);
+      text-align: left;
+      gap: var(--space-5);
+      padding: var(--space-5) 0;
+      border: 0;
+      border-bottom: 1px solid var(--border-secondary);
+      background: transparent;
+      cursor: pointer;
+      color: var(--text-primary);
+      font-size: var(--type-input);
+    }
+    .batch-paper:hover, .batch-paper:focus-visible { color: var(--accent); }
+    .batch-paper span:last-child { text-align: right; }
+    .batch-paper span:first-child { font-family: var(--font-mono); }
+    .batch-links .btn { border: 0; background: transparent; font-weight: 500; }
+    #btnJumpFullResults { color: var(--text-secondary); }
+    .form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      align-items: center;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-1);
+      flex: 1;
+      min-width: min(var(--field-min), 100%);
+    }
+    .field label {
+      font-size: var(--type-caption);
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      padding: var(--space-2) var(--space-2);
+      min-height: var(--control);
+      min-width: 0;
+      font-size: var(--type-body);
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background: var(--bg-secondary);
+      border: 0;
+      border-radius: var(--radius-sm);
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+    .checkbox-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      align-items: center;
+    }
+    .checkbox-label input { margin: 0; accent-color: var(--accent); }
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      font-size: var(--type-caption);
+      cursor: pointer;
+      user-select: none;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1);
+      padding: var(--space-1) var(--space-3);
+      min-height: var(--control);
+      font-size: var(--type-body);
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      border: 0;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: background-color var(--motion), color var(--motion);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .btn.primary {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: var(--accent);
+    }
+    .btn.primary:hover:not(:disabled) {
+      opacity: 0.92;
+      color: var(--on-accent);
+    }
+    .btn.sm {
+      min-height: var(--control-sm);
+      padding: var(--space-1) var(--space-2);
+      font-size: var(--type-caption);
+    }
+    .btn.success {
+      background: var(--success-soft);
+      color: var(--success);
+      border-color: rgba(26, 127, 55, 0.4);
+    }
+    .btn.danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: rgba(207, 34, 46, 0.4);
+    }

@@ -6,6 +6,7 @@
   <title>三木文献检索 (Sanmu Paper Search)</title>
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
   <style>
+/* === src/panel/styles/00-fonts-tokens.css === */
     /* @fontsource-variable/geist 6.0.0, Latin variable subset
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
 
@@ -261,6 +262,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     .status-strip { margin-bottom: var(--space-4); }
 
+/* === src/panel/styles/01-base-settings.css === */
     /* Settings use one reading column. Only the current editor exposes controls. */
     #configPanel { width: min(100%, var(--reading-max)); margin-inline: auto; }
     #configPanel:not(.hidden) ~ #mainViewContainer { display: none; }
@@ -399,6 +401,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       color: var(--purple);
       border-color: rgba(130, 80, 223, 0.35);
     }
+
+/* === src/panel/styles/02-nav-search.css === */
     /* Navigation stays a single continuous control in a narrow host. */
     .tabs {
       position: relative;
@@ -785,6 +789,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       color: var(--danger);
       border-color: rgba(207, 34, 46, 0.4);
     }
+
+/* === src/panel/styles/03-papers-results.css === */
     /* The query, filters and paper titles share one reading edge. */
     #tab-results, #tab-basket, #tab-runs, .detail-view { max-width: var(--reading-max); margin-inline: auto; width: 100%; }
     .run-summary, .run-options summary, .filter-toolbar, .sort-options, .task-items, .paper-tail,
@@ -957,6 +963,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .paper-tail .btn, .task-items .btn, .filter-chip, .choose-all, .author-chip, .abs-toggle-link,
       #filterPapers, .result-search #resultKeywordInput { min-height: var(--control-lg); }
     }
+
+/* === src/panel/styles/04-graph-timeline.css === */
     /* Keep the chart wide and its reading controls on a single text axis. */
     #tab-graph.no-graph .graph-view { display: none; }
     .graph-toolbar, .graph-layout, .graph-scale, .graph-filter-row, #graphRoles,
@@ -1139,6 +1147,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .graph-view :is(.btn, .checkbox-label, .graph-paper-link) { min-height: var(--control-lg); }
       .graph-scale .btn { min-width: var(--control-lg); }
     }
+
+/* === src/panel/styles/05-reader-library.css === */
     .run-path-bar { display: flex; align-items: center; }
     .run-path-title {
       flex: 1;
@@ -1579,6 +1589,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       flex-wrap: wrap;
       gap: var(--space-2);
     }
+
+/* === src/panel/styles/06-responsive-motion.css === */
     /* Compact hosts keep the rail above content. Full windows give it its own column. */
     #mainViewContainer { min-width: 0; }
     .tab-pane { min-width: 0; }
@@ -2687,6 +2699,172 @@ SOFTWARE.
 
   <script>
     (() => {
+      const SANMU_VERSION = "1.11.1";
+
+      const STAGE_LABELS = {
+        discovered: "待初筛",
+        metadata_checked: "已读摘要",
+        file_obtained: "已获PDF",
+        identity_checked: "已核全文",
+        read: "已精读",
+        excluded: "已排除"
+      };
+
+      const DEFAULT_SETTINGS = {
+        zoteroUrl: "http://127.0.0.1:23119",
+        exportSubdir: "00-收件箱-待整理/文献检索",
+        doc2mdSubdir: "00-收件箱-待整理/文献解析",
+        defaultSources: ["openalex", "semantic-scholar", "crossref"],
+        defaultLimit: 10
+      };
+
+      // Each service owns its status key, save_config argument, aliases, env names,
+      // UI editor metadata, and official portal URL.
+      const CONFIG_GROUPS = [
+        {
+          title: "文献检索",
+          items: [
+            {
+              id: "SciverseKey",
+              key: "sciverse_api_key",
+              field: "sciverseApiKey",
+              fields: ["sciverseApiKey"],
+              env: ["SCIVERSE_API_KEY", "SCIVERSE_API_TOKEN"],
+              label: "SciVerse",
+              channel: "sciverse",
+              description: "全文检索与论文结构提取",
+              url: "https://sciverse.space"
+            },
+            {
+              id: "Ai4scholarKey",
+              key: "ai4scholar_api_key",
+              field: "ai4scholarApiKey",
+              fields: ["ai4scholarApiKey"],
+              env: ["AI4SCHOLAR_API_KEY"],
+              label: "AI4Scholar",
+              channel: "ai4s",
+              description: "学术检索、专利与科研绘图",
+              url: "https://ai4scholar.net"
+            },
+            {
+              id: "ExaKey",
+              key: "exa_api_key",
+              field: "exaApiKey",
+              fields: ["exaApiKey"],
+              env: ["EXA_API_KEY"],
+              label: "Exa",
+              channel: "exa",
+              description: "自然语言检索",
+              url: "https://dashboard.exa.ai/api-keys"
+            },
+            {
+              id: "SerperKey",
+              key: "serper_api_key",
+              field: "serperApiKey",
+              fields: ["serperApiKey"],
+              env: ["SERPER_API_KEY"],
+              label: "Serper",
+              channel: "serper",
+              description: "谷歌学术与专利",
+              url: "https://serper.dev/api-key"
+            }
+          ]
+        },
+        {
+          title: "期刊评价与文档解析",
+          items: [
+            {
+              id: "EasyscholarKey",
+              key: "easyscholar_secret_key",
+              field: "easyscholarSecretKey",
+              fields: ["easyscholarSecretKey"],
+              env: ["EASYSCHOLAR_SECRET_KEY"],
+              label: "easyScholar",
+              description: "分区、影响因子与期刊预警",
+              url: "https://www.easyscholar.cc",
+              stripSpaces: true
+            },
+            {
+              id: "MineruToken",
+              key: "mineru_api_token",
+              field: "mineruApiToken",
+              fields: ["mineruApiToken", "mineruApiKey"],
+              env: ["MINERU_API_TOKEN"],
+              label: "MinerU",
+              channel: "mineru",
+              description: "云端解析 PDF、PPTX 与教材",
+              url: "https://mineru.net/apiManage/token",
+              credential: "Token"
+            }
+          ]
+        },
+        {
+          title: "访问配额与联系信息",
+          items: [
+            {
+              id: "S2Key",
+              key: "semantic_scholar_api_key",
+              field: "s2ApiKey",
+              fields: ["s2ApiKey"],
+              env: ["S2_API_KEY", "SEMANTIC_SCHOLAR_API_KEY"],
+              label: "Semantic Scholar",
+              description: "提高检索配额",
+              url: "https://www.semanticscholar.org/product/api#api-key-form"
+            },
+            {
+              id: "OpenalexKey",
+              key: "openalex_api_key",
+              field: "openalexApiKey",
+              fields: ["openalexApiKey"],
+              env: ["OPENALEX_API_KEY"],
+              label: "OpenAlex",
+              description: "提高检索配额",
+              url: "https://openalex.org/settings/api"
+            },
+            {
+              id: "PoliteEmail",
+              key: "polite_email",
+              field: "politeEmail",
+              fields: ["politeEmail"],
+              env: ["POLITE_EMAIL", "OPENALEX_EMAIL", "CROSSREF_EMAIL", "UNPAYWALL_EMAIL"],
+              label: "联系邮箱",
+              isEmail: true,
+              description: "Polite Pool 与 Unpaywall",
+              url: "https://unpaywall.org/products/api"
+            }
+          ]
+        }
+      ];
+
+      const API_FIELDS = CONFIG_GROUPS.flatMap((group) => group.items);
+      const SECRET_FIELDS = API_FIELDS.filter((item) => !item.isEmail);
+      const CONFIG_SOURCES = { panel: "面板设置", userConfig: "插件配置", systemEnv: "环境变量" };
+
+      function cleanSecretInput(raw, stripAllWhitespace = false) {
+        if (typeof raw !== "string") return "";
+        let s = raw.trim().replace(/^["']+|["']+$/g, "").trim();
+        s = s.replace(/^Bearer\s+/i, "").trim();
+        if (stripAllWhitespace) {
+          s = s.replace(/\s+/g, "");
+        }
+        return s;
+      }
+
+      function maskCredentialValue(val, isEmail = false) {
+        const s = String(val || "").trim();
+        if (!s) return "";
+        if (isEmail) {
+          const atIdx = s.indexOf("@");
+          if (atIdx > 2) return `${s.slice(0, 2)}•••${s.slice(atIdx)}`;
+          return s;
+        }
+        if (s.length >= 10) {
+          return `${s.slice(0, 3)}••••••${s.slice(-2)}`;
+        }
+        return "••••••••";
+      }
+
+      // === src/panel/js/01-state.js ===
       // =========================================================================
       // 1. MCP App Host Bridge
       // =========================================================================
@@ -2709,14 +2887,7 @@ SOFTWARE.
       const actionErrors = new WeakSet();
       const RPC_TIMEOUT_MS = 300000;
 
-      const STAGE_LABELS_MAP = {
-        discovered: "待初筛",
-        metadata_checked: "已读摘要",
-        file_obtained: "已获PDF",
-        identity_checked: "已核全文",
-        read: "已精读",
-        excluded: "已排除"
-      };
+      const STAGE_LABELS_MAP = STAGE_LABELS;
 
       const state = {
         activeTab: "search",
@@ -2850,6 +3021,7 @@ SOFTWARE.
         return "";
       }
 
+      // === src/panel/js/02-bridge-core.js ===
       function sendRpcRequest(method, params = {}, timeoutMs = RPC_TIMEOUT_MS, lookup = null) {
         if (disposed) return Promise.reject(new Error("面板已关闭"));
         const id = rpcId++;
@@ -2909,6 +3081,7 @@ SOFTWARE.
         });
       }
 
+      // === src/panel/js/03-visual-fx.js ===
       // The canvas refracts a procedural light field. The DOM retains the text, hit areas and focus.
       function installNavLens() {
         const canvas = document.getElementById("navLens");
@@ -3133,6 +3306,8 @@ SOFTWARE.
       }
 
       const themeOverrides = new Set();
+
+      // === src/panel/js/04-bridge-tools.js ===
       function applyHostContext(ctx) {
         if (!ctx) return;
         const root = document.documentElement;
@@ -3575,6 +3750,7 @@ SOFTWARE.
       }) : null;
       ro?.observe(document.body);
 
+      // === src/panel/js/05-feedback-nav.js ===
       // =========================================================================
       // 2. UI Helpers, Banner & View Navigation
       // =========================================================================
@@ -3931,6 +4107,7 @@ SOFTWARE.
         return lookupWorks(btn, "search_author", args, `${author.name || "作者"} 的作品`, paper, render);
       }
 
+      // === src/panel/js/06-reader.js ===
       // =========================================================================
       // 3. In-Panel Detail Views (Paper / Raw Serper Item / File)
       // =========================================================================
@@ -4793,6 +4970,7 @@ SOFTWARE.
         });
       }
 
+      // === src/panel/js/07-settings.js ===
       // =========================================================================
       // 4. Rendering Functions
       // =========================================================================
@@ -4839,37 +5017,6 @@ SOFTWARE.
           "exa:auto": "用自然语言描述研究问题"
         })[val] || (val.endsWith(":patents") ? "专利名称或技术关键词" : "例如 single atom catalyst");
       }
-
-      // Each service owns its status key, save_config argument, editor and portal.
-      const CONFIG_GROUPS = [
-        { title: "文献检索", items: [
-          { id: "SciverseKey", key: "sciverse_api_key", field: "sciverseApiKey", label: "SciVerse", channel: "sciverse",
-            description: "全文检索与论文结构提取", url: "https://sciverse.space" },
-          { id: "Ai4scholarKey", key: "ai4scholar_api_key", field: "ai4scholarApiKey", label: "AI4Scholar", channel: "ai4s",
-            description: "学术检索、专利与科研绘图", url: "https://ai4scholar.net" },
-          { id: "ExaKey", key: "exa_api_key", field: "exaApiKey", label: "Exa", channel: "exa",
-            description: "自然语言检索", url: "https://dashboard.exa.ai/api-keys" },
-          { id: "SerperKey", key: "serper_api_key", field: "serperApiKey", label: "Serper", channel: "serper",
-            description: "谷歌学术与专利", url: "https://serper.dev/api-key" }
-        ] },
-        { title: "期刊评价与文档解析", items: [
-          { id: "EasyscholarKey", key: "easyscholar_secret_key", field: "easyscholarSecretKey", label: "easyScholar",
-            description: "分区、影响因子与期刊预警", url: "https://www.easyscholar.cc", stripSpaces: true },
-          { id: "MineruToken", key: "mineru_api_token", field: "mineruApiToken", label: "MinerU", channel: "mineru",
-            description: "云端解析 PDF、PPTX 与教材", url: "https://mineru.net/apiManage/token", credential: "Token" }
-        ] },
-        { title: "访问配额与联系信息", items: [
-          { id: "S2Key", key: "semantic_scholar_api_key", field: "s2ApiKey", label: "Semantic Scholar",
-            description: "提高检索配额", url: "https://www.semanticscholar.org/product/api#api-key-form" },
-          { id: "OpenalexKey", key: "openalex_api_key", field: "openalexApiKey", label: "OpenAlex",
-            description: "提高检索配额", url: "https://openalex.org/settings/api" },
-          { id: "PoliteEmail", key: "polite_email", field: "politeEmail", label: "联系邮箱", isEmail: true,
-            description: "Polite Pool 与 Unpaywall", url: "https://unpaywall.org/products/api" }
-        ] }
-      ];
-      const API_FIELDS = CONFIG_GROUPS.flatMap(group => group.items);
-      const SECRET_FIELDS = API_FIELDS.filter(item => !item.isEmail);
-      const CONFIG_SOURCES = { panel: "面板设置", userConfig: "插件配置", systemEnv: "环境变量" };
 
       function extendedProvider(value) {
         return API_FIELDS.find(item => item.channel && value.startsWith(item.channel + ":"));
@@ -4950,15 +5097,7 @@ SOFTWARE.
         });
       });
 
-      function cleanPastedSecretValue(raw, stripAllWhitespace = false) {
-        if (typeof raw !== "string") return "";
-        let s = raw.trim().replace(/^["']+|["']+$/g, "").trim();
-        s = s.replace(/^Bearer\s+/i, "").trim();
-        if (stripAllWhitespace) {
-          s = s.replace(/\s+/g, "");
-        }
-        return s;
-      }
+      const cleanPastedSecretValue = cleanSecretInput;
 
       function setApiInputVisibility(inputEl, btnEl, showPlain) {
         if (!inputEl) return false;
@@ -5070,6 +5209,7 @@ SOFTWARE.
         updateExtChannelHint();
       }
 
+      // === src/panel/js/08-paper-cards.js ===
       function icon(name) {
         return `<svg class="ui-icon" aria-hidden="true"><use href="#ui-${name}"/></svg>`;
       }
@@ -5790,6 +5930,7 @@ SOFTWARE.
         });
       }
 
+      // === src/panel/js/09-path-nav.js ===
       // A run is a branch only when the user actually followed a paper or author.
       // Visits, matching search terms and timestamps are not evidence of ancestry.
       function markDetailOrigin(paper) {
@@ -5956,6 +6097,8 @@ SOFTWARE.
           if (!expanded) next.scrollIntoView?.({ block: "nearest" });
         }
       }
+
+      // === src/panel/js/10-results.js ===
       function computePaperRecommendScore(p) {
         if (!p) return -999;
         let score = 0;
@@ -6873,6 +7016,7 @@ SOFTWARE.
         }
       }
 
+      // === src/panel/js/11-graph-engine.js ===
       // =========================================================================
       // 4.5 Interactive Literature Relationship Graph (Force & Timeline SVG)
       // =========================================================================
@@ -7649,6 +7793,7 @@ SOFTWARE.
         state.inlineSubRuns.clear();
       });
 
+      // === src/panel/js/12-graph-views.js ===
       function toggleGraphPin(node) {
         if (!node) return;
         node.pinned = !node.pinned;
@@ -8333,6 +8478,7 @@ SOFTWARE.
       document.getElementById("btnGraphZoomIn")?.addEventListener("click", () => zoomGraphByFactor(1.2));
       document.getElementById("btnGraphZoomOut")?.addEventListener("click", () => zoomGraphByFactor(0.84));
 
+      // === src/panel/js/13-library-runs.js ===
       const basketToolbar = document.querySelector("#tab-basket .shelf-toolbar");
       const basketActions = basketToolbar.querySelectorAll("[aria-controls]");
       function showBasketTools(active) {
@@ -8502,6 +8648,7 @@ SOFTWARE.
         }
       }
 
+      // === src/panel/js/14-doc2md.js ===
       // =========================================================================
       // 4b. Document Parsing (sanmu-doc2md) Workbench & Helpers
       // =========================================================================
@@ -8974,7 +9121,7 @@ SOFTWARE.
         updateDoc2mdFormVisibility();
       }
 
-
+      // === src/panel/js/15-update.js ===
       function updatePanelData(data, refreshReader = false) {
         if (disposed || !data) return;
         captureDraftAndFocusState();
@@ -9079,6 +9226,7 @@ SOFTWARE.
         }
       }
 
+      // === src/panel/js/16-events-search.js ===
       // =========================================================================
       // 5. Event Listeners for Forms & Actions
       // =========================================================================
@@ -9674,6 +9822,7 @@ SOFTWARE.
         switchTab("results");
       });
 
+      // === src/panel/js/17-events-doc2md.js ===
       // =========================================================================
       // 6. Document Parsing (sanmu-doc2md) Form & Picker Event Listeners
       // =========================================================================

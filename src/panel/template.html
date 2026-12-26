@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>三木文献检索 (Sanmu Paper Search)</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <style>
+/* @SANMU_PANEL_STYLES */
+  </style>
+</head>
+<body>
+  <!-- Lucide static 1.96.0, navigation icon subset.
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+  -->
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="ui-trees" viewBox="0 0 24 24"><path d="M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0" /> <path d="M7 16v6" /> <path d="M13 19v3" /> <path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5" /></symbol>
+    <symbol id="ui-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol>
+    <symbol id="ui-files" viewBox="0 0 24 24"><path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" /> <path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z" /> <path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1" /></symbol>
+    <symbol id="ui-network" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1" /> <rect x="2" y="16" width="6" height="6" rx="1" /> <rect x="9" y="2" width="6" height="6" rx="1" /> <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" /> <path d="M12 12V8" /></symbol>
+    <symbol id="ui-bookmark" viewBox="0 0 24 24"><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z" /></symbol>
+    <symbol id="ui-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> <path d="M12 7v5l4 2" /></symbol>
+    <symbol id="ui-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol>
+    <symbol id="ui-scan-search" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> <circle cx="12" cy="12" r="3" /> <path d="m16 16-1.9-1.9" /></symbol>
+    <symbol id="ui-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /> <path d="M2 12h20" /></symbol>
+    <symbol id="ui-user-round" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" /></symbol>
+    <symbol id="ui-paperclip" viewBox="0 0 24 24"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551" /></symbol>
+    <symbol id="ui-pen-tool" viewBox="0 0 24 24"><path d="m18 13-.654-4.736a4 4 0 0 0-2.756-3.266l-9.163-2.9a2 2 0 0 0-2.017.493l-.82.819a2 2 0 0 0-.492 2.017l2.9 9.163a4 4 0 0 0 3.266 2.756L13 18" /> <path d="M18.648 12.352a1.205 1.205 0 0 1 1.704 0l1.296 1.296a1.205 1.205 0 0 1 0 1.704l-6.296 6.296a1.205 1.205 0 0 1-1.704 0l-1.296-1.296a1.205 1.205 0 0 1 0-1.704z" /> <path d="m3 3 6.586 6.586" /> <circle cx="11" cy="11" r="2" /></symbol>
+    <symbol id="ui-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></symbol>
+    <symbol id="ui-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol>
+    <symbol id="ui-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7" /> <path d="M12 19V5" /></symbol>
+    <symbol id="ui-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+    <symbol id="ui-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="19" cy="12" r="1" /> <circle cx="5" cy="12" r="1" /></symbol>
+    <symbol id="ui-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol>
+    <symbol id="ui-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+    <symbol id="ui-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10" /> <path d="M7 17 17 7" /></symbol>
+    <symbol id="ui-quote" viewBox="0 0 24 24"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" /> <path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" /></symbol>
+    <symbol id="ui-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+    <symbol id="ui-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol>
+    <symbol id="ui-notebook-pen" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" /> <path d="M2 6h4" /> <path d="M2 10h4" /> <path d="M2 14h4" /> <path d="M2 18h4" /> <path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" /></symbol>
+    <symbol id="ui-book-open" viewBox="0 0 24 24"><path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /></symbol>
+  </svg>
+  <div class="app-shell" id="appRoot">
+    <div class="lookup-status hidden" id="lookupStatus">
+      <span role="status"></span>
+      <span class="elapsed" aria-hidden="true"></span>
+      <button type="button" class="btn sm"></button>
+    </div>
+    <!-- Notification / Loading Banner -->
+    <div id="bannerBox" role="status" class="notice hidden">
+      <span id="bannerText" style="flex:1;"></span>
+      <div style="display:flex; gap: var(--space-1); align-items:center;">
+        <button class="btn sm danger hidden" id="btnBannerUndoZotero">撤销导入</button>
+        <button class="btn sm hidden" id="btnBannerOpenAction">打开文件/目录</button>
+        <button class="btn sm" id="btnDismissBanner" aria-label="关闭通知" style="padding: var(--space-1) var(--space-2);">✕</button>
+      </div>
+    </div>
+
+    <section id="configPanel" class="hidden" aria-labelledby="configTitle">
+      <header class="config-header">
+        <button class="btn config-link" id="btnCloseConfig"><svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>返回</button>
+        <h1 id="configTitle">设置</h1>
+        <button class="btn primary hidden" id="btnSaveConfig">保存更改</button>
+      </header>
+      <section class="config-group">
+        <h2>本地文库与文件</h2>
+        <div class="config-list">
+          <details class="config-item" name="settings">
+            <summary>
+              <span class="config-label">Zotero<small>导入分类与本机连接</small></span>
+              <span class="config-state" id="zoteroStatus"></span>
+              <svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>
+            </summary>
+            <div class="config-editor">
+              <div class="field">
+                <label for="globalZoteroColSelect">本次导入到</label>
+                <select id="globalZoteroColSelect"><option value="">我的文库（根目录）</option></select>
+              </div>
+              <div class="field">
+                <label for="cfgZoteroUrl">本机服务地址</label>
+                <input type="text" id="cfgZoteroUrl" value="http://127.0.0.1:23119" spellcheck="false" />
+              </div>
+              <button class="btn config-link hidden" id="btnGlobalUndoZotero">撤销上次导入</button>
+            </div>
+          </details>
+          <details class="config-item" name="settings">
+            <summary>
+              <span class="config-label">保存位置<small>PDF、补充材料与解析文档</small></span>
+              <span class="config-state"></span>
+              <svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>
+            </summary>
+            <div class="config-editor">
+              <div class="field">
+                <label for="globalSaveDirInput">PDF 与补充材料</label>
+                <div class="config-input-row">
+                  <input type="text" id="globalSaveDirInput" value="00-收件箱-待整理/文献检索" spellcheck="false" aria-describedby="configPathHelp" />
+                  <button class="btn config-link" id="btnOpenSaveDir" title="在系统中打开下载目录"><svg class="ui-icon" aria-hidden="true"><use href="#ui-folder-open"/></svg>打开</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="cfgDoc2mdSubdirInput">解析文档</label>
+                <input type="text" id="cfgDoc2mdSubdirInput" value="00-收件箱-待整理/文献解析" spellcheck="false" aria-describedby="configPathHelp" />
+              </div>
+              <span class="config-tip" id="configPathHelp">可使用相对工作区的路径或本机绝对路径。</span>
+            </div>
+          </details>
+        </div>
+      </section>
+      <div id="apiFields"></div>
+      <div class="config-tools">
+        <button class="btn config-link" id="btnRunDoctorInCfg" aria-controls="configDoctorReport">环境自检</button>
+        <span id="pythonStatus" class="hidden">缺少 Python</span>
+        <button class="btn config-link" id="btnClearSavedKeys">清空面板密钥</button>
+      </div>
+      <div id="configDoctorReport" role="status"></div>
+      <footer class="config-about">
+        <span id="apiStatus"></span>
+        <span class="brand-sub">v__SANMU_VERSION_LITERAL__</span>
+      </footer>
+    </section>
+
+    <!-- MainView vs In-Panel DetailView -->
+    <div id="mainViewContainer">
+      <!-- Main Navigation Tabs -->
+      <nav class="tabs" aria-label="文献工作台">
+        <div class="rail-name"><svg class="ui-icon" aria-hidden="true"><use href="#ui-trees"/></svg>三木文献</div>
+        <canvas id="navLens" aria-hidden="true"></canvas>
+        <button class="tab-btn active" data-tab="search" aria-pressed="true" aria-controls="tab-search" aria-label="检索发现" title="检索发现"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-search"/></svg>检索</button>
+        <button class="tab-btn" data-tab="results" aria-pressed="false" aria-controls="tab-results" aria-label="检索结果" title="检索结果"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-files"/></svg>结果<span id="tabCountResults">0</span></button>
+        <button class="tab-btn" data-tab="graph" aria-pressed="false" aria-controls="tab-graph" aria-label="关系图谱" title="关系图谱"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-network"/></svg>图谱<span id="tabCountGraph">0</span></button>
+        <button class="tab-btn" data-tab="basket" aria-pressed="false" aria-controls="tab-basket" aria-label="收藏篮" title="收藏篮"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-bookmark"/></svg>收藏<span id="tabCountBasket">0</span></button>
+        <button class="tab-btn" data-tab="runs" aria-pressed="false" aria-controls="tab-runs" aria-label="搜索历史" title="搜索历史"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-history"/></svg>历史<span id="tabCountRuns">0</span></button>
+        <button class="tab-btn" data-tab="doc2md" aria-pressed="false" aria-controls="tab-doc2md" aria-label="文档解析" title="文档解析"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-file-text"/></svg>解析<span id="tabCountDoc2md">0</span></button>
+        <button aria-controls="configPanel" aria-expanded="false" id="btnToggleConfig" title="设置" aria-label="设置"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-settings"/></svg>设置</button>
+      </nav>
+
+      <!-- TAB 1: SEARCH & DISCOVERY -->
+      <div id="tab-search" class="tab-pane">
+        <div class="search-layout">
+          <header class="wordmark">
+            <h1>文献检索</h1>
+            <canvas id="landscape" aria-hidden="true" width="1440" height="375"></canvas>
+          </header>
+          <div class="composer">
+            <textarea rows="1" id="qSearch" aria-label="文献检索" placeholder="输入关键词、DOI 或论文编号"></textarea>
+            <div class="query-options">
+              <button type="button" id="modeToggle" popovertarget="searchModeBar" title="切换检索方式">
+                <span id="currentMode">主题检索</span><svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>
+              </button>
+              <button type="button" id="filterToggle" aria-controls="queryFilters" aria-expanded="false" aria-label="筛选条件" title="来源、排序与年份">
+                <svg class="ui-icon" aria-hidden="true"><use href="#ui-sliders-horizontal"/></svg>筛选
+              </button>
+              <button class="btn primary exec-btn" id="btnExecSearch" aria-label="开始检索" title="开始检索 (Enter)">
+                <svg class="ui-icon" aria-hidden="true"><use href="#ui-arrow-up"/></svg>
+              </button>
+            </div>
+          </div>
+          <div popover="auto" id="searchModeBar" role="group" aria-label="检索方式">
+            <button class="mode-chip active" data-mode="search" aria-pressed="true" aria-controls="form-search" title="关键词与 DOI、arXiv、PMID 等论文标识符"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-scan-search"/></svg>主题检索</button>
+            <button class="mode-chip" data-mode="serper" aria-pressed="false" aria-controls="form-serper" title="SciVerse、谷歌学术、专利与 AI 语义检索"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-globe"/></svg>扩展检索</button>
+            <button class="mode-chip" data-mode="author" aria-pressed="false" aria-controls="form-author" title="按学者或论文查找代表作"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-user-round"/></svg>学者代表作</button>
+            <button class="mode-chip" data-mode="epmc" aria-pressed="false" aria-controls="form-epmc" title="通过 Europe PMC 获取全文与 SI"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-paperclip"/></svg>全文与补充材料</button>
+            <button class="mode-chip" data-mode="ai4s-studio" aria-pressed="false" aria-controls="form-ai4s-studio" title="科研绘图与自动引文"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-pen-tool"/></svg>绘图与自动引文</button>
+          </div>
+
+          <div class="mode-form" id="form-search">
+            <div class="form-grid">
+              <div id="zhQueryNotice" class="notice warn hidden" style="margin-top: var(--space-1);">
+                <span style="flex:1; font-size: var(--type-caption);">当前来源以英文题录为主。使用英文关键词能减少漏检。</span>
+                <div style="display:flex; gap: var(--space-2); flex-wrap:wrap;">
+                  <button type="button" class="btn sm primary" id="btnAskAiTranslateSearch">转为英文检索式并搜索</button>
+                  <button type="button" class="btn sm" id="btnSwitchExaForZh">用 Exa 检索中文</button>
+                </div>
+              </div>
+              <div id="queryFilters" class="hidden">
+                <div class="checkbox-group" role="group" aria-label="检索来源">
+                  <label class="checkbox-label"><input type="checkbox" class="src-chk" value="openalex" checked /> OpenAlex</label>
+                  <label class="checkbox-label"><input type="checkbox" class="src-chk" value="semantic-scholar" checked /> Semantic Scholar</label>
+                  <label class="checkbox-label"><input type="checkbox" class="src-chk" value="crossref" checked /> Crossref</label>
+                </div>
+                <div class="search-filters">
+                <div class="field">
+                  <label for="qTopicSort">排序方式</label>
+                  <select id="qTopicSort">
+                    <option value="relevance">相关性优先</option>
+                    <option value="cited">高被引优先</option>
+                    <option value="date">最新发表优先</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="qSearchYearFrom">起始年份</label>
+                  <input type="number" id="qSearchYearFrom" placeholder="如 2021" />
+                </div>
+                <div class="field">
+                  <label for="qSearchYearTo">结束年份</label>
+                  <input type="number" id="qSearchYearTo" placeholder="如 2026" />
+                </div>
+                <div class="field">
+                  <label for="qSearchLimit">每源条数 (1-20)</label>
+                  <input type="number" id="qSearchLimit" value="10" min="1" max="20" />
+                </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 2: Google Scholar / Patents / PubMed / Snippets (AI4Scholar & Serper) & Exa AI Neural Search -->
+          <div class="mode-form hidden" id="form-serper">
+            <div class="form-grid">
+              <div id="serperKeyHint" class="source-row hidden">
+                <span id="serperKeyHintText">当前检索通道需要配置 API Key。</span>
+                <div style="display:flex; gap: var(--space-2); flex-wrap:wrap;">
+                  <button type="button" class="btn sm" id="btnGetExtKeyLink">获取密钥 ↗</button>
+                  <button type="button" class="btn sm primary" id="btnJumpConfigFromSerper">配置密钥</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="qExtChannel">数据源</label>
+                  <select id="qExtChannel">
+                    <option value="sciverse:semantic-search">SciVerse · 全文语义检索</option>
+                    <option value="sciverse:meta-search">SciVerse · 题录与布尔检索</option>
+                    <option value="sciverse:schema-search">SciVerse · 结构化论文检索</option>
+                    <option value="sciverse:schema-materials">SciVerse · 复现与方法材料包</option>
+                    <option value="sciverse:schema-evidence">SciVerse · 跨论文证据</option>
+                    <option value="ai4s:gs-search">Google Scholar · AI4Scholar</option>
+                    <option value="ai4s:patents">Google Patents · AI4Scholar</option>
+                    <option value="ai4s:pubmed-search">PubMed · AI4Scholar</option>
+                    <option value="ai4s:s2-snippets">Semantic Scholar 全文 · AI4Scholar</option>
+                    <option value="ai4s:s2-bulk">Semantic Scholar 布尔检索 · AI4Scholar</option>
+                    <option value="exa:auto">Exa · 自然语言检索</option>
+                    <option value="serper:scholar">Google Scholar · Serper</option>
+                    <option value="serper:patents">Google Patents · Serper</option>
+                    <option value="serper:search">网页搜索 · Serper</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label id="qExtQueryLabel" for="qExtQuery">检索词</label>
+                <input type="text" id="qExtQuery" placeholder="例如: single atom NiO carbon nitride photocatalytic hydrogen" />
+              </div>
+              <div class="form-row" id="extSciverseExtraRow" style="display:none;">
+                <div class="field" id="sciverseSemModeField">
+                  <label for="qExtSciverseSemMode">语义检索深度</label>
+                  <select id="qExtSciverseSemMode">
+                    <option value="balanced">混合检索 (Balanced · 默认)</option>
+                    <option value="quality">深度多路改写 (Quality)</option>
+                    <option value="fast">极速关键词 (Fast)</option>
+                  </select>
+                </div>
+                <div class="field" id="sciverseFreshnessField" style="display:none;">
+                  <label for="qExtSciverseFreshness">新鲜度加权</label>
+                  <select id="qExtSciverseFreshness">
+                    <option value="NONE">不加权</option>
+                    <option value="MILD" selected>MILD (近10年偏新)</option>
+                    <option value="STRONG">STRONG (近3年最新)</option>
+                  </select>
+                </div>
+                <div class="field" id="sciverseImpactField" style="display:none;">
+                  <label for="qExtSciverseImpact">影响力加权</label>
+                  <select id="qExtSciverseImpact">
+                    <option value="NONE">不加权</option>
+                    <option value="MILD" selected>MILD (高被引轻度上浮)</option>
+                    <option value="STRONG">STRONG (强偏高被引)</option>
+                  </select>
+                </div>
+                <div class="field" id="sciverseGoalField" style="display:none;">
+                  <label for="qExtSciverseGoal">研究目标</label>
+                  <select id="qExtSciverseGoal">
+                    <option value="reproduction" selected>实验复现 (Reproduction)</option>
+                    <option value="method">方法架构剖析 (Method)</option>
+                    <option value="benchmark">基准对比 (Benchmark)</option>
+                    <option value="survey">领域综述 (Survey)</option>
+                    <option value="overview">全文概览 (Overview)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row" id="extPatentExtraRow" style="display:none;">
+                <div class="field">
+                  <label for="qExtPatentCountry">国家或地区代码</label>
+                  <input type="text" id="qExtPatentCountry" placeholder="如 CN,US,EP,WO,JP" />
+                </div>
+                <div class="field">
+                  <label for="qExtPatentStatus">专利状态</label>
+                  <select id="qExtPatentStatus">
+                    <option value="">全部状态</option>
+                    <option value="GRANT">已授权 (GRANT)</option>
+                    <option value="APPLICATION">申请公开 (APPLICATION)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="qExtPatentAssignee">专利申请人</label>
+                  <input type="text" id="qExtPatentAssignee" placeholder="如 中国科学院 或 MIT" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="qExtYearFrom">起始年份</label>
+                  <input type="number" id="qExtYearFrom" placeholder="如 2021" />
+                </div>
+                <div class="field">
+                  <label for="qExtYearTo">结束年份</label>
+                  <input type="number" id="qExtYearTo" placeholder="如 2026" />
+                </div>
+                <div class="field">
+                  <label for="qExtLimit">条数上限</label>
+                  <input type="number" id="qExtLimit" value="10" min="1" max="20" />
+                </div>
+                <div class="field submit-field">
+                  <button class="btn primary exec-btn" id="btnExecExtSearch">开始检索</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 3: Author Search -->
+          <div class="mode-form hidden" id="form-author">
+            <div class="form-grid">
+              <div class="form-row">
+                <div class="field field-wide">
+                  <label for="qAuthorName">作者姓名</label>
+                  <input type="text" id="qAuthorName" placeholder="如 Tian Xie" />
+                </div>
+                <div class="field">
+                  <label for="qAuthorProvider">数据源</label>
+                  <select id="qAuthorProvider">
+                    <option value="openalex">OpenAlex</option>
+                    <option value="semantic-scholar">Semantic Scholar</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field field-wide">
+                  <label for="qAuthorTopic">研究方向</label>
+                  <input type="text" id="qAuthorTopic" placeholder="如 photocatalysis" />
+                </div>
+                <div class="field">
+                  <label for="qAuthorSort">作品排序</label>
+                  <select id="qAuthorSort">
+                    <option value="">默认</option>
+                    <option value="cited">高被引代表作优先</option>
+                    <option value="date">最新发表优先</option>
+                  </select>
+                </div>
+              </div>
+              <details class="sub-fold">
+                <summary>根据 DOI 或作者 ID 区分同名作者</summary>
+                <div class="form-row" style="margin-top: var(--space-2);">
+                  <div class="field">
+                    <label for="qAuthorFromPaper">代表作 DOI</label>
+                    <input type="text" id="qAuthorFromPaper" placeholder="填写 DOI" />
+                  </div>
+                  <div class="field">
+                    <label for="qAuthorId">作者 ID</label>
+                    <input type="text" id="qAuthorId" placeholder="可选，如 A5047449616" />
+                  </div>
+                  <div class="field">
+                    <label for="qAuthorYearFrom">起始年份</label>
+                    <input type="number" id="qAuthorYearFrom" placeholder="可选" />
+                  </div>
+                </div>
+              </details>
+              <div class="form-row" style="justify-content:space-between;">
+                <div class="field" style="max-width:10em;">
+                  <label for="qAuthorLimit">最多返回</label>
+                  <input type="number" id="qAuthorLimit" value="10" min="1" max="20" />
+                </div>
+                <div class="field submit-field">
+                  <button class="btn primary exec-btn" id="btnExecAuthor">查找学者与作品</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 4: Europe PMC Search -->
+          <div class="mode-form hidden" id="form-epmc">
+            <div class="form-grid">
+              <div class="form-row">
+                <div class="field field-wide">
+                  <label for="qEpmcQuery">检索词、DOI、PMCID 或 PMID</label>
+                  <input type="text" id="qEpmcQuery" placeholder="如 PMC12710600" />
+                </div>
+                <div class="field">
+                  <label for="qEpmcSort">排序方式</label>
+                  <select id="qEpmcSort">
+                    <option value="relevance">按相关性</option>
+                    <option value="cited">按被引次数</option>
+                    <option value="date">按最新发表</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row" style="justify-content:space-between;">
+                <div class="checkbox-group">
+                  <label class="checkbox-label"><input type="checkbox" id="qEpmcSuppl" /> 仅看含补充材料 (SI)</label>
+                  <label class="checkbox-label"><input type="checkbox" id="qEpmcOa" /> 仅看开放获取 (OA)</label>
+                  <label class="checkbox-label"><input type="checkbox" id="qEpmcFulltext" /> 收录免费全文</label>
+                  <label class="checkbox-label"><input type="checkbox" id="qEpmcPreprints" /> 仅看预印本</label>
+                </div>
+                <div class="epmc-submit">
+                  <div class="field field-limit">
+                    <label for="qEpmcLimit">条数上限</label>
+                    <input type="number" id="qEpmcLimit" value="10" min="1" max="20" />
+                  </div>
+                  <div class="field" style="flex:0 0 auto;justify-content:flex-end;">
+                      <button class="btn primary exec-btn" id="btnExecEpmc">开始检索</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 5: AI4Scholar Scientific Drawing (Nano Draw) & Auto-Cite -->
+          <div class="mode-form hidden" id="form-ai4s-studio">
+            <div class="form-grid">
+              <div class="form-row">
+                <div class="field">
+                  <label for="qStudioToolMode">AI4Scholar 工具</label>
+                  <select id="qStudioToolMode">
+                    <option value="draw:smart">智能科研绘图</option>
+                    <option value="draw:generate">按描述绘图</option>
+                    <option value="draw:style">迁移图表风格</option>
+                    <option value="draw:edit">编辑已有配图</option>
+                    <option value="draw:vectorize">转为 PDF 与可编辑 PPTX（3 积分）</option>
+                    <option value="draw:svg">生成 SVG 矢量图</option>
+                    <option value="draw:critic">审阅科研配图</option>
+                    <option value="auto-cite">自动匹配参考文献</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label id="qStudioPromptLabel" for="qStudioPrompt">配图描述</label>
+                <textarea id="qStudioPrompt" rows="4" placeholder="描述图中要表达的内容"></textarea>
+              </div>
+              <div class="form-row" id="studioDrawOptionsRow">
+                <div class="field">
+                  <label for="qStudioModel">绘图模型</label>
+                  <select id="qStudioModel">
+                    <option value="flash">Flash (快速 · 推荐)</option>
+                    <option value="flash31">Flash 3.1 (均衡)</option>
+                    <option value="pro">Pro (最高画质)</option>
+                    <option value="gptimage">GPT Image 2 (精细插画)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="qStudioAspect">宽高比</label>
+                  <select id="qStudioAspect">
+                    <option value="16:9">16:9 (宽屏机理图)</option>
+                    <option value="1:1">1:1 (正方形)</option>
+                    <option value="4:3">4:3 (标准横版)</option>
+                    <option value="3:2">3:2 (期刊双栏)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="qStudioSize">分辨率</label>
+                  <select id="qStudioSize">
+                    <option value="2K">2K 高清 (默认)</option>
+                    <option value="1K">1K 标准</option>
+                    <option value="4K">4K 超清印刷级</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="qStudioStylePreset">风格预设</label>
+                  <select id="qStudioStylePreset">
+                    <option value="">默认科研风</option>
+                    <option value="nature">Nature 顶刊风</option>
+                    <option value="biorender">BioRender 生物医学风</option>
+                    <option value="schematic">工程/催化机理示意图</option>
+                    <option value="threed">3D 纳米材料渲染</option>
+                    <option value="textbook">经典教科书插图</option>
+                    <option value="infograph">科研信息图</option>
+                    <option value="electron">电子显微伪彩风</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field" id="studioImageInputWrap">
+                <label for="qStudioRefImage">参考图网址或本地路径</label>
+                <input type="text" id="qStudioRefImage" placeholder="PNG 或 JPG" />
+              </div>
+              <div class="form-row hidden" id="studioAutoCiteOptionsRow">
+                <div class="field">
+                  <label for="qStudioCiteStyle">参考文献格式</label>
+                  <select id="qStudioCiteStyle">
+                    <option value="gbt7714">GB/T 7714 (中国国标)</option>
+                    <option value="nature">Nature</option>
+                    <option value="acs">ACS (美国化学会)</option>
+                    <option value="ieee">IEEE</option>
+                    <option value="apa">APA</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="qStudioMinCitations">最少匹配引用数 (1-50)</label>
+                  <input type="number" id="qStudioMinCitations" value="8" min="1" max="50" />
+                </div>
+                <div class="field">
+                  <label for="qStudioCiteField">学科领域</label>
+                  <input type="text" id="qStudioCiteField" placeholder="如 materials science" />
+                </div>
+              </div>
+              <div class="form-row studio-submit">
+                <span>结果将保存到下载目录</span>
+                <button class="btn primary exec-btn" id="btnExecStudio">生成配图</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Preview of Current Active Run inside Search Tab -->
+        <div id="searchTabQuickResults"></div>
+      </div>
+
+      <!-- TAB 2: RESULTS & FULL LIST -->
+      <div id="tab-results" class="tab-pane hidden">
+        <div id="runSessionNavBar"></div>
+        <div id="activeRunHeader"></div>
+        <div id="activeRunContent"></div>
+      </div>
+
+      <!-- TAB 2.5: LITERATURE RELATIONSHIP GRAPH -->
+      <div id="tab-graph" class="tab-pane hidden">
+        <div id="graphEmpty"></div>
+        <section class="graph-view" aria-label="文献关系图谱">
+          <div class="graph-toolbar">
+            <div class="graph-layout" role="group" aria-label="图谱布局">
+              <button class="btn graph-layout-btn" aria-pressed="true" data-layout="force">关系网络</button>
+              <button class="btn graph-layout-btn" aria-pressed="false" data-layout="timeline">时间轴</button>
+            </div>
+            <button class="btn" id="graphLegendToggle" aria-expanded="false" aria-controls="graphLegend">图例</button>
+            <button class="btn" id="graphFilterToggle" aria-expanded="false" aria-controls="graphFilters">
+              <svg class="ui-icon" aria-hidden="true"><use href="#ui-sliders-horizontal"/></svg><span id="graphFilterState">筛选</span>
+            </button>
+          </div>
+          <div class="graph-options hidden" id="graphFilters">
+            <div class="graph-filter-row" role="group" aria-label="显示关系">
+              <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="cites" checked />引用 <span id="citesCount"></span></label>
+              <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="similar" checked />相似 <span id="similarCount"></span></label>
+              <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="coauthor" checked />共著 <span id="coauthorCount"></span></label>
+            </div>
+            <label class="checkbox-label"><input type="checkbox" id="chkPinDraggedNode" />拖动后固定位置</label>
+          </div>
+          <div class="graph-options hidden" id="graphLegend">
+            <div id="graphRoles"></div>
+            <p>箭头指向被引用的论文。长虚线表示相似，短虚线表示共著。</p>
+            <p>紫色虚环表示桥梁文献，金色虚环表示共被引文献。金色实环表示已存入 Zotero，星标表示已收藏。</p>
+            <p>拖动节点调整位置，双击固定或解锁。也可聚焦节点后用方向键选择，按空格固定或解锁，按 Enter 阅读。</p>
+          </div>
+          <div class="graph-workspace">
+            <div class="graph-stage" id="graphStageContainer">
+              <svg id="graphSvg" viewBox="0 0 720 430" role="group" aria-label="文献节点，方向键选择，Enter 阅读"></svg>
+              <div class="graph-scale">
+                <span id="graphSummarySubtitle"></span>
+                <button class="btn" id="btnGraphZoomOut" aria-label="缩小画布" title="缩小画布">−</button>
+                <button class="btn" id="btnGraphZoomIn" aria-label="放大画布" title="放大画布">+</button>
+                <button class="btn" id="btnResetGraphZoom" title="居中复位、释放固定节点并清除年份筛选">复位</button>
+              </div>
+            </div>
+            <div class="graph-reading">
+              <div id="graphHoverTooltip" class="graph-tooltip hidden"></div>
+              <div id="graphSelectedNodeCard"></div>
+              <div id="graphIntelligencePanel" class="hidden"></div>
+            </div>
+          </div>
+          <div id="graphTimelineChronicle" class="hidden"></div>
+        </section>
+      </div>
+
+      <!-- TAB 3: BASKET (FAVORITES) -->
+      <div id="tab-basket" class="tab-pane hidden">
+        <div class="shelf-toolbar">
+          <header class="shelf-heading">
+            <h2>收藏文献 <span id="basketTotal"></span></h2>
+            <button class="btn" id="basketCiteToggle" aria-expanded="false" aria-controls="basketCitation">引用</button>
+            <button class="btn" id="basketManageToggle" aria-expanded="false" aria-controls="basketManage">管理</button>
+          </header>
+          <section id="basketCitation" class="shelf-panel hidden" aria-label="全部收藏的参考文献">
+            <div class="shelf-actions" role="group" aria-label="引用格式">
+              <button class="filter-chip cite-tab active" data-cite="gbt7714" aria-pressed="true">GB/T 7714</button>
+              <button class="filter-chip cite-tab" data-cite="bibtex" aria-pressed="false">BibTeX</button>
+              <button class="filter-chip cite-tab" data-cite="apa" aria-pressed="false">APA</button>
+              <button class="btn" id="btnCopyCitation">复制全部</button>
+            </div>
+            <pre id="citationPreviewBox"></pre>
+          </section>
+          <section id="basketManage" class="shelf-panel hidden" aria-label="管理全部收藏">
+            <div class="task-group">
+              <strong id="basketScope"></strong>
+              <div class="task-items">
+                <button class="btn exec-btn" id="btnBatchSaveBasketToZotero">存入 Zotero</button>
+                <button class="btn" id="btnSendBasketToChat">发到对话作比较</button>
+              </div>
+            </div>
+            <div class="task-items shelf-cleanup">
+              <button class="btn danger" id="btnClearBasket">清空收藏篮</button>
+            </div>
+          </section>
+          <div id="basketTagFilterBar" class="shelf-actions hidden" role="group" aria-label="筛选课题"></div>
+        </div>
+        <div id="basketListContainer"></div>
+      </div>
+
+      <!-- TAB 4: SEARCH HISTORY & CLEANUP -->
+      <div id="tab-runs" class="tab-pane hidden">
+        <div class="shelf-toolbar">
+          <header class="shelf-heading">
+            <h2>检索历史</h2>
+            <button class="btn" id="runsManageToggle" aria-expanded="false" aria-controls="historyTools">管理</button>
+          </header>
+          <div class="shelf-panel hidden" id="historyTools">
+            <div class="task-items">
+              <span id="selectedRunsLabel" role="status"></span>
+              <button class="btn exec-btn hidden" id="btnMergeSelectedRuns">合并去重</button>
+              <button class="btn exec-btn hidden" id="btnDiffSelectedRuns">对比两次结果</button>
+              <button class="btn danger exec-btn hidden" id="btnDeleteSelectedRuns">删除已选</button>
+              <button class="btn danger" id="btnClearAllRuns">清空全部历史</button>
+            </div>
+          </div>
+        </div>
+        <div id="runsListContainer"></div>
+      </div>
+
+      <!-- TAB 6: DOCUMENT PARSING & OBSIDIAN KNOWLEDGE BASE (sanmu-doc2md) -->
+      <section id="tab-doc2md" class="tab-pane hidden" aria-labelledby="parseHeading">
+        <header class="parse-heading">
+          <h2 id="parseHeading">文档解析</h2>
+          <button type="button" class="btn parse-secondary exec-btn" id="btnDoc2mdDoctor">检查环境</button>
+        </header>
+        <div class="mode-bar" id="doc2mdSourceBar" role="group" aria-label="选择文档来源">
+          <button type="button" class="mode-chip active doc2md-src-chip" data-src="local" aria-pressed="true" aria-controls="doc2mdForm">本地文件</button>
+          <button type="button" class="mode-chip doc2md-src-chip" data-src="zotero" aria-pressed="false" aria-controls="doc2mdZoteroBrowserWrap">Zotero</button>
+          <button type="button" class="mode-chip doc2md-src-chip" data-src="papers" aria-pressed="false" aria-controls="doc2mdLocalPapersWrap">已下载</button>
+        </div>
+        <div id="doc2mdZoteroBrowserWrap" class="hidden">
+          <div class="parse-library">
+            <select id="doc2mdZoteroColSelect" aria-label="Zotero 分类"><option value="">全部分类</option></select>
+            <div class="parse-path">
+              <input type="text" id="doc2mdZoteroQueryInput" aria-label="检索 Zotero" placeholder="标题、作者、年份或 DOI" />
+              <button type="button" class="btn exec-btn" id="btnLoadZoteroPdfs">查找 PDF</button>
+            </div>
+          </div>
+          <div id="doc2mdZoteroItemsMount"></div>
+        </div>
+        <div id="doc2mdLocalPapersWrap" class="hidden">
+          <div id="doc2mdLocalPapersMount"></div>
+        </div>
+        <div id="doc2mdForm" class="parse-fields">
+          <div id="doc2mdBoundMetaBar" class="parse-heading hidden">
+            <div id="doc2mdBoundMetaText"></div>
+            <button type="button" class="btn parse-secondary" id="btnClearDoc2mdMeta">移除题录</button>
+          </div>
+          <div class="parse-columns">
+            <div class="field">
+              <label for="doc2mdModeSelect">文档类型</label>
+              <select id="doc2mdModeSelect">
+                <option value="research">科研论文</option>
+                <option value="slides">课程课件</option>
+                <option value="book">教材或专著</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="doc2mdEngineSelect">解析方式</label>
+              <select id="doc2mdEngineSelect">
+                <option value="mineru">MinerU 云端 OCR</option>
+                <option value="local_fast">本地提取</option>
+                <option value="existing_raw">已有 OCR 目录</option>
+              </select>
+            </div>
+          </div>
+          <div class="field hidden" id="doc2mdRawDirField">
+            <label for="doc2mdRawDirInput">MinerU 识别结果</label>
+            <div class="parse-path">
+              <input type="text" id="doc2mdRawDirInput" placeholder="raw 或其上级目录" />
+              <button type="button" class="btn" id="btnPickDoc2mdRawDir">选择目录</button>
+            </div>
+          </div>
+          <div class="field" id="doc2mdMainFileField">
+            <label id="doc2mdMainFileLabel" for="doc2mdMainFileInput">论文正文 PDF</label>
+            <div class="parse-path">
+              <input type="text" id="doc2mdMainFileInput" placeholder="粘贴文件路径" />
+              <button type="button" class="btn" id="btnPickDoc2mdMainFile"><svg class="ui-icon" aria-hidden="true"><use href="#ui-folder-open"/></svg>选择文件</button>
+            </div>
+          </div>
+          <div>
+            <details id="doc2mdSiFileField" class="parse-attachment">
+              <summary><svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>补充材料 SI</summary>
+              <div class="parse-path">
+                <input type="text" id="doc2mdSiFileInput" aria-label="补充材料 PDF" placeholder="补充材料 PDF 路径" />
+                <button type="button" class="btn" id="btnPickDoc2mdSiFile">选择 PDF</button>
+                <button type="button" class="btn parse-secondary" id="btnClearDoc2mdSiFile">移除</button>
+              </div>
+              <label class="checkbox-label"><input type="checkbox" id="chkDoc2mdAutoSi" checked />自动匹配同目录的 SI 文件</label>
+            </details>
+            <details id="doc2mdPptxFileField" class="parse-attachment hidden">
+              <summary><svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>课件源文件 PPTX</summary>
+              <div class="parse-path">
+                <input type="text" id="doc2mdPptxFileInput" aria-label="课件源文件" placeholder="用于校对文字和提取原图" />
+                <button type="button" class="btn" id="btnPickDoc2mdPptxFile">选择 PPTX</button>
+              </div>
+            </details>
+            <div class="parse-book hidden" id="doc2mdBookExtraRow">
+              <div class="field">
+                <label for="doc2mdChunkSizeInput">每片页数</label>
+                <input type="number" id="doc2mdChunkSizeInput" value="96" min="10" max="200" />
+              </div>
+              <div class="field">
+                <label for="doc2mdChaptersJsonInput">章节文件</label>
+                <div class="parse-path">
+                  <input type="text" id="doc2mdChaptersJsonInput" placeholder="默认自动分章" />
+                  <button type="button" class="btn" id="btnPickDoc2mdChaptersJson">选择 JSON</button>
+                </div>
+              </div>
+            </div>
+            <details class="section-options">
+              <summary><svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>识别与保存<span id="doc2mdTargetName"></span></summary>
+              <div class="parse-fields">
+                <div class="parse-columns">
+                  <div class="field">
+                    <label for="doc2mdLangSelect">识别语言</label>
+                    <select id="doc2mdLangSelect">
+                      <option value="en">英文</option>
+                      <option value="ch">中英文</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="doc2mdReadingOrderSelect">阅读顺序</label>
+                    <select id="doc2mdReadingOrderSelect">
+                      <option value="source">OCR 原始顺序</option>
+                      <option value="geometry">按版面重排</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="parse-checks">
+                  <label class="checkbox-label"><input type="checkbox" id="chkDoc2mdAutoRepairs" checked />拼合多面板图</label>
+                  <label class="checkbox-label"><input type="checkbox" id="chkDoc2mdKeepTableImgs" checked />保留表格原图</label>
+                  <label class="checkbox-label"><input type="checkbox" id="chkDoc2mdAgentIndex" />生成 Agent 索引</label>
+                  <label class="checkbox-label hidden" id="lblDoc2mdBookSplitOnly"><input type="checkbox" id="chkDoc2mdBookSplitOnly" />仅切片与 OCR，稍后装配</label>
+                </div>
+                <div class="field">
+                  <label for="doc2mdSaveDirInput">保存位置</label>
+                  <div class="parse-path">
+                    <input type="text" id="doc2mdSaveDirInput" value="00-收件箱-待整理/文献解析" placeholder="工作区相对路径或绝对路径" />
+                    <button type="button" class="btn" id="btnPickDoc2mdSaveDir">选择目录</button>
+                    <button type="button" class="btn parse-secondary" id="btnOpenDoc2mdSaveDir" aria-label="打开保存目录">打开</button>
+                  </div>
+                  <div class="task-items" role="group" aria-label="常用目录">
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="00-收件箱-待整理/文献解析">收件箱</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="01-科研基石">科研基石</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="02-课程笔记">课程笔记</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="03-项目实战">项目实战</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="doc2mdFolderNameInput">子文件夹名称</label>
+                  <input type="text" id="doc2mdFolderNameInput" placeholder="按文献题录命名" />
+                </div>
+                <div class="parse-meta" id="doc2mdOutputPreviewText"></div>
+              </div>
+            </details>
+          </div>
+          <div id="doc2mdMineruHint" class="hidden">
+            <span>云端识别需配置 MinerU Token</span>
+            <div class="task-items">
+              <button type="button" class="btn" id="btnJumpConfigFromDoc2md">设置 Token</button>
+              <button type="button" class="btn" id="btnGetMineruTokenLink">获取 Token ↗</button>
+              <button type="button" class="btn" id="btnSwitchLocalFastEngine">改用本地提取</button>
+            </div>
+          </div>
+          <div class="parse-submit">
+            <span class="parse-meta" id="doc2mdOutputKind">Markdown</span>
+            <button type="button" class="btn exec-btn" id="btnExecDoc2md">开始解析</button>
+          </div>
+        </div>
+        <section id="jobHistory" aria-labelledby="doc2mdHistoryHeading">
+          <header class="parse-heading">
+            <h3 id="doc2mdHistoryHeading">解析记录</h3>
+            <button type="button" class="btn parse-secondary" id="btnRefreshDoc2mdJobs">刷新进度</button>
+          </header>
+          <div id="doc2mdPollStatus" role="status"></div>
+          <div id="doc2mdJobsListContainer"></div>
+          <button type="button" class="btn parse-secondary" id="btnClearDoc2mdJobs">清空已结束的记录</button>
+        </section>
+      </section>
+    </div>
+
+    <!-- IN-PANEL FULL-WIDTH DETAIL VIEW -->
+    <div id="detailViewContainer" class="detail-view hidden">
+      <nav class="reader-queue" id="readerQueue" aria-label="切换论文"></nav>
+      <article class="reader-content">
+      <div class="detail-sticky-bar">
+        <button class="btn" id="btnBackToList">返回列表</button>
+        <span id="detailKindBadge"></span>
+      </div>
+      <h2 id="detailTitle"></h2>
+      <div id="detailBody"></div>
+      </article>
+    </div>
+  </div>
+
+  <dialog id="confirmActionDialog" aria-labelledby="confirmActionTitle" aria-describedby="confirmActionMessage">
+    <h3 id="confirmActionTitle"></h3>
+    <p id="confirmActionMessage"></p>
+    <footer>
+      <button type="button" class="btn sm" id="confirmActionCancel" autofocus>取消</button>
+      <button type="button" class="btn sm danger" id="confirmActionAccept"></button>
+    </footer>
+  </dialog>
+
+  <script>
+    (() => {
+/* @SANMU_SHARED_CONTRACTS */
+
+/* @SANMU_PANEL_SCRIPTS */
+    })();
+  </script>
+</body>
+</html>
