@@ -1491,3 +1491,65 @@ test('basket filters deduplicate normalized tags and keep whole-basket citation 
   p.updatePanelData(emptyState());
   assert.equal(p.document.getElementById('citationPreviewBox').textContent, '');
 });
+
+test('document sources are exclusive, selected metadata persists and removed SI files stay removed', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const item = { ...paper('parse'), local_pdf_path: 'library/main.pdf', epmc_suppl_files: ['library/main-SI.pdf'] };
+  p.updatePanelData({ ...emptyState(), activeRun: { runId: 'current', papers: [item] }, basket: [item] });
+  p.switchTab('doc2md');
+  const get = id => p.document.getElementById(id);
+  p.document.querySelector('[data-src="papers"]').click();
+  assert.ok(get('doc2mdForm').classList.contains('hidden'));
+  assert.equal(p.document.querySelectorAll('.doc2md-pick-local-paper-btn').length, 1);
+  p.document.querySelector('.doc2md-pick-local-paper-btn').click();
+  assert.equal(get('doc2mdSiFileInput').value, 'library/main-SI.pdf');
+  assert.equal(get('doc2mdSiFileField').open, true);
+  assert.equal(get('doc2mdForm').classList.contains('hidden'), false);
+  await click(p, 'btnClearDoc2mdSiFile');
+  await click(p, 'btnSwitchLocalFastEngine');
+  await click(p, 'btnExecDoc2md');
+  const task = tools(p).at(-1).params;
+  assert.equal(task.name, 'run_doc2md');
+  assert.equal(task.arguments.autoDetectSi, false);
+  assert.equal(task.arguments.siPdfPath, undefined);
+  assert.equal(task.arguments.paperKey, item.paper_key);
+  assert.equal(task.arguments.ocrEngine, 'local_fast');
+  answer(p);
+  await flush();
+  p.document.querySelector('[data-src="zotero"]').click();
+  await click(p, 'btnLoadZoteroPdfs');
+  assert.equal(tools(p).at(-1).params.name, 'list_zotero_pdf_items');
+  answer(p, { zoteroPdfList: { items: [{ title: 'New item', itemKey: 'ABCD', mainPdfPath: 'library/new.pdf' }] } });
+  await flush();
+  p.document.querySelector('.doc2md-pick-zotero-btn').click();
+  assert.equal(get('doc2mdMainFileInput').value, 'library/new.pdf');
+  assert.equal(p.state.doc2mdBoundZoteroKey, 'ABCD');
+  assert.equal(get('doc2mdSiFileField').open, false);
+  assert.equal(p.state.doc2mdSourceMode, 'local');
+});
+
+test('document records show only measured progress and preserve disclosures during polling', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const jobs = [
+    { jobId: 'running', title: 'Book', status: 'running', phaseLabel: 'OCR' },
+    { jobId: 'ready', title: 'Article', status: 'completed', stats: { warnings: ['<img src=x>'] } },
+    { jobId: 'resume', title: 'Slides', status: 'failed', ocrEngine: 'mineru', error: 'Quota exceeded' }
+  ];
+  const list = p.document.getElementById('doc2mdJobsListContainer');
+  p.renderDoc2mdTab({ doc2mdJobs: jobs });
+  assert.equal(list.querySelector('progress'), null);
+  assert.match(list.innerHTML, /&lt;img src=x&gt;/);
+  assert.doesNotMatch(list.innerHTML, /KaTeX 校验通过/);
+  assert.match(list.textContent, /Quota exceeded/);
+  assert.equal(list.querySelectorAll('.doc2md-del-job-btn').length, 2);
+  assert.ok(list.querySelector('.doc2md-resume-btn'));
+  list.querySelector('details[data-job-id="ready"]').open = true;
+  jobs[0].progress = { totalPages: 45, extractedPages: 12 };
+  p.renderDoc2mdTab({ doc2mdJobs: jobs });
+  assert.equal(list.querySelector('progress').getAttribute('value'), '12');
+  assert.match(list.textContent, /12\/45 页/);
+  assert.equal(list.querySelector('details[data-job-id="ready"]').getAttribute('open'), '');
+  p.window.dispatchEvent({ type: 'pagehide' });
+});

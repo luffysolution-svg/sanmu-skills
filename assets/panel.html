@@ -463,14 +463,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .empty-library .ui-icon { width: 28px; height: 28px; margin-bottom: var(--space-2); color: var(--text-secondary); }
     .empty-library strong { font-size: var(--type-heading); }
     .empty-library p { margin: 0 0 var(--space-3); color: var(--text-secondary); }
-    #doc2mdSourceBar { border-radius: var(--radius-md); background: var(--bg-secondary); padding: var(--space-1); }
-    #doc2mdSourceBar .active { color: var(--text-primary); background: var(--bg-primary); }
-    #doc2mdMineruHint { padding: var(--space-3); color: var(--text-secondary); border: 0; }
-    #doc2mdMineruHint span { flex: 1 1 240px; }
-    #jobHistory.no-jobs { border: 0; margin-top: 0; }
-    #jobHistory.no-jobs :is(h3, #btnClearDoc2mdJobs) { display: none; }
-    #jobHistory.no-jobs #btnRefreshDoc2mdJobs { background: none; color: var(--text-secondary); }
-    #doc2mdJobsListContainer progress { width: 100%; height: 6px; accent-color: var(--accent); }
     .card-title { font-size: var(--type-heading); font-weight: 600; margin: 0; }
     #tab-search { max-width: var(--reading-max); margin-inline: auto; }
     .wordmark {
@@ -893,7 +885,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .source-row { padding-block: var(--space-2); }
     .source-row > :first-child { flex: 1 1 140px; min-width: 0; }
     .raw-item-card .action-bar { border: 0; gap: var(--space-4); }
-    .section-options summary { cursor: pointer; padding-block: var(--space-2); color: var(--text-secondary); }
     @media (max-width: 519px) {
       .paper-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .filter-toolbar { gap: var(--space-1); }
@@ -910,13 +901,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .paper-tail .btn, .task-items .btn, .filter-chip, .choose-all, .author-chip, .abs-toggle-link,
       #filterPapers, .result-search #resultKeywordInput { min-height: var(--control-lg); }
     }
-    .section-options[open] > div { margin: var(--space-4) 0; }
-    .section-options .section-box { border: 0; padding: 0; }
-    #tab-doc2md .form-grid { gap: var(--space-5); }
-    #btnExecDoc2md { min-height: var(--control-lg); border-radius: var(--radius-md); }
-    #tab-doc2md .btn.primary:not(#btnExecDoc2md, #btnJumpConfigFromDoc2md) { color: var(--text-primary); background: var(--bg-secondary); }
-    #tab-doc2md .btn.primary:not(#btnExecDoc2md):hover { color: var(--accent); }
-    #doc2mdMineruHint .btn { padding: 0 var(--space-1); background: none; color: var(--accent); }
     #tab-graph.no-graph > .card { display: none; }
     .graph-key { padding-block: var(--space-3); color: var(--text-secondary); }
     .graph-key summary { cursor: pointer; }
@@ -1693,7 +1677,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .batch-links { gap: var(--space-2); }
       .batch-links .btn { padding: 0; }
       .btn { white-space: normal; max-width: 100%; }
-      #tab-doc2md .form-row:has(#doc2mdSaveDirInput) { gap: var(--space-4); }
     }
     @media (max-width: 479px) {
       .tabs .tab-btn, .tabs #btnToggleConfig { flex-direction: column; gap: 0; min-height: 48px; font-size: var(--type-caption); }
@@ -1737,6 +1720,120 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     #confirmActionTitle { margin: 0; font-size: var(--type-heading); }
     #confirmActionMessage { color: var(--text-secondary); margin: var(--space-2) 0 var(--space-5); }
     #confirmActionDialog footer { display: flex; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
+
+    #tab-doc2md { max-width: var(--reading-max); margin-inline: auto; }
+    .parse-heading, .parse-path, .parse-submit, .parse-checks, #doc2mdMineruHint, .parse-fields summary,
+    .parse-job-actions, .parse-record header, .parse-record summary {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .parse-heading, .parse-submit, #doc2mdMineruHint { justify-content: space-between; gap: var(--space-1) var(--space-3); flex-wrap: wrap; }
+    .parse-heading :is(h2, h3), .parse-record h4 { margin: 0; font-size: var(--type-heading); font-weight: 600; }
+    .parse-heading h2 { font-size: var(--type-title); }
+    #tab-doc2md .parse-secondary {
+      color: var(--text-secondary);
+      background: transparent;
+      padding-inline: 0;
+      font-size: var(--type-meta);
+    }
+    #tab-doc2md .parse-secondary:hover { color: var(--accent); }
+    #doc2mdSourceBar {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      background: var(--bg-secondary);
+      border-radius: var(--radius-md);
+      padding: var(--space-1);
+      margin-block: var(--space-3) var(--space-6);
+    }
+    #doc2mdSourceBar .mode-chip { border-radius: var(--radius-sm); }
+    #doc2mdSourceBar .active { background: var(--bg-primary); }
+    .parse-fields, .parse-columns, .parse-library, .parse-book { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+    .parse-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .parse-library { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); margin-bottom: var(--space-3); }
+    .parse-book { grid-template-columns: 6em minmax(0, 1fr); }
+    #tab-doc2md .field { min-width: 0; gap: var(--space-2); }
+    #tab-doc2md :is(label, .parse-path button, .parse-meta, summary), #doc2mdMineruHint, #doc2mdPollStatus {
+      font-size: var(--type-meta);
+    }
+    #tab-doc2md .field label { color: var(--text-primary); font-weight: 500; }
+    #tab-doc2md .checkbox-label { min-height: var(--control); gap: var(--space-2); }
+    .parse-checks { flex-wrap: wrap; gap: 0 var(--space-4); }
+    .parse-path input, #doc2mdBoundMetaText { flex: 1; min-width: 0; }
+    .parse-path button { flex-shrink: 0; }
+    .parse-meta, #doc2mdMineruHint, #doc2mdTargetName { color: var(--text-secondary); }
+    .parse-meta { font-variant-numeric: tabular-nums; }
+    .parse-meta code { display: block; overflow-wrap: anywhere; }
+    #doc2mdBoundMetaText strong { display: block; margin-bottom: var(--space-1); }
+    .parse-fields summary, .parse-record summary {
+      list-style: none;
+      min-height: var(--control);
+      cursor: pointer;
+      color: var(--text-secondary);
+      gap: var(--space-2);
+    }
+    #tab-doc2md summary .ui-icon { transform: rotate(-90deg); }
+    #tab-doc2md details[open] > summary .ui-icon { transform: none; }
+    #tab-doc2md details[open] > summary, #tab-doc2md summary:hover { color: var(--text-primary); }
+    #tab-doc2md details[open] > summary { margin-bottom: var(--space-2); }
+    .parse-attachment[open], .parse-book { margin-bottom: var(--space-4); }
+    #doc2mdTargetName { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: end; }
+    .parse-submit { flex-wrap: nowrap; }
+    #btnExecDoc2md {
+      flex: none;
+      color: var(--bg-primary);
+      background: var(--text-primary);
+      border-radius: var(--radius-md);
+      padding-inline: var(--space-6);
+      min-height: var(--control-lg);
+    }
+    #btnExecDoc2md:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+    .parse-choice, .parse-record {
+      padding-block: var(--space-4);
+      width: 100%;
+      font: inherit;
+      color: var(--text-primary);
+      text-align: start;
+      overflow-wrap: anywhere;
+    }
+    .parse-choice {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--space-1) var(--space-3);
+      cursor: pointer;
+      border: 0;
+      background: transparent;
+      padding-inline: 0;
+    }
+    .parse-choice strong { font-weight: 500; }
+    .parse-choice > :last-child { grid-area: 1 / 2 / 3; font-size: var(--type-meta); }
+    .parse-choice:hover, .parse-choice > :last-child, #doc2mdPollStatus { color: var(--accent); }
+    #jobHistory { margin-top: var(--space-8); }
+    #jobHistory.no-jobs #btnClearDoc2mdJobs { display: none; }
+    .parse-record + .parse-record, .parse-choice + .parse-choice { border-top: thin solid var(--border-secondary); }
+    .parse-record header { align-items: baseline; justify-content: space-between; margin-bottom: var(--space-1); }
+    .parse-record header span { flex: none; font-size: var(--type-meta); color: var(--text-secondary); }
+    .parse-record header .running { color: var(--accent); }
+    .parse-record header .failed, #tab-doc2md #btnClearDoc2mdJobs:hover { color: var(--danger); }
+    .parse-record .review { color: var(--warning); }
+    .parse-record progress { display: block; width: 100%; height: var(--space-2); margin-top: var(--space-2); accent-color: var(--accent); }
+    @media (forced-colors: none) {
+      .parse-record progress { appearance: none; border: 0; background: var(--bg-secondary); border-radius: var(--radius-sm); }
+      .parse-record progress::-webkit-progress-bar { background: transparent; }
+      .parse-record progress::-webkit-progress-value { background: var(--accent); border-radius: var(--radius-sm); }
+    }
+    .parse-job-actions { flex-wrap: wrap; gap: 0 var(--space-4); }
+    .parse-record ul { padding-inline-start: var(--space-5); margin-block: var(--space-2); }
+    .parse-record .parse-meta + .parse-meta { margin-top: var(--space-1); }
+    .parse-record .parse-job-actions > .btn { color: var(--accent); }
+    @media (max-width: 519px) {
+      .parse-library, .parse-book { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+      .parse-columns { gap: var(--space-2); }
+      #tab-doc2md select { font-size: var(--type-meta); }
+    }
+    @media (pointer: coarse) {
+      #tab-doc2md :is(button, select, input:not([type=checkbox]), .checkbox-label, summary) { min-height: var(--control-lg); }
+    }
   </style>
 </head>
 <body>
@@ -2398,216 +2495,166 @@ SOFTWARE.
       </div>
 
       <!-- TAB 6: DOCUMENT PARSING & OBSIDIAN KNOWLEDGE BASE (sanmu-doc2md) -->
-      <div id="tab-doc2md" class="tab-pane hidden">
-        <div class="card" style="margin-bottom: 10px;">
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">文档解析</h3>
-            </div>
-            <div style="display:flex; gap:5px; flex-wrap:wrap;">
-              <button type="button" class="btn sm exec-btn" id="btnDoc2mdDoctor">解析环境自检</button>
-            </div>
-          </div>
-
-          <!-- Source Mode Bar: Local File Picker / Zotero Library / Downloaded Papers -->
-          <div class="mode-bar" id="doc2mdSourceBar" style="grid-template-columns: repeat(3, 1fr); margin-bottom:8px;">
-            <button type="button" class="mode-chip active doc2md-src-chip" data-src="local" aria-pressed="true">本地文件</button>
-            <button type="button" class="mode-chip doc2md-src-chip" data-src="zotero" aria-pressed="false">Zotero</button>
-            <button type="button" class="mode-chip doc2md-src-chip" data-src="papers" aria-pressed="false">已下载文献</button>
-          </div>
-
-          <!-- Zotero Picker Drawer -->
-          <div id="doc2mdZoteroBrowserWrap" class="section-box hidden" style="margin-bottom:10px; background:var(--bg-primary);">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-              <strong style="font-size:12px; color:var(--accent);">从本机 Zotero 挑选文献与本地 PDF 附件（自动带入完整题录与 SI）</strong>
-              <button type="button" class="btn sm primary exec-btn" id="btnLoadZoteroPdfs">读取 Zotero 文献列表</button>
-            </div>
-            <div class="form-row" style="margin-bottom:6px;">
-              <div class="field" style="flex:1;">
-                <label for="doc2mdZoteroColSelect">按 Zotero 分类筛选</label>
-                <select id="doc2mdZoteroColSelect">
-                  <option value="">全部文库条目</option>
-                </select>
-              </div>
-              <div class="field" style="flex:2;">
-                <label for="doc2mdZoteroQueryInput">关键词过滤（标题 / 作者 / 年份 / DOI）</label>
-                <input type="text" id="doc2mdZoteroQueryInput" placeholder="输入关键词后按回车或点击右侧读取..." />
-              </div>
-            </div>
-            <div id="doc2mdZoteroItemsMount" style="max-height:240px; overflow-y:auto;">
-              <div style="font-size:11.5px; color:var(--text-secondary);">点击上方「读取 Zotero 文献列表」加载本机 Zotero 中带有本地 PDF 的文献条目。</div>
+      <section id="tab-doc2md" class="tab-pane hidden" aria-labelledby="parseHeading">
+        <header class="parse-heading">
+          <h2 id="parseHeading">文档解析</h2>
+          <button type="button" class="btn parse-secondary exec-btn" id="btnDoc2mdDoctor">检查环境</button>
+        </header>
+        <div class="mode-bar" id="doc2mdSourceBar" role="group" aria-label="选择文档来源">
+          <button type="button" class="mode-chip active doc2md-src-chip" data-src="local" aria-pressed="true" aria-controls="doc2mdForm">本地文件</button>
+          <button type="button" class="mode-chip doc2md-src-chip" data-src="zotero" aria-pressed="false" aria-controls="doc2mdZoteroBrowserWrap">Zotero</button>
+          <button type="button" class="mode-chip doc2md-src-chip" data-src="papers" aria-pressed="false" aria-controls="doc2mdLocalPapersWrap">已下载</button>
+        </div>
+        <div id="doc2mdZoteroBrowserWrap" class="hidden">
+          <div class="parse-library">
+            <select id="doc2mdZoteroColSelect" aria-label="Zotero 分类"><option value="">全部分类</option></select>
+            <div class="parse-path">
+              <input type="text" id="doc2mdZoteroQueryInput" aria-label="检索 Zotero" placeholder="标题、作者、年份或 DOI" />
+              <button type="button" class="btn exec-btn" id="btnLoadZoteroPdfs">查找 PDF</button>
             </div>
           </div>
-
-          <!-- Downloaded / Basket Papers Picker Drawer -->
-          <div id="doc2mdLocalPapersWrap" class="section-box hidden" style="margin-bottom:10px; background:var(--bg-primary);">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-              <strong style="font-size:12px; color:var(--accent);">从当前检索结果或收藏篮中选择已获取本地 PDF / SI 的文献</strong>
-            </div>
-            <div id="doc2mdLocalPapersMount" style="max-height:220px; overflow-y:auto;"></div>
+          <div id="doc2mdZoteroItemsMount"></div>
+        </div>
+        <div id="doc2mdLocalPapersWrap" class="hidden">
+          <div id="doc2mdLocalPapersMount"></div>
+        </div>
+        <div id="doc2mdForm" class="parse-fields">
+          <div id="doc2mdBoundMetaBar" class="parse-heading hidden">
+            <div id="doc2mdBoundMetaText"></div>
+            <button type="button" class="btn parse-secondary" id="btnClearDoc2mdMeta">移除题录</button>
           </div>
-
-          <!-- Bound Metadata Banner -->
-          <div id="doc2mdBoundMetaBar" class="notice info hidden" style="margin-bottom:8px;">
-            <span id="doc2mdBoundMetaText" style="flex:1; font-size:11.5px;"></span>
-            <button type="button" class="btn sm" id="btnClearDoc2mdMeta">✕ 清除绑定题录</button>
+          <div class="parse-columns">
+            <div class="field">
+              <label for="doc2mdModeSelect">文档类型</label>
+              <select id="doc2mdModeSelect">
+                <option value="research">科研论文</option>
+                <option value="slides">课程课件</option>
+                <option value="book">教材或专著</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="doc2mdEngineSelect">解析方式</label>
+              <select id="doc2mdEngineSelect">
+                <option value="mineru">MinerU 云端 OCR</option>
+                <option value="local_fast">本地提取</option>
+                <option value="existing_raw">已有 OCR 目录</option>
+              </select>
+            </div>
           </div>
-
-          <!-- Core Form -->
-          <div class="form-grid">
-            <div class="form-row">
-              <div class="field" style="flex:1;">
-                <label for="doc2mdModeSelect">文档类型</label>
-                <select id="doc2mdModeSelect">
-                  <option value="research" title="科研论文 / 学位论文 (单篇目录 + 主文与 SI 双向双链 + Zotero 题录 frontmatter)">科研论文</option>
-                  <option value="slides" title="课程课件 / 复习讲义 (slides 模式 · PPTX 原文自动校对错字 + 幻灯片配图置顶)">课程课件</option>
-                  <option value="book" title="教材 / 专著长篇讲义 (book 模式 · 按页数体积智能切片 + 章节拆分重组)">教材 / 专著</option>
-                </select>
-              </div>
-              <div class="field" style="flex:1;">
-                <label for="doc2mdEngineSelect">解析引擎</label>
-                <select id="doc2mdEngineSelect">
-                  <option value="mineru" title="MinerU 云端高精度 OCR (推荐 · 公式转 LaTeX / 双栏还原 / 3倍裁图)">MinerU 云端 OCR</option>
-                  <option value="local_fast" title="本地原生文字与内嵌图直提 (免 Token 极速 · 适合原生 PPTX 或数字版 PDF)">本地提取</option>
-                  <option value="existing_raw" title="复用已有 MinerU OCR 结果目录 (免重复上传 · 直接重新装配与校验)">已有 OCR 目录</option>
-                </select>
-              </div>
+          <div class="field hidden" id="doc2mdRawDirField">
+            <label for="doc2mdRawDirInput">MinerU 识别结果</label>
+            <div class="parse-path">
+              <input type="text" id="doc2mdRawDirInput" placeholder="raw 或其上级目录" />
+              <button type="button" class="btn" id="btnPickDoc2mdRawDir">选择目录</button>
             </div>
-
-            <div id="doc2mdMineruHint" class="notice hidden">
-              <span style="font-size:var(--type-caption);">云端 OCR 需要 MinerU Token。文字版 PDF 或 PPTX 可直接在本地提取。</span>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="btn sm" id="btnGetMineruTokenLink">获取 Token ↗</button>
-                <button type="button" class="btn sm primary" id="btnJumpConfigFromDoc2md">设置 Token</button>
-                <button type="button" class="btn sm" id="btnSwitchLocalFastEngine">改用本地提取</button>
-              </div>
+          </div>
+          <div class="field" id="doc2mdMainFileField">
+            <label id="doc2mdMainFileLabel" for="doc2mdMainFileInput">论文正文 PDF</label>
+            <div class="parse-path">
+              <input type="text" id="doc2mdMainFileInput" placeholder="粘贴文件路径" />
+              <button type="button" class="btn" id="btnPickDoc2mdMainFile"><svg class="ui-icon" aria-hidden="true"><use href="#ui-folder-open"/></svg>选择文件</button>
             </div>
-
-            <!-- Main File Input -->
-            <div class="field" id="doc2mdMainFileField">
-              <label id="doc2mdMainFileLabel" for="doc2mdMainFileInput">待解析主文档路径（PDF 或课件 PPTX，可点击右侧按钮从系统文件管理器直接选择）</label>
-              <div style="display:flex; gap:6px; align-items:center;">
-                <input type="text" id="doc2mdMainFileInput" placeholder="PDF 或 PPTX 路径" style="flex:1;" />
-                <button type="button" class="btn primary sm" id="btnPickDoc2mdMainFile" style="flex-shrink:0;">选择文件</button>
+          </div>
+          <div>
+            <details id="doc2mdSiFileField" class="parse-attachment">
+              <summary><svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>补充材料 SI</summary>
+              <div class="parse-path">
+                <input type="text" id="doc2mdSiFileInput" aria-label="补充材料 PDF" placeholder="补充材料 PDF 路径" />
+                <button type="button" class="btn" id="btnPickDoc2mdSiFile">选择 PDF</button>
+                <button type="button" class="btn parse-secondary" id="btnClearDoc2mdSiFile">移除</button>
               </div>
-            </div>
-
-            <!-- SI PDF Input (Research Mode) -->
-            <div class="field" id="doc2mdSiFileField">
-              <label for="doc2mdSiFileInput">补充材料 PDF（可选，与正文双向关联）</label>
-              <div style="display:flex; gap:6px; align-items:center;">
-                <input type="text" id="doc2mdSiFileInput" placeholder="可选：补充材料 SI.pdf 路径（选择主文时若同目录存在 -SI.pdf 会自动填入）" style="flex:1;" />
-                <button type="button" class="btn sm" id="btnPickDoc2mdSiFile" style="flex-shrink:0;">选 SI PDF...</button>
-                <button type="button" class="btn sm" id="btnClearDoc2mdSiFile" style="flex-shrink:0;">清空</button>
-              </div>
-            </div>
-
-            <!-- PPTX Source Input (Slides Mode) -->
-            <div class="field hidden" id="doc2mdPptxFileField">
-              <label for="doc2mdPptxFileInput">课件源 PPTX 文件路径（可选但推荐 · 用于自动校对替换 OCR 形近错字并直接提取未裁剪高清内嵌原图）</label>
-              <div style="display:flex; gap:6px; align-items:center;">
-                <input type="text" id="doc2mdPptxFileInput" placeholder="可选：对应的课件 .pptx 源文件路径（若主文档已选 .pptx 会自动填入）" style="flex:1;" />
-                <button type="button" class="btn sm" id="btnPickDoc2mdPptxFile" style="flex-shrink:0;">选 PPTX...</button>
-              </div>
-            </div>
-
-            <!-- Existing Raw OCR Dir Input -->
-            <div class="field hidden" id="doc2mdRawDirField">
-              <label for="doc2mdRawDirInput">已有 MinerU OCR 结果目录 (raw 目录或包含 raw/ 的工作目录，免重复上传云端)</label>
-              <div style="display:flex; gap:6px; align-items:center;">
-                <input type="text" id="doc2mdRawDirInput" placeholder="例如: F:\...\ocr-work\raw" style="flex:1;" />
-                <button type="button" class="btn sm" id="btnPickDoc2mdRawDir" style="flex-shrink:0;">选 raw 目录...</button>
-              </div>
-            </div>
-
-            <!-- Book Mode Extra Options -->
-            <div class="form-row hidden" id="doc2mdBookExtraRow">
-              <div class="field" style="max-width:160px;">
-                <label for="doc2mdChunkSizeInput">单次切片页数 (10-200)</label>
-                <input type="number" id="doc2mdChunkSizeInput" value="96" min="10" max="200" />
-              </div>
-              <div class="field" style="flex:1;">
-                <label for="doc2mdChaptersJsonInput">章节定义文件 chapters.json（可选 · 留空则自动从 PDF 目录书签或分片生成）</label>
-                <div style="display:flex; gap:6px; align-items:center;">
-                  <input type="text" id="doc2mdChaptersJsonInput" placeholder="可选：自定义 chapters.json 路径" style="flex:1;" />
-                  <button type="button" class="btn sm" id="btnPickDoc2mdChaptersJson">选 JSON...</button>
-                </div>
-              </div>
-            </div>
-
-            <details class="section-options">
-              <summary>识别选项与保存位置</summary>
-              <!-- Language, Reading Order & Checkboxes -->
-              <div class="form-row">
-                <div class="field" style="max-width:170px;">
-                  <label for="doc2mdLangSelect">OCR 识别语言</label>
-                  <select id="doc2mdLangSelect">
-                    <option value="en">英文</option>
-                    <option value="ch">中英文</option>
-                  </select>
-                </div>
-                <div class="field" style="max-width:190px;">
-                  <label for="doc2mdReadingOrderSelect">页面/双栏阅读顺序</label>
-                  <select id="doc2mdReadingOrderSelect">
-                    <option value="source">OCR 原始顺序</option>
-                    <option value="geometry">版面几何坐标重排</option>
-                  </select>
-                </div>
-                <div class="checkbox-group" style="flex:1 1 280px;">
-                  <label class="checkbox-label" title="自动合并同页、同图号或带 (a)/(b) 标记且相邻的多面板碎图"><input type="checkbox" id="chkDoc2mdAutoRepairs" checked /> 自动缝合多面板碎图</label>
-                  <label class="checkbox-label" title="保留复杂大表与环状化学结构的原版裁图以便对照核查"><input type="checkbox" id="chkDoc2mdKeepTableImgs" checked /> 保留表格原版裁图</label>
-                  <label class="checkbox-label" title="生成 agent/ 分块索引与原页映射供后续 RAG 检索"><input type="checkbox" id="chkDoc2mdAgentIndex" /> 生成 Agent 检索索引</label>
-                  <label class="checkbox-label hidden" id="lblDoc2mdBookSplitOnly" title="长教材先切片并完成云端 OCR，预生成章节草稿供核对后再装配"><input type="checkbox" id="chkDoc2mdBookSplitOnly" /> 仅切片与OCR(待核对章节后再装配)</label>
-                </div>
-              </div>
-
-              <!-- Target Output Directory & Folder Name Preview -->
-              <div class="section-box" style="background:var(--bg-primary); margin-top:2px;">
-                <div class="form-row" style="margin-bottom:6px;">
-                  <div class="field" style="flex:2 1 360px;">
-                    <label for="doc2mdSaveDirInput">保存至（相对工作区或绝对路径）</label>
-                    <div style="display:flex; gap:6px; align-items:center;">
-                      <input type="text" id="doc2mdSaveDirInput" value="00-收件箱-待整理/文献解析" placeholder="例如: 00-收件箱-待整理/文献解析 或 F:\个人知识库\01-科研基石" style="flex:1;" />
-                      <button type="button" class="btn primary sm" id="btnPickDoc2mdSaveDir" style="flex-shrink:0;">选择目录</button>
-                      <button type="button" class="btn sm" id="btnOpenDoc2mdSaveDir" style="flex-shrink:0;" title="在系统资源管理器中打开该存放目录">打开目录</button>
-                    </div>
-                  </div>
-                  <div class="field" style="flex:1;">
-                    <label for="doc2mdFolderNameInput">输出子文件夹名称（留空按 Zotero 规范自动命名）</label>
-                    <input type="text" id="doc2mdFolderNameInput" placeholder="自动生成：第一作者 等 - 年份 - 标题" />
-                  </div>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                  <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap; font-size:11px;">
-                    <span style="color:var(--text-secondary); font-weight:600;">知识库常用位置:</span>
-                    <button type="button" class="btn sm doc2md-quick-dir-chip" data-dir="00-收件箱-待整理/文献解析">00-收件箱/文献解析</button>
-                    <button type="button" class="btn sm doc2md-quick-dir-chip" data-dir="01-科研基石">01-科研基石</button>
-                    <button type="button" class="btn sm doc2md-quick-dir-chip" data-dir="02-课程笔记">02-课程笔记</button>
-                    <button type="button" class="btn sm doc2md-quick-dir-chip" data-dir="03-项目实战">03-项目实战</button>
-                  </div>
-                </div>
-                <div id="doc2mdOutputPreviewText" style="font-size:11px; color:var(--text-secondary); margin-top:6px; word-break:break-all;"></div>
+              <label class="checkbox-label"><input type="checkbox" id="chkDoc2mdAutoSi" checked />自动匹配同目录的 SI 文件</label>
+            </details>
+            <details id="doc2mdPptxFileField" class="parse-attachment hidden">
+              <summary><svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>课件源文件 PPTX</summary>
+              <div class="parse-path">
+                <input type="text" id="doc2mdPptxFileInput" aria-label="课件源文件" placeholder="用于校对文字和提取原图" />
+                <button type="button" class="btn" id="btnPickDoc2mdPptxFile">选择 PPTX</button>
               </div>
             </details>
-            <button type="button" class="btn primary exec-btn" id="btnExecDoc2md">开始解析</button>
+            <div class="parse-book hidden" id="doc2mdBookExtraRow">
+              <div class="field">
+                <label for="doc2mdChunkSizeInput">每片页数</label>
+                <input type="number" id="doc2mdChunkSizeInput" value="96" min="10" max="200" />
+              </div>
+              <div class="field">
+                <label for="doc2mdChaptersJsonInput">章节文件</label>
+                <div class="parse-path">
+                  <input type="text" id="doc2mdChaptersJsonInput" placeholder="默认自动分章" />
+                  <button type="button" class="btn" id="btnPickDoc2mdChaptersJson">选择 JSON</button>
+                </div>
+              </div>
+            </div>
+            <details class="section-options">
+              <summary><svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>识别与保存<span id="doc2mdTargetName"></span></summary>
+              <div class="parse-fields">
+                <div class="parse-columns">
+                  <div class="field">
+                    <label for="doc2mdLangSelect">识别语言</label>
+                    <select id="doc2mdLangSelect">
+                      <option value="en">英文</option>
+                      <option value="ch">中英文</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="doc2mdReadingOrderSelect">阅读顺序</label>
+                    <select id="doc2mdReadingOrderSelect">
+                      <option value="source">OCR 原始顺序</option>
+                      <option value="geometry">按版面重排</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="parse-checks">
+                  <label class="checkbox-label"><input type="checkbox" id="chkDoc2mdAutoRepairs" checked />拼合多面板图</label>
+                  <label class="checkbox-label"><input type="checkbox" id="chkDoc2mdKeepTableImgs" checked />保留表格原图</label>
+                  <label class="checkbox-label"><input type="checkbox" id="chkDoc2mdAgentIndex" />生成 Agent 索引</label>
+                  <label class="checkbox-label hidden" id="lblDoc2mdBookSplitOnly"><input type="checkbox" id="chkDoc2mdBookSplitOnly" />仅切片与 OCR，稍后装配</label>
+                </div>
+                <div class="field">
+                  <label for="doc2mdSaveDirInput">保存位置</label>
+                  <div class="parse-path">
+                    <input type="text" id="doc2mdSaveDirInput" value="00-收件箱-待整理/文献解析" placeholder="工作区相对路径或绝对路径" />
+                    <button type="button" class="btn" id="btnPickDoc2mdSaveDir">选择目录</button>
+                    <button type="button" class="btn parse-secondary" id="btnOpenDoc2mdSaveDir" aria-label="打开保存目录">打开</button>
+                  </div>
+                  <div class="task-items" role="group" aria-label="常用目录">
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="00-收件箱-待整理/文献解析">收件箱</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="01-科研基石">科研基石</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="02-课程笔记">课程笔记</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="03-项目实战">项目实战</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="doc2mdFolderNameInput">子文件夹名称</label>
+                  <input type="text" id="doc2mdFolderNameInput" placeholder="按文献题录命名" />
+                </div>
+                <div class="parse-meta" id="doc2mdOutputPreviewText"></div>
+              </div>
+            </details>
+          </div>
+          <div id="doc2mdMineruHint" class="hidden">
+            <span>云端识别需配置 MinerU Token</span>
+            <div class="task-items">
+              <button type="button" class="btn" id="btnJumpConfigFromDoc2md">设置 Token</button>
+              <button type="button" class="btn" id="btnGetMineruTokenLink">获取 Token ↗</button>
+              <button type="button" class="btn" id="btnSwitchLocalFastEngine">改用本地提取</button>
+            </div>
+          </div>
+          <div class="parse-submit">
+            <span class="parse-meta" id="doc2mdOutputKind">Markdown</span>
+            <button type="button" class="btn exec-btn" id="btnExecDoc2md">开始解析</button>
           </div>
         </div>
-
-        <!-- Section 3: Parsing Jobs Queue & Output Verification -->
-        <div class="card" id="jobHistory">
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">解析记录</h3>
-            </div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn sm" id="btnRefreshDoc2mdJobs">刷新进度</button>
-              <button type="button" class="btn sm danger" id="btnClearDoc2mdJobs">清空历史记录</button>
-            </div>
-          </div>
+        <section id="jobHistory" aria-labelledby="doc2mdHistoryHeading">
+          <header class="parse-heading">
+            <h3 id="doc2mdHistoryHeading">解析记录</h3>
+            <button type="button" class="btn parse-secondary" id="btnRefreshDoc2mdJobs">刷新进度</button>
+          </header>
           <div id="doc2mdPollStatus" role="status"></div>
           <div id="doc2mdJobsListContainer"></div>
-        </div>
-      </div>
+          <button type="button" class="btn parse-secondary" id="btnClearDoc2mdJobs">清空已结束的记录</button>
+        </section>
+      </section>
     </div>
 
     <!-- IN-PANEL FULL-WIDTH DETAIL VIEW -->
@@ -2694,7 +2741,6 @@ SOFTWARE.
         doc2mdBoundMeta: null,
         doc2mdBoundPaperKey: null,
         doc2mdBoundZoteroKey: null,
-        doc2mdZoteroItems: [],
         doc2mdPollTimer: null,
         draftNotesByPaperKey: new Map(),
         draftTagsByPaperKey: new Map(),
@@ -8534,13 +8580,13 @@ SOFTWARE.
         const folderInput = document.getElementById("doc2mdFolderNameInput");
         if (!prevEl) return;
         const baseDir = getChosenDoc2mdSaveDir();
-        const mainPath =
-          document.getElementById("doc2mdMainFileInput")?.value?.trim() ||
-          document.getElementById("doc2mdPptxFileInput")?.value?.trim() ||
-          document.getElementById("doc2mdRawDirInput")?.value?.trim() ||
-          "";
-        const siPath = document.getElementById("doc2mdSiFileInput")?.value?.trim() || "";
-        const mode = document.getElementById("doc2mdModeSelect")?.value || "research";
+        const mode = document.getElementById("doc2mdModeSelect").value;
+        const engine = document.getElementById("doc2mdEngineSelect").value;
+        const mainPath = document.getElementById("doc2mdMainFileInput").value.trim() ||
+          (mode === "slides" && document.getElementById("doc2mdPptxFileInput").value.trim()) ||
+          (engine === "existing_raw" && document.getElementById("doc2mdRawDirInput").value.trim()) || "";
+        const siPath = document.getElementById("doc2mdSiFileInput").value.trim();
+        document.getElementById("btnClearDoc2mdSiFile").classList.toggle("hidden", !siPath);
         const autoFolder = computeClientFolderPreview(state.doc2mdBoundMeta, mainPath);
         if (folderInput) {
           folderInput.placeholder = `自动生成：${autoFolder}`;
@@ -8548,8 +8594,9 @@ SOFTWARE.
         const sep = baseDir.includes("\\") ? "\\" : "/";
         const cleanBase = baseDir.replace(/[/\\]+$/, "");
         const mainTarget = `${cleanBase}${sep}${autoFolder}`;
-        const siTarget = mode === "research" && siPath ? ` · 补充材料 SI 目录：${mainTarget} - SI` : "";
-        prevEl.innerHTML = `<strong>预计生成知识库路径：</strong><code>${esc(mainTarget)}</code>${siTarget ? `<code>${esc(siTarget)}</code>` : ""}`;
+        const siTarget = mode === "research" && siPath ? `<code>${esc(mainTarget)} - SI</code>` : "";
+        prevEl.innerHTML = `预计保存到<code>${esc(mainTarget)}</code>${siTarget}`;
+        document.getElementById("doc2mdTargetName").textContent = baseDir;
       }
 
       function renderDoc2mdBoundMetaBar() {
@@ -8565,7 +8612,8 @@ SOFTWARE.
         const authStr = Array.isArray(meta.authors) && meta.authors.length
           ? meta.authors.slice(0, 3).map((a) => a?.name || a).join(", ") + (meta.authors.length > 3 ? " 等" : "")
           : "";
-        txt.innerHTML = `<strong>已绑定文献题录：</strong>《${esc(meta.title || "Untitled")}》${authStr ? ` · ${esc(authStr)}` : ""}${meta.year ? ` (${esc(meta.year)})` : ""}${meta.doi ? ` · DOI: <code>${esc(meta.doi)}</code>` : ""}${state.doc2mdBoundZoteroKey ? ` · Zotero: <code>${esc(state.doc2mdBoundZoteroKey)}</code>` : ""}`;
+        const details = [authStr, meta.year, meta.doi, state.doc2mdBoundZoteroKey && `Zotero ${state.doc2mdBoundZoteroKey}`];
+        txt.innerHTML = `<strong>${esc(meta.title || "文献题录")}</strong><span class="parse-meta">${esc(details.filter(Boolean).join("　"))}</span>`;
         bar.classList.remove("hidden");
       }
 
@@ -8581,20 +8629,19 @@ SOFTWARE.
         document.getElementById("lblDoc2mdBookSplitOnly")?.classList.toggle("hidden", mode !== "book" || engine !== "mineru");
         document.getElementById("doc2mdMineruHint")?.classList.toggle("hidden", engine !== "mineru" || mineruConfigured);
 
-        const mainLbl = document.getElementById("doc2mdMainFileLabel");
-        if (mainLbl) {
-          mainLbl.textContent =
-            mode === "slides"
-              ? "课件 PDF 或 PPTX"
-              : mode === "book"
-                ? "教材或专著 PDF（超过 200 页自动分片）"
-                : "论文正文 PDF";
-        }
+        const label = { research: "论文正文 PDF", slides: "课件 PDF 或 PPTX", book: "教材或专著 PDF" };
+        document.getElementById("doc2mdMainFileLabel").textContent = label[mode] +
+          (engine === "existing_raw" ? "（可选）" : "");
+        const split = mode === "book" && engine === "mineru" && document.getElementById("chkDoc2mdBookSplitOnly").checked;
+        document.getElementById("doc2mdOutputKind").textContent = split ? "仅切片与 OCR" :
+          engine === "mineru" ? "上传至 MinerU 云端" : engine === "existing_raw" ? "复用已有识别结果" : "仅在本机处理";
+        document.getElementById("btnExecDoc2md").textContent = split ? "开始切片" : "转为 Markdown";
         updateDoc2mdOutputPreview();
       }
 
       function switchDoc2mdSourceMode(srcMode) {
         state.doc2mdSourceMode = srcMode;
+        document.getElementById("doc2mdForm").classList.toggle("hidden", srcMode !== "local");
         document.querySelectorAll("#doc2mdSourceBar .doc2md-src-chip").forEach((c) => {
           c.classList.toggle("active", c.dataset.src === srcMode);
           c.setAttribute("aria-pressed", String(c.dataset.src === srcMode));
@@ -8604,6 +8651,14 @@ SOFTWARE.
         if (srcMode === "papers") {
           renderDoc2mdLocalPapersPicker();
         }
+      }
+
+      function showPickedDocument() {
+        switchDoc2mdSourceMode("local");
+        document.getElementById("doc2mdSiFileField").open = !!document.getElementById("doc2mdSiFileInput").value;
+        renderDoc2mdBoundMetaBar();
+        updateDoc2mdFormVisibility();
+        document.getElementById("doc2mdMainFileInput").focus();
       }
 
       function prefillDoc2mdFromPaper(paper) {
@@ -8644,14 +8699,8 @@ SOFTWARE.
           url: paper.url || (doi ? `https://doi.org/${doi}` : ""),
           ...(zKey ? { zotero_item_uri: `zotero://select/library/items/${zKey}` } : {})
         };
-        renderDoc2mdBoundMetaBar();
-        updateDoc2mdFormVisibility();
-        showBanner(
-          paper.local_pdf_path
-            ? `已载入《${(paper.title || "").slice(0, 38)}》及其本地 PDF${supplPdfs[0] ? " + SI PDF" : ""}，点击「开始解析」即可转换。`
-            : `已绑定《${(paper.title || "").slice(0, 38)}》题录，请点击「选择文件」选择本地 PDF 后开始解析。`,
-          "info"
-        );
+        showPickedDocument();
+        if (!paper.local_pdf_path) showBanner("已关联题录，请选择论文正文 PDF。", "info");
       }
 
       function prefillDoc2mdFromZoteroItem(zItem) {
@@ -8674,92 +8723,55 @@ SOFTWARE.
           doi: zItem.doi || "",
           zotero_item_uri: zItem.selectUri || ""
         };
-        renderDoc2mdBoundMetaBar();
-        updateDoc2mdFormVisibility();
-        showBanner(
-          onlySi
-            ? `已从 Zotero 选入《${(zItem.title || "").slice(0, 38)}》（该条目本地仅有 SI 附件，已填入主文档框）`
-            : `已从 Zotero 选入《${(zItem.title || "").slice(0, 38)}》（含主文 PDF${zItem.siPdfPath ? " + SI 附件" : ""}），可直接点击开始解析！`,
-          "success"
-        );
+        document.getElementById("doc2mdPptxFileInput").value = "";
+        showPickedDocument();
+        if (onlySi) showBanner("该条目只有补充材料，已将其作为正文。", "info");
+      }
+
+      function renderDoc2mdChoices(mount, items, source) {
+        const zotero = source === "zotero";
+        if (!items.length) {
+          mount.innerHTML = `<p class="parse-meta">${zotero
+            ? "没有找到本地 PDF。请确认 Zotero 正在运行，并已下载附件。"
+            : "结果和收藏中还没有下载的 PDF。可从本地文件选择。"}</p>`;
+          return;
+        }
+        mount.innerHTML = items.map((item, idx) => {
+          const main = zotero ? item.mainPdfPath : item.local_pdf_path;
+          const si = zotero ? item.siPdfPath : hasSupplementPdf(item);
+          const meta = [
+            item.firstAuthor || item.authors?.[0]?.name, item.year, safeJournalStr(item), main ? "正文 PDF" : "",
+            si ? "补充材料 SI" : "", item.doc2md_out_dir ? "已解析" : ""
+          ].filter(Boolean);
+          return `<button type="button" class="parse-choice ${zotero ? "doc2md-pick-zotero-btn" : "doc2md-pick-local-paper-btn"}"
+              data-idx="${idx}" data-paper-key="${esc(item.paper_key || "")}">
+            <strong>${esc(item.title || "未命名文献")}</strong>
+            <span class="parse-meta">${esc(meta.join("　"))}</span>
+            <span>选择</span>
+          </button>`;
+        }).join("");
+        mount.querySelectorAll(".parse-choice").forEach(btn => {
+          const pick = zotero ? prefillDoc2mdFromZoteroItem : prefillDoc2mdFromPaper;
+          btn.addEventListener("click", () => pick(items[Number(btn.dataset.idx)]));
+        });
+      }
+
+      function hasSupplementPdf(paper) {
+        return Array.isArray(paper.epmc_suppl_files) && paper.epmc_suppl_files.some(f => /\.pdf$/i.test(f));
       }
 
       function renderDoc2mdLocalPapersPicker() {
-        const mount = document.getElementById("doc2mdLocalPapersMount");
-        if (!mount) return;
-        const allCandidates = [];
-        const seen = new Set();
-        for (const p of [...(state.panelData?.activeRun?.papers || []), ...(state.panelData?.basket || [])]) {
-          if (!p?.paper_key || seen.has(p.paper_key)) continue;
-          if (p.local_pdf_path || (Array.isArray(p.epmc_suppl_files) && p.epmc_suppl_files.some((f) => String(f).toLowerCase().endsWith(".pdf")))) {
-            seen.add(p.paper_key);
-            allCandidates.push(p);
-          }
+        const data = state.panelData;
+        const available = new Map();
+        for (const paper of [...(data?.activeRun?.papers || []), ...(data?.basket || [])]) {
+          if (!paper?.paper_key || available.has(paper.paper_key)) continue;
+          if (paper.local_pdf_path || hasSupplementPdf(paper)) available.set(paper.paper_key, paper);
         }
-        if (allCandidates.length === 0) {
-          mount.innerHTML = `<div style="font-size:11.5px; color:var(--text-secondary);">当前检索结果或收藏篮中暂无已下载本地 PDF 的文献。您可先在检索卡片上下载 OA PDF 或认领浏览器下载的 PDF，或直接点击上方「本地文件」。</div>`;
-          return;
-        }
-        mount.innerHTML = `<div class="paper-list">${allCandidates
-          .map((p, idx) => {
-            const hasSiPdf = Array.isArray(p.epmc_suppl_files) && p.epmc_suppl_files.some((f) => String(f).toLowerCase().endsWith(".pdf"));
-            return `
-              <div class="paper-card" style="padding:7px 10px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                  <div style="flex:1; min-width:0;">
-                    <strong style="font-size:12px; color:var(--accent);">${idx + 1}. ${esc(p.title || "Untitled")}</strong>
-                    <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">
-                      ${esc(p.year || "未知")} · ${p.local_pdf_path ? `<span class="pill ok static">已存主文PDF</span>` : ""}${hasSiPdf ? ` <span class="pill info static">含SI PDF</span>` : ""}${p.doc2md_out_dir ? ` <span class="pill ok static">已解析</span>` : ""}
-                    </div>
-                  </div>
-                  <button type="button" class="btn sm primary doc2md-pick-local-paper-btn" data-paper-key="${esc(p.paper_key)}">选入解析</button>
-                </div>
-              </div>
-            `;
-          })
-          .join("")}</div>`;
-        const byKey = new Map(allCandidates.map((p) => [p.paper_key, p]));
-        mount.querySelectorAll(".doc2md-pick-local-paper-btn").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const p = byKey.get(btn.dataset.paperKey);
-            if (p) prefillDoc2mdFromPaper(p);
-          });
-        });
+        renderDoc2mdChoices(document.getElementById("doc2mdLocalPapersMount"), [...available.values()], "papers");
       }
 
       function renderDoc2mdZoteroItemsList(items) {
-        const mount = document.getElementById("doc2mdZoteroItemsMount");
-        if (!mount) return;
-        state.doc2mdZoteroItems = Array.isArray(items) ? items : [];
-        if (state.doc2mdZoteroItems.length === 0) {
-          mount.innerHTML = `<div style="font-size:11.5px; color:var(--text-secondary);">未找到带有本地 PDF 附件的 Zotero 条目（请确认 Zotero 桌面端已启动且条目已下载本地 PDF）。</div>`;
-          return;
-        }
-        mount.innerHTML = `<div class="paper-list">${state.doc2mdZoteroItems
-          .map(
-            (it, idx) => `
-            <div class="paper-card" style="padding:7px 10px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                <div style="flex:1; min-width:0;">
-                  <strong style="font-size:12px; color:var(--accent);">${idx + 1}. ${esc(it.title)}</strong>
-                  <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">
-                    ${esc(it.firstAuthor || "作者未知")} · ${esc(it.year || "未知")}${it.journal ? ` · ${esc(it.journal)}` : ""}
-                    ${it.mainPdfPath ? ` <span class="pill ok static">主文PDF</span>` : ""}
-                    ${it.siPdfPath ? ` <span class="pill info static">含SI附件</span>` : ""}
-                  </div>
-                </div>
-                <button type="button" class="btn sm primary doc2md-pick-zotero-btn" data-idx="${idx}">选入解析</button>
-              </div>
-            </div>
-          `
-          )
-          .join("")}</div>`;
-        mount.querySelectorAll(".doc2md-pick-zotero-btn").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const zItem = state.doc2mdZoteroItems[Number(btn.dataset.idx)];
-            if (zItem) prefillDoc2mdFromZoteroItem(zItem);
-          });
-        });
+        renderDoc2mdChoices(document.getElementById("doc2mdZoteroItemsMount"), Array.isArray(items) ? items : [], "zotero");
       }
 
       function scheduleDoc2mdPolling(jobs, retry = false) {
@@ -8801,103 +8813,88 @@ SOFTWARE.
         setTabCount("tabCountDoc2md", jobs?.length || 0);
         if (!container) return;
 
-        document.getElementById("jobHistory").classList.toggle("no-jobs", !jobs?.length);
+        document.getElementById("jobHistory").classList.toggle("no-jobs", !jobs?.some(job => job.status !== "running"));
         if (!Array.isArray(jobs) || jobs.length === 0) {
-          container.innerHTML = "";
+          container.innerHTML = '<p class="parse-meta">还没有解析记录</p>';
           return;
         }
 
-        const modeMap = {
-          research: "科研论文",
-          slides: "课程课件",
-          book: "教材专著"
-        };
-        const engineMap = {
-          mineru: "MinerU云端OCR",
-          local_fast: "本地原生直提",
-          existing_raw: "复用已有OCR"
-        };
-
-        container.innerHTML = `<div class="paper-list">${jobs
-          .map((j) => {
-            const st = j.stats || {};
-            const isRunning = j.status === "running";
-            const isDone = j.status === "completed";
-            const isOcrDone = j.status === "ocr_completed";
-            const isFailed = j.status === "failed";
-            const total = Number(j.progress?.totalPages);
-            const extracted = Number(j.progress?.extractedPages);
-            const progress = isRunning && Number.isFinite(total) && total > 0 && Number.isFinite(extracted)
-              ? `<progress aria-label="已提取页数" max="${total}" value="${Math.max(0, Math.min(total, extracted))}"></progress>`
-              : "";
-            const statusPill = isRunning
-              ? `<span class="pill info static">运行中</span>`
-              : isDone
-                ? `<span class="pill ok static">已完成</span>`
-                : isOcrDone
-                  ? `<span class="pill purple static">OCR就绪(待装配)</span>`
-                  : `<span class="pill err static">中断/失败</span>`;
-            const timeStr = String(j.completedAt || j.updatedAt || j.createdAt || "").slice(0, 16).replace("T", " ");
-            const warnCount = Array.isArray(st.warnings) ? st.warnings.length : 0;
-
-            return `
-              <div class="paper-card" data-job-id="${esc(j.jobId)}">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
-                  <div style="flex:1; min-width:0;">
-                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                      ${statusPill}
-                      <span class="pill static">${esc(modeMap[j.mode] || j.mode)}</span>
-                      <span class="pill static">${esc(engineMap[j.ocrEngine] || j.ocrEngine)}</span>
-                      <strong style="font-size:13px; color:var(--accent);">${esc(j.title || j.jobId)}</strong>
-                    </div>
-                    <div style="font-size:11.5px; color:var(--text-secondary); margin-top:4px;">
-                      ${esc((j.phaseLabel || "").replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, ""))}
-                      ${progress}
-                      ${timeStr ? ` · <span style="color:var(--text-tertiary);">${esc(timeStr)}</span>` : ""}
-                    </div>
-                    <div style="font-size:11px; color:var(--text-tertiary); margin-top:2px; word-break:break-all;">
-                      输出目录：<code>${esc(j.outDir || "")}</code>${j.siOutDir ? ` · SI目录：<code>${esc(j.siOutDir)}</code>` : ""}
-                    </div>
-                  </div>
-                </div>
-                ${
-                  isDone
-                    ? `<div class="paper-meta" style="margin-top:6px;">
-                        <span class="pill ok static">Markdown ${esc(st.markdownCount ?? 1)} 份</span>
-                        <span class="pill info static">提取图片 ${esc(st.totalImageCount ?? 0)} 张</span>
-                        <span class="pill ${st.mathPassed !== false ? "ok" : "warn"} static">公式 ${esc(st.formulaCount ?? 0)} 处 (${st.mathPassed !== false ? "KaTeX通过" : `告警×${st.mathErrors || 1}`})</span>
-                        ${st.outputValidationPassed === false ? `<span class="pill warn static">结构/双链校验未过</span>` : ""}
-                        ${warnCount > 0 ? `<span class="pill warn static">待复核项×${warnCount}</span>` : st.outputValidationPassed !== false ? `<span class="pill ok static">✓ 0 警告</span>` : ""}
-                        ${j.previewUrl ? `<span class="pill purple static">预览运行中: ${esc(j.previewUrl)}</span>` : ""}
-                      </div>`
-                    : ""
-                }
-                ${
-                  warnCount > 0
-                    ? `<details class="sub-fold" style="margin-top:6px;">
-                        <summary>▸ 查看 ${warnCount} 条结构/公式复核提示</summary>
-                        <div style="font-size:11px; color:var(--text-secondary); margin-top:4px; max-height:120px; overflow-y:auto;">
-                          ${(st.warnings || []).map((w) => `<div>• ${esc(w)}</div>`).join("")}
-                        </div>
-                      </details>`
-                    : ""
-                }
-                <div class="action-bar" style="margin-top:8px;">
-                  ${j.outDir ? `<button type="button" class="btn sm success doc2md-open-dir-btn" data-path="${esc(j.outDir)}">打开输出目录</button>` : ""}
-                  ${j.siOutDir ? `<button type="button" class="btn sm doc2md-open-dir-btn" data-path="${esc(j.siOutDir)}">打开SI目录</button>` : ""}
-                  ${isDone && st.primaryMarkdownPath ? `<button type="button" class="btn sm primary doc2md-view-md-btn" data-path="${esc(st.primaryMarkdownPath)}" data-title="${esc(j.title)}">查看主Markdown</button>` : ""}
-                  ${isDone ? `<button type="button" class="btn sm primary doc2md-katex-preview-btn exec-btn" data-job-id="${esc(j.jobId)}">KaTeX浏览器渲染预览</button>` : ""}
-                  ${j.previewUrl ? `<button type="button" class="btn sm danger doc2md-stop-preview-btn exec-btn" data-job-id="${esc(j.jobId)}">停止预览</button>` : ""}
-                  ${isDone ? `<button type="button" class="btn sm primary doc2md-ai-read-btn" data-job-id="${esc(j.jobId)}" title="调用 /sanmu-paper-reader 基于该 Markdown 解析稿与高清图片执行图文精读">让AI精读此解析稿</button>` : ""}
-                  ${(isDone && warnCount > 0) || isOcrDone ? `<button type="button" class="btn sm doc2md-ai-repair-btn" data-job-id="${esc(j.jobId)}">让AI核对/回源精修</button>` : ""}
-                  ${(isFailed && (j.ocrEngine === "mineru" || j.progress?.canResume)) ? `<button type="button" class="btn sm primary doc2md-resume-btn exec-btn" data-job-id="${esc(j.jobId)}" title="调用 mineru_ocr.py resume 断点续传原批次，不重复消耗额度">断点续传 (resume)</button>` : ""}
-                  ${(isDone || isOcrDone || isFailed) ? `<button type="button" class="btn sm doc2md-rebuild-btn exec-btn" data-job-id="${esc(j.jobId)}" title="不重新上传 OCR，直接重新执行 Markdown 装配与 KaTeX 校验">重新装配校验</button>` : ""}
-                  ${!isRunning ? `<button type="button" class="btn sm danger doc2md-del-job-btn exec-btn" data-job-id="${esc(j.jobId)}">移除记录</button>` : ""}
-                </div>
+        const expanded = new Set([...container.querySelectorAll("details")].filter(el => el.open).map(el => el.dataset.jobId));
+        const focused = document.activeElement;
+        const focusRow = focused?.closest?.(".parse-record");
+        const focusIndex = [...(focusRow?.querySelectorAll("summary, button") || [])].indexOf(focused);
+        const modeMap = { research: "科研论文", slides: "课程课件", book: "教材或专著" };
+        const engineMap = { mineru: "MinerU 云端 OCR", local_fast: "本地提取", existing_raw: "已有 OCR" };
+        const labels = { running: "解析中", completed: "已完成", ocr_completed: "待装配", failed: "失败" };
+        container.innerHTML = jobs.map(j => {
+          const st = j.stats || {};
+          const done = j.status === "completed";
+          const running = j.status === "running";
+          const draft = j.status === "ocr_completed";
+          const failed = j.status === "failed";
+          const resume = failed && (j.ocrEngine === "mineru" || j.progress?.canResume);
+          const total = Number(j.progress?.totalPages);
+          const extracted = Number(j.progress?.extractedPages);
+          const measured = running && total > 0 && Number.isFinite(total) && Number.isFinite(extracted);
+          const count = measured ? Math.max(0, Math.min(total, extracted)) : 0;
+          const phase = String(j.error || j.phaseLabel || "").replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "");
+          const pages = `${count}/${total} 页`;
+          const stage = !measured ? phase : /\d+\/\d+ 页/.test(phase)
+            ? phase.replace(/\d+\/\d+ 页/, pages) : [phase, pages].filter(Boolean).join("　");
+          const time = String(j.completedAt || j.updatedAt || j.createdAt || "").slice(0, 16).replace("T", " ");
+          const info = [modeMap[j.mode] || j.mode, engineMap[j.ocrEngine] || j.ocrEngine, time].filter(Boolean);
+          const warnings = Array.isArray(st.warnings) ? st.warnings : [];
+          const review = [
+            st.mathPassed === false && `公式校验异常 ${st.mathErrors || 1} 处`,
+            st.outputValidationPassed === false && "结构或双链校验未通过",
+            warnings.length && `${warnings.length} 项待复核`
+          ].filter(Boolean);
+          const id = esc(j.jobId);
+          const rebuild = `<button type="button" class="btn doc2md-rebuild-btn exec-btn" data-job-id="${id}">重新装配并校验</button>`;
+          return `
+            <article class="parse-record" data-job-id="${id}">
+              <header>
+                <h4>${esc(j.title || j.jobId)}</h4>
+                <span class="${running ? "running" : failed ? "failed" : ""}">${esc(labels[j.status] || "已中断")}</span>
+              </header>
+              <div class="parse-meta">${esc(info.join("　"))}</div>
+              ${!done && stage ? `<div class="parse-meta">${esc(stage)}</div>` : ""}
+              ${measured ? `<progress aria-label="已提取 ${count} / ${total} 页" max="${total}" value="${count}"></progress>` : ""}
+              ${review.length ? `<div class="parse-meta review">${esc(review.join("，"))}</div>` : ""}
+              <div class="parse-job-actions task-items">
+                ${done && st.primaryMarkdownPath ? `<button type="button" class="btn doc2md-view-md-btn" data-path="${esc(st.primaryMarkdownPath)}">打开 Markdown</button>` : ""}
+                ${resume ? `<button type="button" class="btn doc2md-resume-btn exec-btn" data-job-id="${id}">继续原批次</button>` : ""}
+                ${draft || (failed && !resume) ? rebuild : ""}
+                ${j.previewUrl ? `<button type="button" class="btn doc2md-stop-preview-btn exec-btn" data-job-id="${id}">停止预览</button>` : ""}
               </div>
-            `;
-          })
-          .join("")}</div>`;
+              <details ${running && !j.outDir && !j.siOutDir && !j.previewUrl ? "hidden" : ""} data-job-id="${id}" ${expanded.has(j.jobId) ? "open" : ""}>
+                <summary><svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>${running ? "输出位置" : "详情与操作"}</summary>
+                ${done ? `<div class="parse-meta">Markdown ${esc(st.markdownCount ?? 1)} 份　图片 ${esc(st.totalImageCount ?? 0)} 张　公式 ${esc(st.formulaCount ?? 0)} 处${st.mathPassed === true ? "，KaTeX 校验通过" : ""}</div>` : ""}
+                ${warnings.length ? `<ul>${warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+                ${j.previewUrl ? `<div class="parse-meta">预览地址 ${esc(j.previewUrl)}</div>` : ""}
+                ${j.outDir ? `<div class="parse-meta">输出目录 <code>${esc(j.outDir)}</code></div>` : ""}
+                ${j.siOutDir ? `<div class="parse-meta">补充材料 <code>${esc(j.siOutDir)}</code></div>` : ""}
+                <div class="task-items">
+                  ${j.outDir ? `<button type="button" class="btn doc2md-open-dir-btn" data-path="${esc(j.outDir)}">打开目录</button>` : ""}
+                  ${j.siOutDir ? `<button type="button" class="btn doc2md-open-dir-btn" data-path="${esc(j.siOutDir)}">打开 SI 目录</button>` : ""}
+                  ${done ? `<button type="button" class="btn doc2md-katex-preview-btn exec-btn" data-job-id="${id}" title="KaTeX浏览器渲染预览">浏览器预览</button>` : ""}
+                </div>
+                <div class="task-items">
+                  ${done ? `<button type="button" class="btn doc2md-ai-read-btn" data-job-id="${id}">发送到会话精读</button>` : ""}
+                  ${(done && warnings.length) || draft ? `<button type="button" class="btn doc2md-ai-repair-btn" data-job-id="${id}">发送到会话复核</button>` : ""}
+                  ${done || resume ? rebuild : ""}
+                </div>
+                ${!running ? `<div class="task-items"><button type="button" class="btn danger doc2md-del-job-btn exec-btn" data-job-id="${id}">移除记录</button></div>` : ""}
+              </details>
+            </article>
+          `;
+        }).join("");
+        if (focusRow) {
+          const row = [...container.querySelectorAll(".parse-record")].find(el => el.dataset.jobId === focusRow.dataset.jobId);
+          const action = row?.querySelectorAll("summary, button")[focusIndex];
+          const target = action?.textContent === focused.textContent ? action : row?.querySelector("summary");
+          target?.focus({ preventScroll: true });
+        }
 
         const jobById = new Map(jobs.map((j) => [j.jobId, j]));
         container.querySelectorAll(".doc2md-open-dir-btn").forEach((btn) => {
@@ -9002,7 +8999,7 @@ SOFTWARE.
         if (zColSel) {
           const prev = zColSel.value;
           zColSel.innerHTML =
-            `<option value="">全部文库条目</option>` +
+            `<option value="">全部分类</option>` +
             cols.map((c) => `<option value="${esc(c.key)}">${esc(c.fullName || c.name)}</option>`).join("");
           if (prev && cols.some((c) => c.key === prev)) zColSel.value = prev;
         }
@@ -9708,7 +9705,8 @@ SOFTWARE.
         if (langSel) langSel.value = m === "research" ? "en" : "ch";
         updateDoc2mdFormVisibility();
       });
-      document.getElementById("doc2mdEngineSelect")?.addEventListener("change", updateDoc2mdFormVisibility);
+      document.getElementById("doc2mdEngineSelect").addEventListener("change", updateDoc2mdFormVisibility);
+      document.getElementById("chkDoc2mdBookSplitOnly").addEventListener("change", updateDoc2mdFormVisibility);
       for (const id of ["doc2mdMainFileInput", "doc2mdSiFileInput", "doc2mdPptxFileInput", "doc2mdRawDirInput", "doc2mdSaveDirInput", "doc2mdFolderNameInput"]) {
         document.getElementById(id)?.addEventListener("input", updateDoc2mdOutputPreview);
       }
@@ -9728,10 +9726,15 @@ SOFTWARE.
         renderDoc2mdBoundMetaBar();
         updateDoc2mdOutputPreview();
       });
-      document.getElementById("btnClearDoc2mdSiFile")?.addEventListener("click", () => {
+      document.getElementById("doc2mdSiFileInput").addEventListener("input", ({ currentTarget }) => {
+        if (!currentTarget.value.trim()) document.getElementById("chkDoc2mdAutoSi").checked = false;
+      });
+      document.getElementById("btnClearDoc2mdSiFile").addEventListener("click", () => {
         const siInput = document.getElementById("doc2mdSiFileInput");
         if (siInput) siInput.value = "";
+        document.getElementById("chkDoc2mdAutoSi").checked = false;
         updateDoc2mdOutputPreview();
+        siInput?.focus();
       });
       document.getElementById("btnJumpConfigFromDoc2md")?.addEventListener("click", () => {
         setConfigOpen(true, "cfg" + mineru.id, document.getElementById("btnJumpConfigFromDoc2md"));
@@ -9763,7 +9766,7 @@ SOFTWARE.
               showBanner(`已选入课件 PPTX：${res.path}`, "success");
             }
           } else {
-            if (mode === "research" && res.siblingSiPdfPath && !document.getElementById("doc2mdSiFileInput").value) {
+            if (mode === "research" && res.siblingSiPdfPath && document.getElementById("chkDoc2mdAutoSi").checked && !document.getElementById("doc2mdSiFileInput").value) {
               document.getElementById("doc2mdSiFileInput").value = res.siblingSiPdfPath;
               showBanner(`已选择主文 PDF，并自动检测到同目录补充材料 SI：${res.siblingSiPdfPath}`, "success");
             } else if (mode === "slides" && res.siblingPptxPath && !document.getElementById("doc2mdPptxFileInput").value) {
@@ -9773,6 +9776,8 @@ SOFTWARE.
               showBanner(`已选择文件：${res.path}`, "success");
             }
           }
+          if (document.getElementById("doc2mdSiFileInput").value) document.getElementById("doc2mdSiFileField").open = true;
+          if (document.getElementById("doc2mdPptxFileInput").value) document.getElementById("doc2mdPptxFileField").open = true;
           updateDoc2mdFormVisibility();
         }
       });
@@ -9868,7 +9873,6 @@ SOFTWARE.
         );
         if (res?.zoteroPdfList) {
           renderDoc2mdZoteroItemsList(res.zoteroPdfList.items || []);
-          showBanner(`已从 Zotero 加载 ${(res.zoteroPdfList.items || []).length} 条含本地 PDF 的文献条目`, "success");
         }
       });
       bindEnterKey(document.getElementById("doc2mdZoteroQueryInput"), btnLoadZoteroPdfs);
@@ -9909,17 +9913,18 @@ SOFTWARE.
         const autoRepairs = Boolean(document.getElementById("chkDoc2mdAutoRepairs")?.checked);
         const keepTableImages = Boolean(document.getElementById("chkDoc2mdKeepTableImgs")?.checked);
         const agentIndex = Boolean(document.getElementById("chkDoc2mdAgentIndex")?.checked);
-        const bookSplitOnly = mode === "book" && Boolean(document.getElementById("chkDoc2mdBookSplitOnly")?.checked);
+        const bookSplitOnly = mode === "book" && ocrEngine === "mineru" && document.getElementById("chkDoc2mdBookSplitOnly").checked;
         const chunkSize = mode === "book" ? readIntegerInput("doc2mdChunkSizeInput", "单次切片页数", 96, 10, 200) : 96;
         const saveDir = getChosenDoc2mdSaveDir();
         const outputFolderName = document.getElementById("doc2mdFolderNameInput")?.value?.trim() || undefined;
 
-        if (ocrEngine === "existing_raw") {
-          if (!existingRawDir) return showBanner("请先填写或选择已有的 MinerU OCR raw 目录路径", "error");
-        } else if (mode === "slides") {
-          if (!pdfPath && !pptxPath) return showBanner("请先选择或填写待解析的课件 PDF 或 PPTX 文件路径", "error");
-        } else {
-          if (!pdfPath) return showBanner("请选择 PDF 文件，或从 Zotero 和已下载文献中选取。", "error");
+        if (ocrEngine === "existing_raw" && !existingRawDir) {
+          focusInvalidField(document.getElementById("doc2mdRawDirInput"));
+          return showBanner("请选择已有的 MinerU 识别结果目录。", "error");
+        }
+        if (ocrEngine !== "existing_raw" && !pdfPath && !pptxPath) {
+          focusInvalidField(document.getElementById("doc2mdMainFileInput"));
+          return showBanner(mode === "slides" ? "请选择课件 PDF 或 PPTX。" : "请选择 PDF 文件，或从 Zotero 和已下载文献中选取。", "error");
         }
 
         const res = await callTool(
@@ -9929,6 +9934,7 @@ SOFTWARE.
             ocrEngine,
             pdfPath: pdfPath || undefined,
             siPdfPath: siPdfPath || undefined,
+            autoDetectSi: mode === "research" ? document.getElementById("chkDoc2mdAutoSi").checked : undefined,
             pptxPath: pptxPath || undefined,
             existingRawDir: existingRawDir || undefined,
             chaptersJsonPath: chaptersJsonPath || undefined,
@@ -9946,19 +9952,19 @@ SOFTWARE.
             metadata: state.doc2mdBoundMeta || undefined,
             async: true
           },
-          `正在启动文档解析任务 (${mode} / ${ocrEngine})...`,
+          "正在启动文档解析…",
           btnExecDoc2md
         );
         const activeJob = res?.activeDoc2mdJob;
         if (activeJob?.status === "completed") {
-          showBanner(
-            `文档《${activeJob.title}》已完成 Markdown 解析与 KaTeX 校验！`,
-            "success",
-            activeJob.outDir,
-            "打开知识库目录"
-          );
-        } else if (activeJob) {
-          showBanner(`已启动解析任务：${activeJob.phaseLabel || activeJob.jobId}`, "info");
+          showBanner("已生成 Markdown", "success", activeJob.outDir, "打开目录");
+        } else if (activeJob && state.activeTab === "doc2md" && !detailReturn) {
+          const row = [...document.querySelectorAll(".parse-record")].find(el => el.dataset.jobId === activeJob.jobId);
+          if (row) {
+            row.setAttribute("tabindex", "-1");
+            row.focus({ preventScroll: true });
+            row.scrollIntoView?.({ block: "nearest" });
+          }
         }
       });
 
