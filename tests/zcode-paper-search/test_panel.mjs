@@ -514,6 +514,55 @@ test('clipboard rejection shows an error instead of a false copied success', asy
   assert.ok(p.document.getElementById('bannerBox').classList.contains('error'));
 });
 
+test('graph keeps selection, keyboard access and year filters aligned across network and timeline', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const byId = id => p.document.getElementById(id);
+  const nodes = [2020, 2022, 2022].map((year, i) => ({
+    id: 'entry-' + i, year, role: i ? 'reference' : 'seed',
+    title: 'Paper ' + i, shortLabel: 'Ref ' + i, paper: paper('entry-' + i)
+  }));
+  const edges = [{ source: nodes[0].id, target: nodes[1].id, type: 'cites' }];
+  p.updatePanelData({ ...emptyState(), graphData: { nodes, edges } });
+  p.switchTab('graph');
+  assert.equal(p.graphSim.autoFit, true);
+  byId('btnGraphZoomIn').click();
+  assert.equal(p.graphSim.autoFit, false);
+  byId('btnResetGraphZoom').click();
+  assert.equal(p.graphSim.autoFit, true);
+  const current = p.graphSim.nodeElMap.get('entry-0');
+  assert.equal(current.getAttribute('tabindex'), '0');
+  current.dispatchEvent({ type: 'keydown', key: 'ArrowRight' });
+  const next = p.graphSim.nodeElMap.get('entry-1');
+  assert.equal(next.focused, true);
+  assert.equal(current.getAttribute('tabindex'), '-1');
+  assert.equal(next.getAttribute('aria-pressed'), 'true');
+  next.dispatchEvent({ type: 'keydown', key: ' ' });
+  assert.equal(p.graphSim.nodeById.get('entry-1').pinned, true);
+  byId('btnResetGraphZoom').click();
+  assert.equal(p.graphSim.nodeById.get('entry-1').pinned, false);
+  byId('graphFilterToggle').click();
+  assert.equal(byId('graphFilterToggle').getAttribute('aria-expanded'), 'true');
+  const cites = p.document.querySelector('.graph-edge-chk[value="cites"]');
+  cites.checked = false;
+  cites.dispatchEvent({ type: 'change' });
+  assert.equal(p.graphSim.edges.length, 0);
+  p.document.querySelector('[data-layout="timeline"]').click();
+  p.document.querySelector('.timeline-year-col[data-year-key="2022"]').click();
+  assert.equal(p.state.timelineYearFilter, '2022');
+  assert.equal(p.document.querySelectorAll('.timeline-paper-row').length, 2);
+  byId('btnClearTimelineFilter').click();
+  assert.equal(p.document.querySelectorAll('.timeline-paper-row').length, 3);
+  byId('btnToggleTimelineSort').click();
+  assert.equal(p.document.querySelector('.timeline-paper-row').dataset.nodeId, 'entry-1');
+  p.document.querySelector('.timeline-year-tick[data-year-key="2020"]').click();
+  assert.equal(p.state.timelineYearFilter, '2020');
+  assert.equal(p.state.graphSelectedNodeId, 'entry-0');
+  p.updatePanelData({ ...emptyState(), graphData: { nodes: nodes.slice(1), edges: [] } });
+  assert.equal(p.state.timelineYearFilter, null);
+  assert.equal(p.document.querySelectorAll('.timeline-paper-row').length, 2);
+});
+
 test('graph docked tooltip prevents hover flicker, caches DOM key, and easyScholar / AI4Scholar modes work', async () => {
   const p = makePanel();
   await initialize(p);
@@ -743,7 +792,7 @@ test('v1.7.0 panel features: topic/author sort & topic filter, comprehensive rec
   assert.match(p.document.getElementById('graphSvg').innerHTML, /共被引×2/);
   const intelPanel = p.document.getElementById('graphIntelligencePanel');
   assert.ok(!intelPanel.classList.contains('hidden'));
-  assert.match(intelPanel.innerHTML, /图谱核心情报：共被引基石文献 &amp; 桥梁文献 Top 5/);
+  assert.match(intelPanel.innerHTML, /桥梁与共被引文献（1）/);
   assert.match(intelPanel.innerHTML, /Advanced Materials Core Single Atom Ni Paper/);
 
   // v1.8.0: SciVerse channel in Mode 2 + paper card badges + detail view inline content & materials

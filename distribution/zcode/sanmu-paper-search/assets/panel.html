@@ -926,214 +926,187 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .paper-tail .btn, .task-items .btn, .filter-chip, .choose-all, .author-chip, .abs-toggle-link,
       #filterPapers, .result-search #resultKeywordInput { min-height: var(--control-lg); }
     }
-    #tab-graph.no-graph > .card { display: none; }
-    .graph-key { padding-block: var(--space-3); color: var(--text-secondary); }
-    .graph-key summary { cursor: pointer; }
-    .graph-stage {
-      width: 100%;
-      height: 430px;
+    /* Keep the chart wide and its reading controls on a single text axis. */
+    #tab-graph.no-graph .graph-view { display: none; }
+    .graph-toolbar, .graph-layout, .graph-scale, .graph-filter-row, #graphRoles,
+    .graph-view header, .graph-record, .graph-links, .graph-caption {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+    .graph-toolbar { gap: var(--space-1); margin-bottom: var(--space-3); }
+    .graph-layout {
+      gap: 0;
+      margin-inline-end: auto;
       background: var(--bg-secondary);
-      border: 1px solid var(--border-primary);
+      padding: var(--space-1);
       border-radius: var(--radius-md);
-      position: relative;
-      overflow: hidden;
-      user-select: none;
-      touch-action: none;
     }
-    .graph-floating-controls {
-      position: absolute;
-      right: 10px;
-      bottom: 10px;
-      display: flex;
-      gap: 4px;
-      background: var(--bg-primary);
-      border: 0;
-      border-radius: var(--radius-sm);
-      padding: 3px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-      z-index: 10;
-    }
-    .graph-floating-controls button {
-      padding: 3px 7px;
-      font-size: 11.5px;
-      border: none;
+    .graph-view .btn:where(:not(.paper-card .btn)) {
       background: transparent;
-      color: var(--text-primary);
-      border-radius: 4px;
-      cursor: pointer;
-      font-weight: 600;
-    }
-    .graph-floating-controls button:hover {
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
-    .graph-tooltip {
-      height: 62px;
-      min-height: 62px;
-      max-height: 62px;
-      box-sizing: border-box;
-      overflow: hidden;
-      margin-bottom: 8px;
-      background: var(--bg-primary);
-      border: 1px solid var(--accent);
-      border-left: 4px solid var(--accent);
-      border-radius: var(--radius-sm);
-      padding: 6px 10px;
-      font-size: 11.5px;
-      line-height: 1.4;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      pointer-events: auto;
-    }
-    .graph-tooltip-title {
-      font-weight: 700;
-      color: var(--accent);
-      cursor: pointer;
-      display: block;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .graph-tooltip-title:hover {
-      text-decoration: underline;
-    }
-    .graph-tooltip-meta {
       color: var(--text-secondary);
-      margin-top: 2px;
-      font-size: 11px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      padding-inline: var(--space-2);
+      font-size: var(--type-meta);
+      font-variant-numeric: tabular-nums;
     }
-    .timeline-stage-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 8px;
-      margin-bottom: 10px;
+    .graph-view .btn[aria-expanded="true"], .graph-view .btn.filtered,
+    .graph-view .graph-links .btn { color: var(--accent); }
+    .graph-view .graph-layout-btn[aria-pressed="true"] { background: var(--bg-primary); color: var(--text-primary); font-weight: 600; }
+    .graph-view .btn:hover:not(:disabled) { color: var(--accent); }
+    .graph-options {
+      color: var(--text-secondary);
+      margin-bottom: var(--space-4);
+      padding-inline: var(--space-2);
+      font-size: var(--type-meta);
     }
-    .timeline-stage-box {
-      background: var(--bg-primary);
-      border: 1px solid var(--border-primary);
-      border-left: 3px solid var(--accent);
-      border-radius: var(--radius-sm);
-      padding: 7px 9px;
-      font-size: 11.5px;
+    .graph-options p { margin: var(--space-2) 0 0; }
+    .graph-options .checkbox-label { min-height: var(--control); font-size: inherit; gap: var(--space-2); }
+    .graph-filter-row, #graphRoles { column-gap: var(--space-4); }
+    .graph-filter-row span { font-variant-numeric: tabular-nums; }
+    .legend-dot {
+      display: inline-block;
+      width: var(--space-2);
+      height: var(--space-2);
+      border-radius: 50%;
+      margin-inline-end: var(--space-2);
     }
-    .timeline-year-bars {
+    .graph-stage {
+      container-type: inline-size;
+      overflow: clip;
+      background: var(--bg-secondary);
+      border-radius: var(--radius-lg);
+      user-select: none;
+    }
+    #graphSvg {
+      display: block;
+      width: 100%;
+      aspect-ratio: 720 / 430;
+      max-height: min(58vh, 32rem);
+      min-height: 14rem;
+      touch-action: none;
+      cursor: grab;
+    }
+    .graph-scale {
+      padding: 0 var(--space-2) var(--space-1) var(--space-4);
+      font-size: var(--type-meta);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+      gap: 0;
+    }
+    #graphSummarySubtitle { margin-inline-end: auto; }
+    .graph-scale .btn { min-width: var(--control); }
+    .graph-view .graph-scale .btn[aria-label] { font-size: var(--type-title); }
+    .graph-node-g { cursor: grab; transition: opacity var(--motion); }
+    .graph-node-g:active { cursor: grabbing; }
+    .graph-node-g:focus-visible .node-ring { opacity: 1; stroke-width: 3; }
+    .graph-node-g text, .timeline-guides text { paint-order: stroke; stroke: var(--bg-secondary); stroke-width: 3; }
+    .graph-node-g :not(.node-hit) { pointer-events: none; }
+    .graph-node-g .node-mark { stroke: none; }
+    .graph-node-g .node-pin { fill: var(--text-primary); }
+    .graph-node-g .node-label { font-size: var(--type-meta); }
+    .graph-node-g.muted .node-label { opacity: 0; }
+    .graph-edge-line { transition: opacity var(--motion), stroke-width var(--motion); }
+    .graph-edge-line.active-flow { stroke-dasharray: 6 4; animation: edgeDashFlow 1s linear infinite; }
+    @keyframes edgeDashFlow { to { stroke-dashoffset: -20; } }
+    .timeline-year-tick { cursor: pointer; }
+    .timeline-year-tick:hover text { font-weight: 700; }
+    @container (max-width: 31rem) {
+      #graphSvg.network { aspect-ratio: 1; }
+      .timeline-year-tick text { font-size: calc(var(--type-heading) * 1.375); }
+    }
+    .graph-reading { max-width: var(--reading-max); margin: var(--space-5) auto; }
+    @media (min-width: 1024px) {
+      .graph-workspace { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; gap: var(--space-6); }
+      .graph-reading { margin: 0; }
+    }
+    .graph-view header { justify-content: space-between; }
+    .graph-view h3 { margin: 0; font-size: var(--type-heading); }
+    .graph-caption, .graph-meta, .graph-reading summary span {
+      font-size: var(--type-meta);
+      color: var(--text-secondary);
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+    }
+    .graph-caption { column-gap: var(--space-3); row-gap: var(--space-1); }
+    .graph-paper-link {
+      display: block;
+      width: 100%;
+      border: none;
+      background: none;
+      padding: var(--space-1) 0;
+      cursor: pointer;
+      text-align: start;
+      text-wrap: pretty;
+      color: var(--text-primary);
+      line-height: 1.45;
+      font-weight: 550;
+    }
+    .graph-paper-link:hover { color: var(--accent); }
+    .graph-tooltip .graph-paper-link { font-size: var(--type-title); }
+    .graph-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); }
+    .graph-links { margin: var(--space-2) 0 var(--space-3); }
+    .graph-view .graph-links .btn { background: var(--bg-secondary); color: var(--text-primary); }
+    .graph-links #btnGraphNodeOpenDetail { background: var(--text-primary); color: var(--bg-primary); }
+    .graph-fold > summary {
       display: flex;
-      align-items: flex-end;
-      gap: 6px;
-      padding: 10px 10px 6px;
-      background: var(--bg-primary);
-      border: 0;
-      border-radius: var(--radius-sm);
-      overflow-x: auto;
-      margin-bottom: 10px;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      min-height: var(--control-lg);
+      cursor: pointer;
+      font-weight: 550;
+      list-style: none;
+    }
+    .graph-fold > summary .ui-icon { color: var(--text-secondary); transform: rotate(-90deg); }
+    .graph-fold[open] > summary .ui-icon { transform: none; }
+    .graph-fold > summary:hover { color: var(--accent); }
+    .graph-fold > summary::-webkit-details-marker { display: none; }
+    #graphSelectedNodeCard { margin-top: var(--space-2); }
+    #graphTimelineChronicle { margin: var(--space-6) auto; max-width: var(--reading-max); }
+    .graph-record {
+      flex-wrap: nowrap;
+      gap: var(--space-3);
+      padding-block: var(--space-2);
+    }
+    .graph-record .btn { flex: none; }
+    .timeline-year-bars {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(var(--control-lg), 1fr));
+      gap: var(--space-1);
+      margin: var(--space-3) 0;
     }
     .timeline-year-col {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      min-width: 44px;
-      flex: 1;
-      cursor: pointer;
-      padding: 4px 3px;
-      border-radius: var(--radius-sm);
-      border: 1px solid transparent;
-      transition: all 0.15s;
-      user-select: none;
-    }
-    .timeline-year-col:hover {
-      background: var(--accent-soft);
-      border-color: rgba(9, 105, 218, 0.3);
-    }
-    .timeline-year-col.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-    }
-    .timeline-bar-track {
-      width: 100%;
-      max-width: 26px;
-      height: 52px;
-      background: var(--bg-secondary);
-      border-radius: 4px;
-      display: flex;
-      align-items: flex-end;
-      overflow: hidden;
-      margin: 3px 0;
-    }
-    .timeline-bar-fill {
-      width: 100%;
-      background: var(--accent);
-      border-radius: 4px 4px 0 0;
-      transition: height 0.25s ease;
-    }
-    .timeline-year-group {
-      position: relative;
-      padding-left: 16px;
-      margin-bottom: 10px;
-      border-left: 2px solid var(--accent);
-    }
-    .timeline-year-group::before {
-      content: "";
-      position: absolute;
-      left: -6px;
-      top: 4px;
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--accent);
-      border: 2px solid var(--bg-primary);
-    }
-    .timeline-paper-row {
-      background: var(--bg-primary);
+      display: grid;
+      justify-items: center;
+      gap: var(--space-1);
+      min-height: var(--control-lg);
       border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: var(--space-2) 0;
       border-radius: var(--radius-sm);
-      padding: 7px 10px;
-      margin-top: 5px;
+      font: var(--type-meta) var(--font-sans);
+      font-variant-numeric: tabular-nums;
       cursor: pointer;
+    }
+    .timeline-year-col:hover { background: var(--bg-secondary); }
+    .timeline-year-col[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .timeline-bar-track {
+      width: var(--space-4);
+      height: var(--control-lg);
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      transition: border-color 0.15s, box-shadow 0.15s;
+      align-items: end;
+      border-radius: var(--space-1);
+      background: var(--bg-secondary);
     }
-    .timeline-paper-row:hover {
-      border-color: var(--accent);
-      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.06);
-    }
-    .timeline-year-tick {
-      cursor: pointer;
-    }
-    .timeline-year-tick:hover rect {
-      stroke: var(--accent);
-      stroke-width: 1.5;
-    }
-    .graph-node-g {
-      cursor: grab;
-      transition: opacity 0.18s ease;
-    }
-    .graph-node-g:active {
-      cursor: grabbing;
-    }
-    .graph-node-g circle.node-main {
-      transition: r 0.18s ease, stroke-width 0.18s ease, filter 0.18s ease;
-    }
-    .graph-node-g:hover circle.node-main {
-      filter: drop-shadow(0 0 6px rgba(9, 105, 218, 0.55));
-    }
-    .graph-edge-line {
-      transition: opacity 0.18s ease, stroke-width 0.18s ease;
-    }
-    @keyframes edgeDashFlow {
-      to {
-        stroke-dashoffset: -20;
-      }
-    }
-    .graph-edge-line.active-flow {
-      stroke-dasharray: 6, 4;
-      animation: edgeDashFlow 0.75s linear infinite;
+    .timeline-bar-fill { width: 100%; border-radius: inherit; background: var(--accent); }
+    .timeline-year-group { margin-top: var(--space-5); }
+    .timeline-paper-row { padding-block: var(--space-3); }
+    .timeline-paper-row[aria-current="true"] { color: var(--accent); }
+    @media (pointer: coarse) {
+      .graph-view :is(.btn, .checkbox-label, .graph-paper-link) { min-height: var(--control-lg); }
+      .graph-scale .btn { min-width: var(--control-lg); }
     }
     .run-path-bar { display: flex; align-items: center; }
     .run-path-title {
@@ -1253,22 +1226,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       .run-path-label { padding-inline: 0 var(--space-2); min-height: var(--control-lg); }
       #btnNavBackRun, #btnNavForwardRun { position: absolute; bottom: 0; inset-inline-end: 0; }
       #btnNavBackRun { inset-inline-end: var(--control-lg); }
-    }
-    .graph-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      font-size: 11px;
-      color: var(--text-secondary);
-      align-items: center;
-      margin-top: 6px;
-    }
-    .legend-dot {
-      display: inline-block;
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      margin-right: 3px;
     }
     .action-bar {
       display: flex;
@@ -2426,54 +2383,49 @@ SOFTWARE.
       <!-- TAB 2.5: LITERATURE RELATIONSHIP GRAPH -->
       <div id="tab-graph" class="tab-pane hidden">
         <div id="graphEmpty"></div>
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">文献关系图谱</h3>
-              <div id="graphSummarySubtitle" style="font-size:11.5px; color:var(--text-secondary); margin-top:2px;">
-                拖动文献调整位置，滚轮缩放，选择节点查看详情。
+        <section class="graph-view" aria-label="文献关系图谱">
+          <div class="graph-toolbar">
+            <div class="graph-layout" role="group" aria-label="图谱布局">
+              <button class="btn graph-layout-btn" aria-pressed="true" data-layout="force">关系网络</button>
+              <button class="btn graph-layout-btn" aria-pressed="false" data-layout="timeline">时间轴</button>
+            </div>
+            <button class="btn" id="graphLegendToggle" aria-expanded="false" aria-controls="graphLegend">图例</button>
+            <button class="btn" id="graphFilterToggle" aria-expanded="false" aria-controls="graphFilters">
+              <svg class="ui-icon" aria-hidden="true"><use href="#ui-sliders-horizontal"/></svg><span id="graphFilterState">筛选</span>
+            </button>
+          </div>
+          <div class="graph-options hidden" id="graphFilters">
+            <div class="graph-filter-row" role="group" aria-label="显示关系">
+              <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="cites" checked />引用 <span id="citesCount"></span></label>
+              <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="similar" checked />相似 <span id="similarCount"></span></label>
+              <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="coauthor" checked />共著 <span id="coauthorCount"></span></label>
+            </div>
+            <label class="checkbox-label"><input type="checkbox" id="chkPinDraggedNode" />拖动后固定位置</label>
+          </div>
+          <div class="graph-options hidden" id="graphLegend">
+            <div id="graphRoles"></div>
+            <p>箭头指向被引用的论文。长虚线表示相似，短虚线表示共著。</p>
+            <p>紫色虚环表示桥梁文献，金色虚环表示共被引文献。金色实环表示已存入 Zotero，星标表示已收藏。</p>
+            <p>拖动节点调整位置，双击固定或解锁。也可聚焦节点后用方向键选择，按空格固定或解锁，按 Enter 阅读。</p>
+          </div>
+          <div class="graph-workspace">
+            <div class="graph-stage" id="graphStageContainer">
+              <svg id="graphSvg" viewBox="0 0 720 430" role="group" aria-label="文献节点，方向键选择，Enter 阅读"></svg>
+              <div class="graph-scale">
+                <span id="graphSummarySubtitle"></span>
+                <button class="btn" id="btnGraphZoomOut" aria-label="缩小画布" title="缩小画布">−</button>
+                <button class="btn" id="btnGraphZoomIn" aria-label="放大画布" title="放大画布">+</button>
+                <button class="btn" id="btnResetGraphZoom" title="居中复位、释放固定节点并清除年份筛选">复位</button>
               </div>
             </div>
-            <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
-              <button class="btn sm primary graph-layout-btn active" data-layout="force">关系网络</button>
-              <button class="btn sm graph-layout-btn" data-layout="timeline">时间轴</button>
-              <button class="btn sm" id="btnResetGraphZoom" title="解锁固定节点并平滑居中适配视野">居中复位</button>
+            <div class="graph-reading">
+              <div id="graphHoverTooltip" class="graph-tooltip hidden"></div>
+              <div id="graphSelectedNodeCard"></div>
+              <div id="graphIntelligencePanel" class="hidden"></div>
             </div>
           </div>
-          <div class="checkbox-group" style="margin-bottom:8px; font-size:11.5px; justify-content:space-between;">
-            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-              <span style="font-weight:600; color:var(--text-secondary);">显示关系边:</span>
-              <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="cites" checked /> 引用</label>
-              <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="similar" checked /> 相似</label>
-              <label class="checkbox-label"><input type="checkbox" class="graph-edge-chk" value="coauthor" checked /> 共著</label>
-            </div>
-            <label class="checkbox-label" title="勾选后，拖拽节点松手时固定在目标位置；不勾选则松手后随弹簧力场自由回弹流动">
-              <input type="checkbox" id="chkPinDraggedNode" /> 拖拽后钉住节点
-            </label>
-          </div>
-          <div id="graphHoverTooltip" class="graph-tooltip hidden"></div>
-          <div class="graph-stage" id="graphStageContainer">
-            <div class="graph-floating-controls">
-              <button type="button" id="btnGraphZoomIn" title="放大画布">+</button>
-              <button type="button" id="btnGraphZoomOut" title="缩小画布">−</button>
-              <button type="button" id="btnGraphFitView" title="居中适配画布">◎</button>
-            </div>
-            <svg id="graphSvg" width="100%" height="100%" viewBox="0 0 720 430" style="cursor:grab; display:block;"></svg>
-          </div>
-          <details class="graph-key"><summary>图例</summary>
-          <div class="graph-legend">
-            <span><i class="legend-dot" style="background:#8250df;"></i>中心/种子文献</span>
-            <span><i class="legend-dot" style="background:#174fc7;"></i>参考文献 (溯源)</span>
-            <span><i class="legend-dot" style="background:#1a7f37;"></i>施引文献 (最新)</span>
-            <span><i class="legend-dot" style="background:#d29922;"></i>相似推荐</span>
-            <span><i class="legend-dot" style="background:#6a6a6a;"></i>检索/收藏文献</span>
-            <span>双虚线紫环 = 桥梁文献 (Bridge) | 金虚线环 = 共被引基石 (Co-cited Hub) | 金圈 = Zotero已收录 | ★ 收藏篮</span>
-          </div>
-          </details>
-        </div>
-        <div id="graphIntelligencePanel" class="hidden" style="margin-top:8px;"></div>
-        <div id="graphTimelineChronicle" class="hidden" style="margin-top:8px;"></div>
-        <div id="graphSelectedNodeCard" style="margin-top:8px;"></div>
+          <div id="graphTimelineChronicle" class="hidden"></div>
+        </section>
       </div>
 
       <!-- TAB 3: BASKET (FAVORITES) -->
@@ -7000,16 +6952,45 @@ SOFTWARE.
         alpha: 0,
         alphaTarget: 0,
         rafId: null,
-        stageBound: false,
+        autoFit: true,
         pointerCleanup: null
       };
 
-      function roleColor(role) {
-        if (role === "seed") return "#8250df";
-        if (role === "reference") return "#174fc7";
-        if (role === "citation") return "#1a7f37";
-        if (role === "recommendation") return "#d29922";
-        return "#6a6a6a";
+      const graphRoles = {
+        seed: ["种子文献", "var(--purple)"],
+        reference: ["参考文献", "var(--accent)"],
+        citation: ["施引文献", "var(--success)"],
+        recommendation: ["相似文献", "var(--warning)"],
+        basket: ["收藏文献", "var(--text-secondary)"],
+        search_hit: ["检索结果", "var(--text-secondary)"]
+      };
+
+      function graphRole(role) {
+        return Object.hasOwn(graphRoles, role) ? graphRoles[role] : graphRoles.search_hit;
+      }
+
+      function graphRoleLabel(role) {
+        const [name, color] = graphRole(role);
+        return `<span><i class="legend-dot" style="background:${color}"></i>${name}</span>`;
+      }
+
+      document.getElementById("graphRoles").innerHTML = Object.keys(graphRoles).map(graphRoleLabel).join("");
+      for (const id of ["graphFilterToggle", "graphLegendToggle"]) {
+        const button = document.getElementById(id);
+        button.addEventListener("click", () => {
+          const expanded = button.getAttribute("aria-expanded") !== "true";
+          button.setAttribute("aria-expanded", String(expanded));
+          document.getElementById(button.getAttribute("aria-controls")).classList.toggle("hidden", !expanded);
+        });
+      }
+
+      function graphFacts(items) {
+        return items.map(item => `<span>${esc(item)}</span>`).join("");
+      }
+
+      function graphNodeMeta(node, includeYear = true) {
+        return [node.firstAuthor, includeYear && node.year, node.journal, `被引 ${node.citationCount || 0}`,
+          node.inZotero && "Zotero 已收录", node.inBasket && "已收藏", node.hasPdf && "已存 PDF"].filter(Boolean);
       }
 
       function computeNodeRadius(n) {
@@ -7021,10 +7002,13 @@ SOFTWARE.
         return Math.min(18.5, base);
       }
 
+      function graphScale(rect) {
+        return Math.max(0.0001, Math.min(rect.width / GRAPH_W, rect.height / GRAPH_H));
+      }
+
       function clientToGraphWorld(svgEl, clientX, clientY) {
         const rect = svgEl.getBoundingClientRect();
-        // The default xMidYMid meet viewBox leaves letterboxing in narrow sidebars.
-        const scale = Math.max(0.0001, Math.min(rect.width / GRAPH_W, rect.height / GRAPH_H));
+        const scale = graphScale(rect);
         const svgX = (clientX - rect.left - (rect.width - GRAPH_W * scale) / 2) / scale;
         const svgY = (clientY - rect.top - (rect.height - GRAPH_H * scale) / 2) / scale;
         const z = state.graphZoom;
@@ -7140,46 +7124,26 @@ SOFTWARE.
       function buildTimelineSvgGuides() {
         if (state.graphLayout !== "timeline") return "";
         const cols = graphSim.timelineColumns || [];
-        if (!cols.length) return "";
-        const bandW = cols.length > 1
-          ? Math.max(28, Math.min(64, ((GRAPH_W - 134) / cols.length) * 0.82))
-          : 76;
-
-        const swimlanesHtml = cols
-          .map((col, idx) => {
-            const isFilteredYear = state.timelineYearFilter && state.timelineYearFilter === col.key;
-            const bandFill = isFilteredYear
-              ? "rgba(9, 105, 218, 0.12)"
-              : idx % 2 === 0
-                ? "rgba(110, 119, 129, 0.045)"
-                : "transparent";
-            const bandStroke = isFilteredYear ? "var(--accent)" : "transparent";
-            const pillFill = isFilteredYear ? "var(--accent)" : "var(--bg-secondary)";
-            const pillTextFill = isFilteredYear ? "#ffffff" : "var(--text-primary)";
-            const pillStroke = isFilteredYear ? "var(--accent)" : "var(--border-primary)";
-            return `
-              <g class="timeline-year-tick" data-year-key="${esc(col.key)}">
-                <rect x="${(col.x - bandW / 2).toFixed(1)}" y="34" width="${bandW.toFixed(1)}" height="${GRAPH_H - 72}" rx="6" fill="${bandFill}" stroke="${bandStroke}" stroke-width="1" />
-                <line x1="${col.x.toFixed(1)}" y1="44" x2="${col.x.toFixed(1)}" y2="${GRAPH_H - 38}" stroke="var(--border-primary)" stroke-width="1" stroke-dasharray="3,4" />
-                <rect x="${(col.x - 18).toFixed(1)}" y="18" width="36" height="16" rx="8" fill="var(--bg-primary)" stroke="var(--border-primary)" stroke-width="1" />
-                <text x="${col.x.toFixed(1)}" y="29" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--text-secondary)">${col.count}篇</text>
-                <circle cx="${col.x.toFixed(1)}" cy="${GRAPH_H - 38}" r="3.5" fill="var(--accent)" />
-                <rect x="${(col.x - 21).toFixed(1)}" y="${GRAPH_H - 31}" width="42" height="19" rx="5" fill="${pillFill}" stroke="${pillStroke}" stroke-width="1" />
-                <text x="${col.x.toFixed(1)}" y="${GRAPH_H - 18}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${pillTextFill}">${esc(col.label)}</text>
-              </g>
-            `;
-          })
-          .join("");
-
-        return `
-          <g class="timeline-guides">
-            <text x="14" y="48" font-size="9.5" font-weight="600" fill="var(--text-tertiary)">高被引</text>
-            <line x1="32" y1="56" x2="32" y2="${GRAPH_H - 58}" stroke="var(--border-primary)" stroke-width="1" stroke-dasharray="2,3" />
-            <text x="14" y="${GRAPH_H - 46}" font-size="9.5" fill="var(--text-tertiary)">常规</text>
-            <line x1="54" y1="${GRAPH_H - 38}" x2="${GRAPH_W - 24}" y2="${GRAPH_H - 38}" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arrowCites)" />
-            ${swimlanesHtml}
-          </g>
-        `;
+        const width = Math.min(64, (GRAPH_W - 134) / cols.length);
+        const step = Math.ceil(cols.length / 10);
+        const lanes = cols.map((col, i) => {
+          const selected = state.timelineYearFilter === col.key;
+          const show = selected || i % step === 0;
+          const x = col.x.toFixed(1);
+          return `<g class="timeline-year-tick" data-year-key="${esc(col.key)}">
+            <rect x="${col.x - width / 2}" y="14" width="${width}" height="${GRAPH_H - 24}"
+              rx="6" fill="${selected ? "var(--accent-soft)" : "transparent"}" />
+            <line x1="${x}" y1="42" x2="${x}" y2="${GRAPH_H - 38}" stroke="var(--border-primary)" stroke-dasharray="3,4"/>
+            ${show ? `
+              <text x="${x}" y="31" text-anchor="middle" fill="var(--text-secondary)">${col.count} 篇</text>
+              <text x="${x}" y="${GRAPH_H - 16}" text-anchor="middle" font-weight="600"
+                fill="${selected ? "var(--accent)" : "var(--text-primary)"}">${esc(col.label)}</text>` : ""}
+          </g>`;
+        });
+        return `<g class="timeline-guides">
+          <line x1="42" y1="${GRAPH_H - 38}" x2="${GRAPH_W - 24}" y2="${GRAPH_H - 38}" stroke="var(--border-primary)"/>
+          ${lanes.join("")}
+        </g>`;
       }
 
       function inspectGraphNodePaper(node) {
@@ -7202,44 +7166,36 @@ SOFTWARE.
         }
         const p = findUpdatedPaper(n.paper.paper_key || n.paperKey || n.id, n.paper) || n.paper;
         const deg = graphSim.neighborsById.get(n.id)?.size || 0;
-        const isHovered = Boolean(graphSim.hoveredNodeId);
-        const rankBadge = p.venue_rank?.badges?.[0] || "";
-        const renderKey = `${n.id}::${isHovered ? "H" : "S"}::${deg}::${n.inZotero ? 1 : 0}::${n.inBasket ? 1 : 0}::${rankBadge}::${p.title || n.title}`;
+        const rankBadge = String(p.venue_rank?.badges?.[0] || "").replace(/^🏆\s*/, "");
+        const renderKey = JSON.stringify([n.id, state.graphSelectedNodeId, deg, n.role, graphNodeMeta(n), rankBadge, p.title || n.title]);
         tooltipEl.classList.remove("hidden");
         if (graphSim.lastTooltipKey === renderKey) {
           return;
         }
         graphSim.lastTooltipKey = renderKey;
 
-        const roleTagMap = {
-          seed: "中心种子",
-          reference: "参考文献",
-          citation: "施引文献",
-          recommendation: "相似推荐",
-          basket: "收藏文献",
-          search_hit: "检索文献"
-        };
+        const hovering = n.id !== state.graphSelectedNodeId;
+        const meta = graphNodeMeta(n);
+        if (rankBadge) meta.push(rankBadge);
+        if (n.isBridgeNode) meta.push("桥梁文献");
+        if (n.isCoCitedHub) meta.push(`共被引 ${n.inDegree} 次`);
         tooltipEl.innerHTML = `
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0;">
-            <div style="flex:1; min-width:0;">
-              <div style="font-size:10.5px; color:var(--text-tertiary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                <span style="font-weight:600; color:var(--accent);">${esc(roleTagMap[n.role] || "图谱节点")}</span>
-                · ${isHovered ? "悬停预览（单击节点固定选中）" : "当前选中节点（点击标题或右侧按钮看详情）"}
-              </div>
-              <div class="graph-tooltip-title" id="graphTooltipTitleLink" title="点击打开《${esc(p.title || n.title)}》完整详情">${esc(p.title || n.title)}</div>
-            </div>
-            <button type="button" class="btn sm primary" id="btnGraphTooltipInspect" style="padding:2px 8px; font-size:11px; flex-shrink:0;">查看详情 ➔</button>
+          <div class="graph-caption">
+            ${graphRoleLabel(n.role)}
+            ${hovering ? "<span>预览</span>" : ""}
+            <span>关联 ${deg} 篇</span>
           </div>
-          <div class="graph-tooltip-meta">
-            ${esc(n.firstAuthor)} · ${esc(n.year || "未知")}${n.journal ? ` · ${esc(n.journal)}` : ""}${rankBadge ? ` · ${esc(rankBadge)}` : ""} · 被引 ${esc(n.citationCount)} · 关联 ${deg}${n.inZotero ? " · Zotero已存" : ""}${n.inBasket ? " · 已收藏" : ""}
-          </div>
-        `;
-        const openDetailHandler = (e) => {
-          e.stopPropagation();
+          <button type="button" class="graph-paper-link" id="graphTooltipTitleLink" title="阅读论文详情">
+            ${esc(p.title || n.title)}
+          </button>
+          <span class="graph-meta">${graphFacts(meta)}</span>`;
+        tooltipEl.querySelector("#graphTooltipTitleLink").addEventListener("click", () => {
+          if (hovering) {
+            selectGraphNode(n);
+            tooltipEl.querySelector("#graphTooltipTitleLink").focus({ preventScroll: true });
+          }
           inspectGraphNodePaper(n);
-        };
-        tooltipEl.querySelector("#graphTooltipTitleLink")?.addEventListener("click", openDetailHandler);
-        tooltipEl.querySelector("#btnGraphTooltipInspect")?.addEventListener("click", openDetailHandler);
+        });
         if (!tooltipEl.dataset.hoverBound) {
           tooltipEl.dataset.hoverBound = "1";
           tooltipEl.addEventListener("pointerenter", () => {
@@ -7273,6 +7229,9 @@ SOFTWARE.
           const pinBadgeEl = gEl.querySelector("text.node-pin");
 
           const isSelected = n.id === state.graphSelectedNodeId;
+          gEl.setAttribute("aria-pressed", String(isSelected));
+          gEl.setAttribute("tabindex", isSelected ? "0" : "-1");
+          gEl.setAttribute("aria-label", `${graphRole(n.role)[0]}，${n.title || n.shortLabel}${n.pinned ? "，已固定" : ""}`);
           const isHovered = n.id === graphSim.hoveredNodeId;
           const isNeighborOfHover = focusNeighbors ? focusNeighbors.has(n.id) : false;
           const matchesYearFilter = !yearFilter || n.timelineYearKey === yearFilter;
@@ -7284,16 +7243,17 @@ SOFTWARE.
             opacity = 0.25;
           }
           gEl.style.opacity = String(opacity);
+          gEl.classList.toggle("muted", opacity < 1);
 
           if (circleEl) {
-            const strokeColor = isSelected ? "#cf222e" : isHovered ? "#174fc7" : n.inZotero ? "#d29922" : "#ffffff";
+            const strokeColor = isSelected ? "var(--text-primary)" : isHovered ? "var(--accent)" : n.inZotero ? "var(--warning)" : "var(--bg-primary)";
             const sw = isSelected ? 3.2 : isHovered ? 2.8 : n.inZotero ? 2.5 : 1.6;
             circleEl.setAttribute("stroke", strokeColor);
             circleEl.setAttribute("stroke-width", String(sw));
           }
           if (ringEl) {
             ringEl.setAttribute("opacity", isSelected || isHovered ? "0.42" : "0");
-            ringEl.setAttribute("stroke", isSelected ? "#cf222e" : "#174fc7");
+            ringEl.setAttribute("stroke", isSelected ? "var(--text-primary)" : "var(--accent)");
           }
           if (textEl) {
             textEl.setAttribute("font-weight", isSelected || isHovered ? "700" : "500");
@@ -7317,24 +7277,96 @@ SOFTWARE.
             opacity = 0.14;
           }
           lineEl.style.opacity = String(opacity);
-
-          const stroke =
-            e.type === "cites"
-              ? isConnectedToFocus
-                ? "#174fc7"
-                : "rgba(110,119,129,0.58)"
-              : e.type === "similar"
-                ? "#d29922"
-                : "#8250df";
+          const stroke = e.type === "cites" ? (isConnectedToFocus ? "var(--accent)" : "var(--text-secondary)")
+            : e.type === "similar" ? "var(--warning)" : "var(--purple)";
+          lineEl.setAttribute("stroke", stroke);
           lineEl.setAttribute("stroke", stroke);
           lineEl.setAttribute("stroke-width", isConnectedToFocus ? "2.3" : "1.3");
           lineEl.classList.toggle("active-flow", Boolean(isConnectedToFocus && e.type === "cites"));
         }
 
+        positionGraphLabels();
         renderGraphFloatingBar();
       }
 
+      const graphObserver = typeof ResizeObserver === "function" ? new ResizeObserver(([entry]) => {
+        graphSim.frame = entry.contentRect;
+        measureGraphLabels();
+        syncGraphDomPositions();
+      }) : null;
+      graphObserver?.observe(document.getElementById("graphSvg"));
+
+      // Read SVG text metrics once per resize or structural change, never inside the physics loop.
+      function measureGraphLabels() {
+        graphSim.labels = [];
+        if (!graphObserver) graphSim.frame = document.getElementById("graphSvg").getBoundingClientRect();
+        if (!graphSim.frame?.width) return;
+        for (const node of graphSim.nodes) {
+          const label = graphSim.nodeElMap.get(node.id)?.querySelector(".node-label");
+          if (label) graphSim.labels.push({ node, label, width: label.getComputedTextLength?.() || 0 });
+        }
+      }
+
+      function fitGraphView() {
+        const frame = graphSim.frame;
+        if (!frame?.width || !graphSim.nodes.length || !graphSim.autoFit || state.graphLayout !== "force") return;
+        const scale = graphScale(frame);
+        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+        for (const n of graphSim.nodes) {
+          left = Math.min(left, n.x - n.r);
+          top = Math.min(top, n.y - n.r);
+          right = Math.max(right, n.x + n.r);
+          bottom = Math.max(bottom, n.y + n.r);
+        }
+        const k = Math.min(3, Math.min(1.75, frame.width / (right - left + 88), frame.height / (bottom - top + 72)) / scale);
+        state.graphZoom = { k, x: GRAPH_CX - (left + right) * k / 2, y: GRAPH_CY - (top + bottom) * k / 2 };
+      }
+
+      function positionGraphLabels() {
+        const { labels, frame } = graphSim;
+        if (!labels?.length || !frame?.width) return;
+        const z = state.graphZoom;
+        const scale = graphScale(frame);
+        const px = z.k * scale;
+        const worldX = x => frame.width / 2 + (z.x + z.k * x - GRAPH_CX) * scale;
+        const worldY = y => frame.height / 2 + (z.y + z.k * y - GRAPH_CY) * scale;
+        const boxes = graphSim.nodes.map(n => ({ x: worldX(n.x), y: worldY(n.y), w: (n.r + 5) * px, h: (n.r + 5) * px }));
+        const selected = graphSim.hoveredNodeId || state.graphSelectedNodeId;
+        const limit = frame.width < 480 ? 6 : 12;
+        const edge = state.graphLayout === "timeline" ? 36 * scale + 8 : 4;
+        let count = 0;
+        // Prioritize the active paper. If all four sides are crowded, the dock still has its full title.
+        const active = labels.find(item => item.node.id === selected);
+        const ordered = active ? [active, ...labels.filter(item => item !== active)] : labels;
+        for (const [i, { node, label, width }] of ordered.entries()) {
+          const x = worldX(node.x), y = worldY(node.y);
+          const w = width * .55 + 4, h = 10;
+          const r = (node.r + 6) * px;
+          let placed = false;
+          if (count < limit && i < limit * 3) {
+            const side = x < frame.width / 2 ? -r - w : r + w;
+            const end = y < frame.height / 2 ? -r - h : r + h;
+            const slots = Math.abs(x - frame.width / 2) > Math.abs(y - frame.height / 2)
+              ? [[side, 0], [0, end], [0, -end], [-side, 0]]
+              : [[0, end], [side, 0], [-side, 0], [0, -end]];
+            for (const [dx, dy] of slots) {
+              const cx = x + dx, cy = y + dy;
+              if (cx - w < 0 || cy - h < edge || cx + w > frame.width || cy + h > frame.height - edge) continue;
+              if (boxes.some(box => Math.abs(box.x - cx) < box.w + w && Math.abs(box.y - cy) < box.h + h)) continue;
+              boxes.push({ x: cx, y: cy, w, h });
+              label.setAttribute("transform", `translate(${dx / px},${dy / px}) scale(${1 / px})`);
+              placed = true;
+              count++;
+              break;
+            }
+          }
+          label.style.visibility = placed ? "visible" : "hidden";
+        }
+      }
+
       function syncGraphDomPositions() {
+        fitGraphView();
+        positionGraphLabels();
         if (graphSim.viewportEl) {
           const z = state.graphZoom;
           graphSim.viewportEl.setAttribute("transform", `translate(${z.x.toFixed(2)},${z.y.toFixed(2)}) scale(${z.k.toFixed(3)})`);
@@ -7541,6 +7573,7 @@ SOFTWARE.
         stopLookup();
         clearTimeout(bannerTimer);
         ro?.disconnect();
+        graphObserver?.disconnect();
         stopGraphPhysics();
         if (state.doc2mdPollTimer) {
           clearTimeout(state.doc2mdPollTimer);
@@ -7554,357 +7587,188 @@ SOFTWARE.
         state.inlineSubRuns.clear();
       });
 
-      function renderGraphIntelligencePanel() {
-        const intelEl = document.getElementById("graphIntelligencePanel");
-        if (!intelEl) return;
-        const nodes = graphSim.nodes || [];
-        if (nodes.length === 0) {
-          intelEl.classList.add("hidden");
-          intelEl.innerHTML = "";
-          return;
-        }
-        const ranked = nodes
-          .filter((n) => n.isCoCitedHub || n.isBridgeNode)
-          .slice()
-          .sort((a, b) => {
-            const sa =
-              (a.isBridgeNode ? 12 : 0) +
-              (a.isCoCitedHub ? 10 : 0) +
-              Number(a.inDegree || 0) * 3 +
-              Number(a.connectedSourcesCount || 0) * 2 +
-              Math.log10(Number(a.citationCount || 0) + 1);
-            const sb =
-              (b.isBridgeNode ? 12 : 0) +
-              (b.isCoCitedHub ? 10 : 0) +
-              Number(b.inDegree || 0) * 3 +
-              Number(b.connectedSourcesCount || 0) * 2 +
-              Math.log10(Number(b.citationCount || 0) + 1);
-            return sb - sa;
-          })
-          .slice(0, 5);
+      function toggleGraphPin(node) {
+        if (!node) return;
+        node.pinned = !node.pinned;
+        node.fx = node.pinned ? node.x : null;
+        node.fy = node.pinned ? node.y : null;
+        updateGraphVisualHighlights();
+        startGraphPhysics(0.45);
+      }
 
-        if (ranked.length === 0) {
-          intelEl.classList.add("hidden");
-          intelEl.innerHTML = "";
-          return;
-        }
-
-        intelEl.classList.remove("hidden");
-        const rowsHtml = ranked
-          .map((n, idx) => {
-            const badges = [];
-            if (n.isBridgeNode) badges.push(`<span class="pill purple static">桥梁文献</span>`);
-            if (n.isCoCitedHub) badges.push(`<span class="pill warn static">共被引×${esc(n.inDegree || 2)}</span>`);
-            if (n.connectedSourcesCount >= 2) badges.push(`<span class="pill info static">跨源连接×${esc(n.connectedSourcesCount)}</span>`);
-            return `
-              <div class="timeline-paper-row intel-paper-row" data-node-id="${esc(n.id)}">
-                <div style="flex:1; min-width:0;">
-                  <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                    <strong style="color:var(--accent); font-size:12.5px;">${idx + 1}. ${esc(n.title)}</strong>
-                    ${badges.join(" ")}
-                  </div>
-                  <div style="font-size:11px; color:var(--text-secondary); margin-top:2px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-                    <span>${esc(n.firstAuthor)}</span>
-                    ${n.year ? `<span>${esc(n.year)}</span>` : ""}
-                    ${n.journal ? `<span>${esc(n.journal)}</span>` : ""}
-                    <span class="pill static">总被引 ${esc(n.citationCount || 0)}</span>
-                    <span class="pill static">图内被引 ${esc(n.inDegree || 0)} · 图内施引 ${esc(n.outDegree || 0)}</span>
-                  </div>
-                </div>
-                <div style="display:flex; gap:4px; flex-shrink:0;">
-                  <button type="button" class="btn sm intel-spotlight-btn" data-node-id="${esc(n.id)}" title="在关系图谱中聚光灯高亮定位该节点">聚光灯定位</button>
-                  <button type="button" class="btn sm primary intel-detail-btn" data-node-id="${esc(n.id)}" title="打开该关键文献的完整详情">详情 ➔</button>
-                </div>
-              </div>
-            `;
-          })
-          .join("");
-
-        intelEl.innerHTML = `
-          <details class="sub-fold" open style="border-style:solid; border-color:var(--accent); background:var(--bg-secondary); padding:8px 10px;">
-            <summary style="font-size:12.5px; color:var(--accent);">图谱核心情报：共被引基石文献 &amp; 桥梁文献 Top 5（共发现 ${ranked.length} 篇核心枢纽）</summary>
-            <div style="margin-top:6px;">
-              ${rowsHtml}
-            </div>
-          </details>
-        `;
-
-        intelEl.querySelectorAll(".intel-spotlight-btn").forEach((btn) => {
-          btn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            const n = graphSim.nodeById.get(btn.dataset.nodeId);
-            if (!n) return;
-            state.graphSelectedNodeId = n.id;
-            graphSim.hoveredNodeId = n.id;
-            updateGraphVisualHighlights();
-            renderSelectedGraphNodeCard(n);
-          });
+      function selectGraphNode(node, spotlight = false) {
+        if (!node) return;
+        state.graphSelectedNodeId = node.id;
+        graphSim.hoveredNodeId = spotlight ? node.id : null;
+        updateGraphVisualHighlights();
+        renderSelectedGraphNodeCard(node);
+        document.querySelectorAll(".timeline-paper-row").forEach(row => {
+          row.setAttribute("aria-current", String(row.dataset.nodeId === node.id));
         });
-        intelEl.querySelectorAll(".intel-detail-btn, .intel-paper-row").forEach((el) => {
-          el.addEventListener("click", (e) => {
-            e.stopPropagation();
-            const n = graphSim.nodeById.get(el.dataset.nodeId);
-            if (!n) return;
-            state.graphSelectedNodeId = n.id;
-            updateGraphVisualHighlights();
-            renderSelectedGraphNodeCard(n);
-            inspectGraphNodePaper(n);
+      }
+
+      function bindGraphRecords(container) {
+        container.querySelectorAll(".graph-paper-link").forEach(button => {
+          button.addEventListener("click", () => {
+            const node = graphSim.nodeById.get(button.dataset.nodeId);
+            selectGraphNode(node);
+            inspectGraphNodePaper(node);
           });
         });
       }
 
+      function renderGraphIntelligencePanel() {
+        const panel = document.getElementById("graphIntelligencePanel");
+        const score = n => (n.isBridgeNode ? 12 : 0) + (n.isCoCitedHub ? 10 : 0) +
+          Number(n.inDegree || 0) * 3 + Number(n.connectedSourcesCount || 0) * 2 +
+          Math.log10(Number(n.citationCount || 0) + 1);
+        const ranked = graphSim.nodes.filter(n => n.isCoCitedHub || n.isBridgeNode)
+          .sort((a, b) => score(b) - score(a)).slice(0, 5);
+        panel.classList.toggle("hidden", !ranked.length);
+        const opened = panel.querySelector("details")?.open;
+        panel.innerHTML = ranked.length ? `
+          <details class="graph-fold" ${opened ? "open" : ""}>
+            <summary>桥梁与共被引文献（${ranked.length}）${icon("chevron-down")}</summary>
+            ${ranked.map(n => {
+              const stats = [n.isBridgeNode && "桥梁文献", n.isCoCitedHub && `共被引 × ${n.inDegree}`,
+                n.connectedSourcesCount >= 2 && `连接 ${n.connectedSourcesCount} 个来源`,
+                `图内被引 ${n.inDegree}`, `图内施引 ${n.outDegree}`].filter(Boolean);
+              return `<div class="graph-record">
+                <button type="button" class="graph-paper-link intel-detail-btn" data-node-id="${esc(n.id)}">
+                  ${esc(n.title)}
+                  <span class="graph-meta">${graphFacts(graphNodeMeta(n))}</span>
+                  <span class="graph-meta">${graphFacts(stats)}</span>
+                </button>
+                <button class="btn intel-spotlight-btn" data-node-id="${esc(n.id)}" aria-label="定位 ${esc(n.title)}">定位</button>
+              </div>`;
+            }).join("")}
+          </details>` : "";
+        panel.querySelectorAll(".intel-spotlight-btn").forEach(button => {
+          button.addEventListener("click", () => {
+            const node = graphSim.nodeById.get(button.dataset.nodeId);
+            if (!node) return;
+            selectGraphNode(node, true);
+            graphSim.nodeElMap.get(node.id)?.focus({ preventScroll: true });
+            document.getElementById("graphStageContainer").scrollIntoView?.({ block: "center" });
+          });
+        });
+        bindGraphRecords(panel);
+      }
+
+      function toggleGraphYear(key) {
+        state.timelineYearFilter = state.timelineYearFilter === key ? null : key;
+        const first = graphSim.timelineColumns.find(col => col.key === key)?.nodes[0];
+        if (first) state.graphSelectedNodeId = first.id;
+        renderRelationshipGraph(state.panelData);
+      }
+
+      function timelineHighlights(columns, opened) {
+        const years = columns.filter(col => col.year !== null);
+        if (years.length < 2) return "";
+        const parts = Math.min(3, years.length);
+        const rows = Array.from({length: parts}, (_, i) => {
+          const period = years.slice(Math.floor(i * years.length / parts), Math.floor((i + 1) * years.length / parts));
+          const nodes = period.flatMap(col => col.nodes);
+          const top = nodes.reduce((a, b) => Number(a.citationCount || 0) >= Number(b.citationCount || 0) ? a : b);
+          const span = period.length === 1 ? period[0].year : `${period[0].year}–${period.at(-1).year}`;
+          return `<button class="graph-paper-link stage-rep-link" data-node-id="${esc(top.id)}">
+            <span class="graph-meta">${span} 年　${nodes.length} 篇　最高被引 ${esc(top.citationCount || 0)} 次</span>
+            ${esc(top.title)}
+          </button>`;
+        });
+        return `<details class="graph-fold" ${opened ? "open" : ""}>
+          <summary>各时期高被引论文${icon("chevron-down")}</summary>${rows.join("")}
+        </details>`;
+      }
+
       function renderTimelineChronicle() {
-        const chronEl = document.getElementById("graphTimelineChronicle");
-        if (!chronEl) return;
+        const panel = document.getElementById("graphTimelineChronicle");
         const cols = graphSim.timelineColumns || [];
-        if (state.graphLayout !== "timeline" || !cols.length) {
-          chronEl.classList.add("hidden");
-          chronEl.innerHTML = "";
+        const visible = state.graphLayout === "timeline" && cols.length > 0;
+        panel.classList.toggle("hidden", !visible);
+        if (!visible) {
+          panel.innerHTML = "";
           return;
         }
-        chronEl.classList.remove("hidden");
-
-        const validCols = cols.filter((c) => c.year !== null);
-        const maxColCount = Math.max(1, ...cols.map((c) => c.count));
-
-        // 1. Build 1-3 Evolutionary Stages
-        let stagesHtml = "";
-        if (validCols.length >= 2) {
-          const stageDefs = [];
-          if (validCols.length === 2) {
-            stageDefs.push(
-              { name: "早期奠基与溯源", slice: [validCols[0]], color: "#174fc7" },
-              { name: "最新前沿跟进", slice: [validCols[1]], color: "#1a7f37" }
-            );
-          } else {
-            const p1 = Math.max(1, Math.floor(validCols.length / 3));
-            const p2 = Math.max(p1 + 1, Math.floor((validCols.length * 2) / 3));
-            stageDefs.push(
-              { name: "早期奠基与溯源", slice: validCols.slice(0, p1), color: "#174fc7" },
-              { name: "快速演进发展期", slice: validCols.slice(p1, p2), color: "#8250df" },
-              { name: "最新前沿与爆发", slice: validCols.slice(p2), color: "#1a7f37" }
-            );
-          }
-
-          stagesHtml = `
-            <div class="timeline-stage-grid">
-              ${stageDefs
-                .map((st) => {
-                  const stageNodes = st.slice.flatMap((c) => c.nodes);
-                  const yStart = st.slice[0].year;
-                  const yEnd = st.slice[st.slice.length - 1].year;
-                  const spanStr = yStart === yEnd ? `${yStart} 年` : `${yStart}–${yEnd} 年`;
-                  const topNode = stageNodes
-                    .slice()
-                    .sort((a, b) => Number(b.citationCount || 0) - Number(a.citationCount || 0))[0];
-                  return `
-                    <div class="timeline-stage-box" style="border-left-color:${st.color};">
-                      <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; margin-bottom:3px;">
-                        <strong style="color:${st.color};">${esc(st.name)}</strong>
-                        <span class="pill static">${esc(spanStr)} · ${stageNodes.length}篇</span>
-                      </div>
-                      ${
-                        topNode
-                          ? `<div style="color:var(--text-secondary); font-size:11px; line-height:1.4;">
-                              代表作: <span class="graph-tooltip-title stage-rep-link" data-node-id="${esc(topNode.id)}" title="点击查看该阶段高被引代表作详情">${esc((topNode.title || "").slice(0, 48))}${(topNode.title || "").length > 48 ? "..." : ""}</span>
-                              <span style="color:var(--text-tertiary);">(${esc(topNode.year || "")} · 被引 ${esc(topNode.citationCount)})</span>
-                            </div>`
-                          : ""
-                      }
-                    </div>
-                  `;
-                })
-                .join("")}
-            </div>
-          `;
-        }
-
-        // 2. Interactive Year Distribution Bar Strip
-        const barsHtml = cols
-          .map((col) => {
-            const pct = Math.max(16, Math.round((col.count / maxColCount) * 100));
-            const isAct = state.timelineYearFilter === col.key;
-            return `
-              <div class="timeline-year-col ${isAct ? "active" : ""}" data-year-key="${esc(col.key)}" title="点击筛选 ${esc(col.label)} 年的 ${col.count} 篇文献（总被引 ${col.totalCitations}）">
-                <span style="font-size:10.5px; font-weight:600; color:var(--accent);">${col.count}篇</span>
-                <div class="timeline-bar-track">
-                  <div class="timeline-bar-fill" style="height:${pct}%;"></div>
-                </div>
-                <span style="font-size:11px; font-weight:700; color:var(--text-primary);">${esc(col.label)}</span>
-                <span style="font-size:10px; color:var(--text-tertiary);">被引 ${col.totalCitations}</span>
-              </div>
-            `;
-          })
-          .join("");
-
-        // 3. Chronological Year-by-Year Paper List
-        const orderedCols = cols
-          .filter((c) => !state.timelineYearFilter || c.key === state.timelineYearFilter)
-          .slice();
-        if (state.timelineSortOrder === "desc") {
-          orderedCols.reverse();
-        }
-
-        const chronicleGroupsHtml = orderedCols
-          .map((col) => {
-            const rowsHtml = col.nodes
-              .map((n) => {
-                const isSel = n.id === state.graphSelectedNodeId;
-                const dotColor = roleColor(n.role);
-                return `
-                  <div class="timeline-paper-row" data-node-id="${esc(n.id)}" style="${isSel ? "border-color:var(--accent); background:var(--accent-soft);" : ""}">
-                    <div style="flex:1; min-width:0;">
-                      <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                        <i class="legend-dot" style="background:${dotColor}; flex-shrink:0;"></i>
-                        <strong style="color:var(--accent); font-size:12.5px;">${esc(n.title)}</strong>
-                      </div>
-                      <div style="font-size:11px; color:var(--text-secondary); margin-top:2px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-                        <span>${esc(n.firstAuthor)}</span>
-                        ${n.journal ? `<span>${esc(n.journal)}</span>` : ""}
-                        <span class="pill static">被引 ${esc(n.citationCount)}</span>
-                        ${n.inZotero ? `<span class="pill ok static">Zotero已存</span>` : ""}
-                        ${n.inBasket ? `<span class="pill ok static">已收藏</span>` : ""}
-                        ${n.hasPdf ? `<span class="pill ok static">已存PDF</span>` : ""}
-                      </div>
-                    </div>
-                    <button type="button" class="btn sm primary timeline-inspect-btn" data-node-id="${esc(n.id)}" style="flex-shrink:0;">详情 ➔</button>
-                  </div>
-                `;
-              })
-              .join("");
-
-            return `
-              <div class="timeline-year-group">
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                  <div>
-                    <strong style="font-size:13px; color:var(--text-primary);">${esc(col.label)} 年</strong>
-                    <span class="pill info static" style="margin-left:5px;">${col.count} 篇文献 · 累计被引 ${col.totalCitations}</span>
-                  </div>
-                </div>
-                ${rowsHtml}
-              </div>
-            `;
-          })
-          .join("");
-
-        chronEl.innerHTML = `
-          <div class="card">
-            <div class="card-header" style="margin-bottom:8px;">
-              <div>
-                <h3 class="card-title">文献年份演进脉络与阶段里程碑</h3>
-                <div style="font-size:11.5px; color:var(--text-secondary); margin-top:2px;">
-                  点击柱状年份可筛选对应泳道；点击任意文献条目或「详情」直接查看完整题录与摘要
-                </div>
-              </div>
-              <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                ${
-                  state.timelineYearFilter
-                    ? `<button type="button" class="btn sm primary" id="btnClearTimelineFilter">显示全部年份 (${graphSim.nodes.length}篇)</button>`
-                    : ""
-                }
-                <button type="button" class="btn sm" id="btnToggleTimelineSort">
-                  ${state.timelineSortOrder === "asc" ? "演进正序 (早→晚)" : "最新优先 (晚→早)"}
-                </button>
-              </div>
-            </div>
-            ${stagesHtml}
-            <div class="timeline-year-bars">${barsHtml}</div>
-            <div style="max-height:360px; overflow-y:auto; padding-right:2px;">
-              ${chronicleGroupsHtml}
-            </div>
-          </div>
-        `;
-
-        chronEl.querySelector("#btnClearTimelineFilter")?.addEventListener("click", () => {
-          state.timelineYearFilter = null;
-          renderRelationshipGraph(state.panelData);
+        const maxCount = Math.max(1, ...cols.map(col => col.count));
+        const current = state.timelineYearFilter;
+        const ordered = cols.filter(col => !current || col.key === current);
+        const recentFirst = state.timelineSortOrder === "desc";
+        if (recentFirst) ordered.sort((a, b) => (b.year || 0) - (a.year || 0));
+        const bars = cols.map(col => `
+          <button class="timeline-year-col" data-year-key="${esc(col.key)}" aria-pressed="${current === col.key}"
+            aria-label="筛选 ${esc(col.label)}，${col.count} 篇，累计被引 ${col.totalCitations}" title="累计被引 ${col.totalCitations}">
+            ${col.count}
+            <span class="timeline-bar-track"><span class="timeline-bar-fill" style="height:${100 * col.count / maxCount}%"></span></span>
+            ${esc(col.label)}
+          </button>`).join("");
+        const groups = ordered.map(col => `
+          <section class="timeline-year-group">
+            <header><h3>${col.year || "年份未知"}</h3><span class="graph-meta">${col.count} 篇　累计被引 ${col.totalCitations}</span></header>
+            ${col.nodes.map(n => `<button class="graph-paper-link timeline-paper-row" data-node-id="${esc(n.id)}"
+              aria-current="${state.graphSelectedNodeId === n.id}">
+              ${esc(n.title)}
+              <span class="graph-meta">${graphRoleLabel(n.role)}${graphFacts(graphNodeMeta(n, false))}</span>
+            </button>`).join("")}
+          </section>`).join("");
+        panel.innerHTML = `
+          <header><h3>按年份浏览</h3>
+            ${current ? '<button class="btn" id="btnClearTimelineFilter">全部年份</button>' : ""}
+            <button class="btn" id="btnToggleTimelineSort" aria-label="切换年份顺序">${recentFirst ? "从新到旧 ↓" : "从旧到新 ↑"}</button>
+          </header>
+          <div class="timeline-year-bars">${bars}</div>
+          ${timelineHighlights(cols, panel.querySelector("details")?.open)}
+          ${groups}`;
+        panel.querySelector("#btnClearTimelineFilter")?.addEventListener("click", () => {
+          toggleGraphYear(null);
+          panel.querySelector(".timeline-year-col")?.focus();
         });
-        chronEl.querySelector("#btnToggleTimelineSort")?.addEventListener("click", () => {
-          state.timelineSortOrder = state.timelineSortOrder === "asc" ? "desc" : "asc";
+        panel.querySelector("#btnToggleTimelineSort").addEventListener("click", () => {
+          state.timelineSortOrder = recentFirst ? "asc" : "desc";
           renderTimelineChronicle();
+          panel.querySelector("#btnToggleTimelineSort").focus();
         });
-        chronEl.querySelectorAll(".timeline-year-col").forEach((colEl) => {
-          colEl.addEventListener("click", () => {
-            const yk = colEl.dataset.yearKey;
-            state.timelineYearFilter = state.timelineYearFilter === yk ? null : yk;
-            const colObj = (graphSim.timelineColumns || []).find((c) => c.key === yk);
-            if (colObj?.nodes?.[0]) {
-              state.graphSelectedNodeId = colObj.nodes[0].id;
-            }
-            renderRelationshipGraph(state.panelData);
+        panel.querySelectorAll(".timeline-year-col").forEach(button => {
+          button.addEventListener("click", () => {
+            const key = button.dataset.yearKey;
+            toggleGraphYear(key);
+            panel.querySelector(`.timeline-year-col[data-year-key="${key}"]`)?.focus();
           });
         });
-        chronEl.querySelectorAll(".stage-rep-link").forEach((el) => {
-          el.addEventListener("click", (e) => {
-            e.stopPropagation();
-            const n = graphSim.nodeById.get(el.dataset.nodeId);
-            if (n) {
-              state.graphSelectedNodeId = n.id;
-              inspectGraphNodePaper(n);
-            }
-          });
-        });
-        chronEl.querySelectorAll(".timeline-paper-row").forEach((rowEl) => {
-          rowEl.addEventListener("click", () => {
-            const n = graphSim.nodeById.get(rowEl.dataset.nodeId);
-            if (!n) return;
-            state.graphSelectedNodeId = n.id;
-            updateGraphVisualHighlights();
-            renderSelectedGraphNodeCard(n);
-            inspectGraphNodePaper(n);
-          });
-        });
-        chronEl.querySelectorAll(".timeline-inspect-btn").forEach((btn) => {
-          btn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            const n = graphSim.nodeById.get(btn.dataset.nodeId);
-            if (n) {
-              state.graphSelectedNodeId = n.id;
-              inspectGraphNodePaper(n);
-            }
-          });
-        });
+        bindGraphRecords(panel);
       }
 
       function renderSelectedGraphNodeCard(node) {
         const selCardEl = document.getElementById("graphSelectedNodeCard");
-        if (!selCardEl || !node?.paper) return;
+        if (!node?.paper) {
+          selCardEl.innerHTML = "";
+          return;
+        }
         const rawKey = node.paper.paper_key || node.paperKey || node.id;
-        const p = {
-          ...(findUpdatedPaper(rawKey, node.paper) || node.paper),
-          paper_key: rawKey
-        };
+        const p = { ...(findUpdatedPaper(rawKey, node.paper) || node.paper), paper_key: rawKey };
         node.paper = p;
         const seedId = node.seedId || p.resolvable_seed_id || p.identifiers?.doi?.[0] || "";
-        const inActiveRunList = (state.panelData?.activeRun?.papers || []).some((ap) => ap.paper_key === p.paper_key);
-        const roleLabels = {
-          seed: "中心种子文献",
-          reference: "参考文献 (向前溯源)",
-          citation: "施引文献 (最新跟进)",
-          recommendation: "相似推荐文献",
-          basket: "收藏篮文献",
-          search_hit: "检索命中文献"
-        };
+        const inResults = state.panelData?.activeRun?.papers?.some(ap => ap.paper_key === p.paper_key);
+        const same = selCardEl.dataset.nodeId === node.id;
+        const isOpen = selector => same && selCardEl.querySelector(selector)?.open ? "open" : "";
+        selCardEl.dataset.nodeId = node.id;
         selCardEl.innerHTML = `
-          <div class="card">
-            <div class="card-header" style="margin-bottom:6px;">
-              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <span class="pill purple static">${esc(roleLabels[node.role] || "图谱节点")}</span>
-                <span style="font-size:11.5px; color:var(--text-secondary);">点击「查看文献详情」或下方卡片任意区域打开详情</span>
-              </div>
-              <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                <button type="button" class="btn sm primary" id="btnGraphNodeOpenDetail">查看文献详情 ➔</button>
-                ${inActiveRunList ? `<button type="button" class="btn sm" id="btnGraphNodeLocateInResults" title="切换到检索结果列表并高亮定位该文献">在结果列表中定位</button>` : ""}
-                ${seedId ? `
-                  <button class="btn sm graph-expand-btn exec-btn" data-id="${esc(seedId)}" data-rel="references">融入参考文献</button>
-                  <button class="btn sm graph-expand-btn exec-btn" data-id="${esc(seedId)}" data-rel="citations">融入施引文献</button>
-                  <button class="btn sm graph-expand-btn exec-btn" data-id="${esc(seedId)}" data-rel="recommendations">融入相似论文</button>
-                ` : ""}
-              </div>
-            </div>
-            <div id="graphNodeCardMount">${renderPaperCardHtml(p, false)}</div>
+          <div class="graph-links">
+            <button type="button" class="btn" id="btnGraphNodeOpenDetail">${icon("book-open")}阅读论文</button>
+            ${inResults ? `<button type="button" class="btn" id="btnGraphNodeLocateInResults">在结果中定位</button>` : ""}
           </div>
-        `;
+          ${seedId ? `<details class="graph-fold" id="graphExpansion" ${isOpen("#graphExpansion")}>
+            <summary>扩展图谱${icon("chevron-down")}</summary>
+            <div class="graph-links">
+              <button class="btn graph-expand-btn exec-btn" data-id="${esc(seedId)}" data-rel="references">加入参考文献</button>
+              <button class="btn graph-expand-btn exec-btn" data-id="${esc(seedId)}" data-rel="citations">加入施引文献</button>
+              <button class="btn graph-expand-btn exec-btn" data-id="${esc(seedId)}" data-rel="recommendations">加入相似文献</button>
+            </div>
+          </details>` : ""}
+          <details class="graph-fold" id="graphPaperTools" ${isOpen("#graphPaperTools")}>
+            <summary>摘要与文献管理${icon("chevron-down")}</summary>
+            <div id="graphNodeCardMount">${renderPaperCardHtml(p, false)}</div>
+          </details>`;
         selCardEl.querySelector("#btnGraphNodeOpenDetail")?.addEventListener("click", () => {
           inspectPaper(p);
         });
@@ -7940,11 +7804,6 @@ SOFTWARE.
         empty.innerHTML = incomingNodes.length ? "" : emptyLibrary("network", "暂无关联文献", "检索文献或展开参考文献后，可在这里查看关联。");
         if (!incomingNodes.length) bindNewSearch(empty);
 
-        const subEl = document.getElementById("graphSummarySubtitle");
-        if (subEl) {
-          subEl.textContent = `${incomingNodes.length} 篇文献 · 引用 ${gData.counts?.citesEdges || 0} · 相似 ${gData.counts?.similarEdges || 0} · 共著 ${gData.counts?.coauthorEdges || 0}`;
-        }
-
         const svg = document.getElementById("graphSvg");
         const selCardEl = document.getElementById("graphSelectedNodeCard");
         const tooltipEl = document.getElementById("graphHoverTooltip");
@@ -7960,6 +7819,8 @@ SOFTWARE.
           graphSim.nodeElMap.clear();
           graphSim.edgeElMap.clear();
           graphSim.viewportEl = null;
+          graphSim.autoFit = true;
+          graphSim.labels = [];
           graphSim.centerId = null;
           state.graphSelectedNodeId = null;
           svg.onwheel = null;
@@ -8089,7 +7950,18 @@ SOFTWARE.
           });
         });
 
+        const filters = document.querySelectorAll(".graph-edge-chk");
+        const filtered = enabledEdgeTypes.size < filters.length;
+        document.getElementById("graphFilterState").textContent = filtered ? "已筛选" : "筛选";
+        document.getElementById("graphFilterToggle").classList.toggle("filtered", filtered);
+        for (const filter of filters) {
+          document.getElementById(filter.value + "Count").textContent = allEdges.filter(edge => edge.type === filter.value).length;
+        }
+        document.getElementById("graphSummarySubtitle").textContent = `${nextNodes.length} 篇文献　${nextEdges.length} 条关系`;
         computeTimelineTargets(nextNodes);
+        if (state.timelineYearFilter && !graphSim.timelineColumns.some(col => col.key === state.timelineYearFilter)) {
+          state.timelineYearFilter = null;
+        }
 
         graphSim.nodes = nextNodes;
         graphSim.edges = nextEdges;
@@ -8111,16 +7983,16 @@ SOFTWARE.
 
         const nodesDomHtml = nextNodes
           .map((n) => {
-            const fill = roleColor(n.role);
+            const fill = graphRole(n.role)[1];
             const badgeIcon = n.role === "seed" ? "◎" : n.inBasket ? "★" : n.inZotero ? "Z" : "";
             const intelHaloHtml =
               n.isBridgeNode && n.isCoCitedHub
-                ? `<circle class="node-intel-halo bridge-halo" r="${(n.r + 3.6).toFixed(1)}" fill="none" stroke="#8250df" stroke-width="1.8" stroke-dasharray="4,2" style="pointer-events:none;" />
-                   <circle class="node-intel-halo hub-halo" r="${(n.r + 6.4).toFixed(1)}" fill="none" stroke="#d29922" stroke-width="1.5" stroke-dasharray="3,2" style="pointer-events:none;" />`
+                ? `<circle class="node-intel-halo bridge-halo" r="${(n.r + 3.6).toFixed(1)}" fill="none" stroke="var(--purple)" stroke-width="1.8" stroke-dasharray="4,2" />
+                   <circle class="node-intel-halo hub-halo" r="${(n.r + 6.4).toFixed(1)}" fill="none" stroke="var(--warning)" stroke-width="1.5" stroke-dasharray="3,2" />`
                 : n.isBridgeNode
-                  ? `<circle class="node-intel-halo bridge-halo" r="${(n.r + 3.8).toFixed(1)}" fill="none" stroke="#8250df" stroke-width="1.8" stroke-dasharray="4,2" style="pointer-events:none;" />`
+                  ? `<circle class="node-intel-halo bridge-halo" r="${(n.r + 3.8).toFixed(1)}" fill="none" stroke="var(--purple)" stroke-width="1.8" stroke-dasharray="4,2" />`
                   : n.isCoCitedHub
-                    ? `<circle class="node-intel-halo hub-halo" r="${(n.r + 3.8).toFixed(1)}" fill="none" stroke="#d29922" stroke-width="1.8" stroke-dasharray="4,2" style="pointer-events:none;" />`
+                    ? `<circle class="node-intel-halo hub-halo" r="${(n.r + 3.8).toFixed(1)}" fill="none" stroke="var(--warning)" stroke-width="1.8" stroke-dasharray="4,2" />`
                     : "";
             const intelBadgeText =
               n.isBridgeNode && n.isCoCitedHub
@@ -8131,15 +8003,15 @@ SOFTWARE.
                     ? `共被引×${n.inDegree}`
                     : "";
             return `
-              <g class="graph-node-g" data-node-id="${esc(n.id)}" transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})">
+              <g class="graph-node-g" role="button" data-node-id="${esc(n.id)}" transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})">
                 <circle class="node-hit" r="${(n.r + 5).toFixed(1)}" fill="transparent" stroke="none" />
                 ${intelHaloHtml}
-                <circle class="node-ring" r="${(n.r + 5).toFixed(1)}" fill="none" stroke="#174fc7" stroke-width="2" opacity="0" style="pointer-events:none;" />
-                <circle class="node-main" r="${n.r.toFixed(1)}" fill="${fill}" stroke="#ffffff" stroke-width="1.6" style="pointer-events:none;" />
-                ${badgeIcon ? `<text x="0" y="3.8" text-anchor="middle" font-size="9.5" fill="#fff" style="pointer-events:none;">${badgeIcon}</text>` : ""}
-                ${intelBadgeText ? `<text class="node-intel-badge" x="0" y="${(-n.r - 5.5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="${n.isBridgeNode ? "var(--purple)" : "var(--warning)"}" style="pointer-events:none;">${esc(intelBadgeText)}</text>` : ""}
-                <text class="node-pin" x="${(n.r + 4).toFixed(1)}" y="${(-n.r + 4).toFixed(1)}" font-size="9" style="pointer-events:none;">${n.pinned ? "◆" : ""}</text>
-                <text class="node-label" x="0" y="${(n.r + 12.5).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="500" fill="var(--text-primary)" style="pointer-events:none;">${esc(n.shortLabel)}</text>
+                <circle class="node-ring" r="${(n.r + 5).toFixed(1)}" fill="none" stroke="var(--accent)" stroke-width="2" opacity="0" />
+                <circle class="node-main" r="${n.r.toFixed(1)}" fill="${fill}" stroke="var(--bg-primary)" stroke-width="1.6" />
+                ${badgeIcon ? `<text class="node-mark" x="0" y="3.8" text-anchor="middle" font-size="9.5" fill="var(--on-accent)">${badgeIcon}</text>` : ""}
+                ${intelBadgeText ? `<title>${esc(intelBadgeText)}</title>` : ""}
+                <text class="node-pin" x="${(n.r + 4).toFixed(1)}" y="${(-n.r + 4).toFixed(1)}" font-size="9">${n.pinned ? "◆" : ""}</text>
+                <text class="node-label" dominant-baseline="central" text-anchor="middle" font-weight="500" fill="var(--text-primary)">${esc(n.shortLabel)}</text>
               </g>
             `;
           })
@@ -8149,7 +8021,7 @@ SOFTWARE.
         svg.innerHTML = `
           <defs>
             <marker id="arrowCites" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-              <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#174fc7" />
+              <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="var(--accent)" />
             </marker>
           </defs>
           <g id="graphViewport" transform="translate(${z.x.toFixed(2)},${z.y.toFixed(2)}) scale(${z.k.toFixed(3)})">
@@ -8159,17 +8031,12 @@ SOFTWARE.
           </g>
         `;
 
+        svg.classList.toggle("network", state.graphLayout === "force");
         graphSim.viewportEl = svg.querySelector("#graphViewport");
         svg.querySelectorAll(".timeline-year-tick").forEach((tickEl) => {
           tickEl.addEventListener("click", (e) => {
             e.stopPropagation();
-            const yk = tickEl.dataset.yearKey;
-            state.timelineYearFilter = state.timelineYearFilter === yk ? null : yk;
-            const colObj = (graphSim.timelineColumns || []).find((c) => c.key === yk);
-            if (colObj?.nodes?.[0]) {
-              state.graphSelectedNodeId = colObj.nodes[0].id;
-            }
-            renderRelationshipGraph(state.panelData);
+            toggleGraphYear(tickEl.dataset.yearKey);
           });
         });
         svg.querySelectorAll(".graph-edge-line").forEach((el) => {
@@ -8178,6 +8045,23 @@ SOFTWARE.
         svg.querySelectorAll(".graph-node-g").forEach((gEl) => {
           const nid = gEl.dataset.nodeId;
           graphSim.nodeElMap.set(nid, gEl);
+          gEl.addEventListener("keydown", event => {
+            const node = graphSim.nodeById.get(nid);
+            if (event.key === "Enter") {
+              event.preventDefault();
+              inspectGraphNodePaper(node);
+            } else if (event.key === " ") {
+              event.preventDefault();
+              if (!event.repeat) toggleGraphPin(node);
+            } else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+              event.preventDefault();
+              const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
+              const nodes = graphSim.nodes;
+              const next = nodes[(nodes.indexOf(node) + nodes.length + step) % nodes.length];
+              selectGraphNode(next);
+              graphSim.nodeElMap.get(next.id)?.focus({ preventScroll: true });
+            }
+          });
 
           // Hover Spotlight & Docked Bar (with grace timer so switching nodes never flickers)
           gEl.addEventListener("pointerenter", () => {
@@ -8209,13 +8093,7 @@ SOFTWARE.
           // Double-click to toggle pin/unpin a node
           gEl.addEventListener("dblclick", (e) => {
             e.stopPropagation();
-            const n = graphSim.nodeById.get(nid);
-            if (!n) return;
-            n.pinned = !n.pinned;
-            n.fx = n.pinned ? n.x : null;
-            n.fy = n.pinned ? n.y : null;
-            updateGraphVisualHighlights();
-            startGraphPhysics(0.45);
+            toggleGraphPin(graphSim.nodeById.get(nid));
           });
 
           // Smooth Obsidian Drag & Click handling via Pointer Events
@@ -8240,6 +8118,7 @@ SOFTWARE.
               const distMoved = Math.hypot(me.clientX - downX, me.clientY - downY);
               if (distMoved >= 4 && !dragged) {
                 dragged = true;
+                graphSim.autoFit = false;
                 graphSim.alphaTarget = 0.38;
                 startGraphPhysics(0.55);
               }
@@ -8276,10 +8155,7 @@ SOFTWARE.
                 n.fy = null;
               }
 
-              // Always select node on click or after drag!
-              state.graphSelectedNodeId = nid;
-              updateGraphVisualHighlights();
-              renderSelectedGraphNodeCard(n);
+              selectGraphNode(n);
               startGraphPhysics(dragged ? 0.32 : 0.12);
             };
 
@@ -8292,6 +8168,7 @@ SOFTWARE.
 
         // Stage Pan & Zoom-to-Cursor (bound directly to current svg)
         svg.onwheel = (e) => {
+          graphSim.autoFit = false;
           e.preventDefault();
           const pt = clientToGraphWorld(svg, e.clientX, e.clientY);
           const factor = e.deltaY < 0 ? 1.13 : 0.885;
@@ -8311,10 +8188,11 @@ SOFTWARE.
           const origZoomX = state.graphZoom.x;
           const origZoomY = state.graphZoom.y;
           const rect = svg.getBoundingClientRect();
-          const scaleX = 1 / Math.max(0.0001, Math.min(rect.width / GRAPH_W, rect.height / GRAPH_H));
+          const scaleX = 1 / graphScale(rect);
           const scaleY = scaleX;
 
           const onMove = (me) => {
+            graphSim.autoFit = false;
             state.graphZoom.x = origZoomX + (me.clientX - startClientX) * scaleX;
             state.graphZoom.y = origZoomY + (me.clientY - startClientY) * scaleY;
             syncGraphDomPositions();
@@ -8332,6 +8210,7 @@ SOFTWARE.
           window.addEventListener("pointercancel", onUp);
         };
 
+        measureGraphLabels();
         updateGraphVisualHighlights();
         syncGraphDomPositions();
         renderGraphIntelligencePanel();
@@ -8341,6 +8220,7 @@ SOFTWARE.
       }
 
       function zoomGraphByFactor(factor) {
+        graphSim.autoFit = false;
         const nextK = Math.max(0.42, Math.min(3.0, state.graphZoom.k * factor));
         state.graphZoom.x = GRAPH_CX - ((GRAPH_CX - state.graphZoom.x) / state.graphZoom.k) * nextK;
         state.graphZoom.y = GRAPH_CY - ((GRAPH_CY - state.graphZoom.y) / state.graphZoom.k) * nextK;
@@ -8350,6 +8230,7 @@ SOFTWARE.
 
       function resetAndCenterGraph() {
         state.graphZoom = { k: 1, x: 0, y: 0 };
+        graphSim.autoFit = true;
         state.timelineYearFilter = null;
         for (const n of graphSim.nodes) {
           n.pinned = false;
@@ -8363,10 +8244,11 @@ SOFTWARE.
       document.querySelectorAll(".graph-layout-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           state.graphLayout = btn.dataset.layout;
+          graphSim.autoFit = true;
+          state.graphZoom = { k: 1, x: 0, y: 0 };
           state.timelineYearFilter = null;
           document.querySelectorAll(".graph-layout-btn").forEach((b) => {
-            b.classList.toggle("active", b === btn);
-            b.classList.toggle("primary", b === btn);
+            b.setAttribute("aria-pressed", String(b === btn));
           });
           for (const n of graphSim.nodes) {
             n.pinned = false;
@@ -8386,7 +8268,6 @@ SOFTWARE.
       });
 
       document.getElementById("btnResetGraphZoom")?.addEventListener("click", resetAndCenterGraph);
-      document.getElementById("btnGraphFitView")?.addEventListener("click", resetAndCenterGraph);
       document.getElementById("btnGraphZoomIn")?.addEventListener("click", () => zoomGraphByFactor(1.2));
       document.getElementById("btnGraphZoomOut")?.addEventListener("click", () => zoomGraphByFactor(0.84));
 
