@@ -1,0 +1,250 @@
+{
+  "1440": {
+    "overflow": 0,
+    "margins": [
+      340,
+      340
+    ],
+    "rowBottoms": [
+      549.75,
+      549.75,
+      549.75,
+      549.75
+    ],
+    "heights": [
+      36,
+      36,
+      36,
+      36
+    ],
+    "clipped": [],
+    "queryHeights": [
+      44,
+      44
+    ],
+    "surfaces": [
+      "rgb(255, 255, 255)",
+      "rgb(245, 245, 246)"
+    ],
+    "font": "Geist, Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+    "wrapped": [],
+    "navScroll": 0
+  },
+  "960": {
+    "overflow": 0,
+    "margins": [
+      100,
+      100
+    ],
+    "rowBottoms": [
+      549.75,
+      549.75,
+      549.75,
+      549.75
+    ],
+    "heights": [
+      36,
+      36,
+      36,
+      36
+    ],
+    "clipped": [],
+    "queryHeights": [
+      44,
+      44
+    ],
+    "surfaces": [
+      "rgb(255, 255, 255)",
+      "rgb(245, 245, 246)"
+    ],
+    "font": "Geist, Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+    "wrapped": [],
+    "navScroll": 0
+  },
+  "959": {
+    "overflow": 0,
+    "margins": [
+      99.5,
+      99.5
+    ],
+    "rowBottoms": [
+      549.75,
+      549.75,
+      549.75,
+      549.75
+    ],
+    "heights": [
+      36,
+      36,
+      36,
+      36
+    ],
+    "clipped": [],
+    "queryHeights": [
+      44,
+      44
+    ],
+    "surfaces": [
+      "rgb(255, 255, 255)",
+      "rgb(245, 245, 246)"
+    ],
+    "font": "Geist, Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+    "wrapped": [],
+    "navScroll": 0
+  },
+  "768": {
+    "overflow": 0,
+    "margins": [
+      24,
+      24
+    ],
+    "rowBottoms": [
+      549.75,
+      549.75,
+      549.75,
+      549.75
+    ],
+    "heights": [
+      36,
+      36,
+      36,
+      36
+    ],
+    "clipped": [],
+    "queryHeights": [
+      44,
+      44
+    ],
+    "surfaces": [
+      "rgb(255, 255, 255)",
+      "rgb(245, 245, 246)"
+    ],
+    "font": "Geist, Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+    "wrapped": [],
+    "navScroll": 0
+  },
+  "720": {
+    "overflow": 0,
+    "margins": [
+      24,
+      24
+    ],
+    "rowBottoms": [
+      549.75,
+      549.75,
+      549.75,
+      549.75
+    ],
+    "heights": [
+      36,
+      36,
+      36,
+      36
+    ],
+    "clipped": [],
+    "queryHeights": [
+      44,
+      44
+    ],
+    "surfaces": [
+      "rgb(255, 255, 255)",
+      "rgb(245, 245, 246)"
+    ],
+    "font": "Geist, Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+    "wrapped": [],
+    "navScroll": 0
+  },
+  "719": {
+    "overflow": 0,
+    "margins": [
+      20,
+      20
+    ],
+    "rowBottoms": [
+      541.75,
+      541.75,
+      611.75,
+      611.75
+    ],
+    "heights": [
+      36,
+      36,
+      36,
+      36
+    ],
+    "clipped": [],
+    "queryHeights": [
+      44,
+      44
+    ],
+    "surfaces": [
+      "rgb(255, 255, 255)",
+      "rgb(245, 245, 246)"
+    ],
+    "font": "Geist, Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+    "wrapped": [],
+    "navScroll": 0
+  },
+  "390": {
+    "overflow": 0,
+    "margins": [
+      20,
+      20
+    ],
+    "rowBottoms": [
+      561.75,
+      561.75,
+      631.75,
+      631.75
+    ],
+    "heights": [
+      36,
+      36,
+      36,
+      36
+    ],
+    "clipped": [],
+    "queryHeights": [
+      64,
+      44
+    ],
+    "surfaces": [
+      "rgb(255, 255, 255)",
+      "rgb(245, 245, 246)"
+    ],
+    "font": "Geist, Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+    "wrapped": [],
+    "navScroll": 0
+  },
+  "320": {
+    "overflow": 0,
+    "margins": [
+      12,
+      12
+    ],
+    "rowBottoms": [
+      554.65625,
+      554.65625,
+      624.65625,
+      624.65625
+    ],
+    "heights": [
+      36,
+      36,
+      36,
+      36
+    ],
+    "clipped": [],
+    "queryHeights": [
+      64,
+      44
+    ],
+    "surfaces": [
+      "rgb(255, 255, 255)",
+      "rgb(245, 245, 246)"
+    ],
+    "font": "Geist, Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+    "wrapped": [],
+    "navScroll": 0
+  }
+}

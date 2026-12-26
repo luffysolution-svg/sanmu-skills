@@ -1,29 +1,38 @@
-# 工作台渲染验收
+# 三木工作台验收记录
 
-2026-12-26，在 Windows 上用 Python Playwright 1.60.0、无头 Chromium 和合成 RPC 数据执行[布局检查](../../../tests/zcode-paper-search/check_layout.py)。直接加载根目录工作台的 srcDoc，屏蔽网络。使用同一份合成题录、关键词、浏览器、字体和视口对比，截图为原始 PNG，无真实用户数据。题录只用于排版。
+2026-12-26，Windows，基线 `a9b579d`，新面板 `0843b3f`。本机已从 DeepSeek Harness 0.3.0-rc.5 右侧栏打开「三木文献检索」，工作区已有批次加载成功。下图只保留控件与宿主页签，未显示研究内容和凭证。具体安装与回滚见 [DSH](../DSH.md)。
 
-| 场景 | 改动前（51efa09） | 复测 |
+![本机桌面侧栏上半部](dsh-685.png)
+
+## 同一数据下的视觉检查
+
+除上方实机图外，均为本地 Playwright 1.60.0、Chromium、合成内容。加载正式的单文件 srcDoc，使用 DSH 相同的 sandbox 标志，拦截外部请求。两轮均使用相同查询、三篇合成题录与浅色同白宿主变量。基线筛选常驻，新版默认收起。手机和平板使用浏览器视口，未在实体手机上运行 DSH。
+
+| 视口 | 改前 | 改后 | 复测 |
+| --- | --- | --- | --- |
+| 390 × 900 | [原界面](before-390.png) | [检索](search-390.png) · [空白](empty-390.png) · [筛选](filters-390.png) | [结果](results-390.png) · [清空确认](confirm-390.png) |
+| 768 × 900 | [原界面](before-768.png) | [检索](search-768.png) | 导航与四列筛选在同宽窗口对齐 |
+| 1440 × 900 | [原界面](before-1440.png) | [检索](search-1440.png) · [空白](empty-1440.png) | [结果](results-1440.png) · [暗色](search-dark-1440.png) · [减少透明](reduced-1440.png) |
+
+## 预期与实测
+
+| 动作与预期 | 实测结果 | 证据 |
 | --- | --- | --- |
-| 1440×900 | [检索](before-1440.png) | [检索](search-1440.png) · [结果与键盘焦点](results-1440.png) |
-| 390×900 | [侧栏](before-390.png) | [侧栏](search-390.png) |
-| 1440×900 暗色 | 未单独留图 | [普通透明度](search-dark-1440.png) · [减少透明度](reduced-1440.png) |
+| 输入长检索词，窄窗不遮字 | 通过。390 视口输入由 44 增至 64，分两行，提交按钮 44 高，左右各 20。1440 视口为 44 高，左右各 340 | [逐宽度度量](metrics.json) |
+| 打开方式与筛选，切换各页 | 通过。320、390、719、720、768、959、960、1440 的页面与导航水平溢出均为 0。720 起四个筛选控件底沿差为 0，高 36。修复了全文页在 720 宽时溢出 25 的问题 | [布局测试](../../../tests/zcode-paper-search/check_layout.py) |
+| 模式选择、设置、无效筛选按键返回 | 通过。学者切回主题聚焦输入框，Exa 配置返回来源按钮。折叠每源条数后提交 22，展开并聚焦条数，通知不遮值 | [键盘检查](../../../tests/zcode-paper-search/check_layout.py) |
+| 收藏、关联详情、批注与误删保护 | 通过。Enter 进入第三篇，收藏重绘、切换关联文献再 Esc 返回，焦点和滚动复原。清空默认聚焦取消，Esc 不提交。快速点击收藏、批注回车再失焦只发一次，报错可重试 | [面板单测](../../../tests/zcode-paper-search/test_panel.mjs) |
+| 未知耗时、解析进度、轮询暂时失败 | 通过。忙时延后，失败时局部说明并 5 秒重试，忽略过期快照。已有页数显示实测进度。运行中的任务受后端保护 | [面板测试](../../../tests/zcode-paper-search/test_panel.mjs) · [工具测试](../../../tests/zcode-paper-search/test_mcp_server.mjs) |
+| 宿主同白、主题切换、降低动态 | 通过。实机同白使控件消失，回退后页面为白色、输入为浅灰。只推主题时释放上一主题的颜色，过渡结束后正文及题录和页面对比度至少 4.5。减少动效时不激活透镜，不移动正文 | [设计依据](../../../DESIGN.md) · [布局测试](../../../tests/zcode-paper-search/check_layout.py) |
 
-## 发现与修复
+在 390 × 720 触摸模拟中，从检索点到历史。Chromium 合成帧按时间顺序抽取，采集时间相对第一帧为 [37ms](tap-03.png)、[372ms](tap-05.png)、[406ms](tap-08.png)、[473ms](tap-12.png)、[603ms](tap-20.png)。独立检查触摸开合筛选、切换学者再返回主题，焦点正确，未捕获页面错误。WebGL2 路径在此轮启用。截图采集间隔不等，不能用于证明固定帧率。实机只验证当前系统渲染状态，不推断显卡加速能力。
 
-- 1440 宽时原筛选控件高 29–30，左右只留 12。复测控件均为 36，五列底沿同为 390.75，内容宽 1160，左右各 140。搜索框高 44。新字体栈能由宿主覆盖，缺省不再因自引用落到 Times New Roman。
-- 390 宽时原导航横向还有 240 未显示，320 宽时有 310。改为窄栏三列两行后，两种宽度的左右边距均为 12，检索主操作独占一行，导航无需横滚。长关键词允许在输入框内滚动。
-- 首次试排仍在 720 宽处发生四处换行。复审后在中宽窗隐藏重复图标。320、390、719、720、768、959、960、1440 八种宽度均测得全页和导航水平溢出为 0，导航、模式与主按钮均无截断或意外换行。720 和 768 另以三位数计数复测。
-- 390×660 通过键盘打开第三篇、加入收藏、在详情进入另一篇关联文献、按 Escape 返回。检查换篇时回到页首，重绘后仍聚焦原题录并恢复滚动位置，切换结果后筛选区可见。短摘要不再因窄窗三行限制被截掉。
-- 五种检索模式、六个页签、设置打开与关闭在 320、390、720、960、1440 宽处检查横向溢出。测试同时覆盖宿主主题消息、透明效果开关。图谱平移、超长文件名、不同操作系统的字体替换仍需按具体数据验收。
-
-## 复现
-
-从仓库根运行。下列命令将 Git 原始字节写入独立基线文件，保留 CRLF。浏览器依赖见[项目 Skill](../../../.agents/skills/workbench-design/SKILL.md)。
+## 复现和限制
 
 ```sh
-python -c "import pathlib, subprocess; d=pathlib.Path('dist'); d.mkdir(exist_ok=True); (d/'baseline.html').write_bytes(subprocess.check_output(['git','show','51efa09:assets/panel.html']))"
+python -c "import pathlib,subprocess; d=pathlib.Path('dist'); d.mkdir(exist_ok=True); (d/'baseline.html').write_bytes(subprocess.check_output(['git','show','a9b579d:assets/panel.html']))"
 python tests/zcode-paper-search/check_layout.py --panel dist/baseline.html --measure-only --out dist/before
 python tests/zcode-paper-search/check_layout.py --out dist/after
 ```
 
-脚本生成各宽度的 `metrics.json` 和图片。界面检查与[宿主兼容验证](../DSH.md)分开，未验证真实账号、Electron 交互界面或线上服务。
+[项目 Skill](../../../.agents/skills/workbench-design/SKILL.md) 包含依赖与复测步骤。没有实际提交付费检索、云端 OCR、Zotero 写入或删除。额外空白 profile 启动停留在插件加载阶段，已关闭该临时实例。日常使用的原 profile 正常挂载。此次为本机定制构建，不会更新市场或自动发布。
