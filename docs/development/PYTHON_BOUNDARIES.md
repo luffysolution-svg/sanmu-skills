@@ -57,3 +57,16 @@ evidence_tools / topic_tools / benchmark_collector / si_probe / extract_si_figur
 - 沿用 Exa、Europe PMC 和 Serper 的区间切片，各 `execute` 在首个请求前记录 `raw_start`，仅提交自己的审计区间。不清空注入客户端的历史，保留分区富集前的费用统计边界。该约定针对单客户端顺序复用，并发任务各自构造客户端。
 - 六条结果型命令共用 `_core.write_bundle` 的 `results` 和可选 `responses`，统一生成 `results.json`、`response.json`、审计、清单。保留 Serper 请求信封、Europe PMC 全文附件和已有结束换行。写入和完整性检查读同一 `RESULT_COMMANDS`；SciVerse 自首次提交 `27096c2` 就写两个文件，补齐检查缺口。七处按运行状态映射退出码的逻辑统一为 `RUN_EXIT_CODES`；输入错误和校验失败仍由 CLI 单独处理。
 - [test_core.py](../../tests/sanmu-paper-search/test_core.py) 回归复用历史、首次失败、响应记录一致及移除 SciVerse 响应文件和清单条目。分区缓存命中后断言审计为空。未改变任何已有文献记录、运行目录或凭证。
+
+### 3. 统一预算与响应头解析，保留不同的重试语义
+
+`_providers.RequestBudget` 按一个固定凭证的请求持有等待总量。四个调用方仍自行解析内容、记录费用和决定是否重试网络异常。删除该对象会将限速预约、等待上限、最后一次响应及冷却扣费规则分散回四处。`_providers.Client.get` 的元数据 GET 可能切换通道和凭证，保留自己的调度，复用时间解析、退避和状态码。
+
+| 来源 | 对 429 与 502/503/504 的处理 | 独立限制 |
+| --- | --- | --- |
+| Europe PMC、Exa | 优先采用有效 `Retry-After`（包括零），无效时指数退避。最后一次 429 仍记冷却 | Europe PMC 可重试网络错误；Exa 网络结果不明时停止，避免重复计费 |
+| SciVerse、AI4Scholar | 429 取响应头与退避的较大值，5xx 使用确定性延时。只在有下一次尝试时记冷却 | SSE 与 Nano 仅一次 |
+| 元数据 GET | 429 可触发既有代理切换，常规重试保留最后一次冷却和明确的超预算错误 | 不把自动切换移植到其他来源 |
+| Serper、分区、独立 PDF | 各自保持原有约定 | 不继承上述四个适配器的 HTTP 规则 |
+
+[测试](../../tests/sanmu-paper-search/test_rate_limit.py) 先在旧实现确认策略，再检查等待总量、零值响应头、无效输入、超预算、最后一次冷却、网络错误与单次计费动作。Exa 与 Europe PMC 统一在 `finally` 记录每次尝试。

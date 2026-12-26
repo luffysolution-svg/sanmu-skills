@@ -6,7 +6,6 @@ import json
 import math
 import mimetypes
 import os
-import random
 import re
 import uuid
 from pathlib import Path
@@ -15,7 +14,7 @@ from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request
 
 from _core import InputError, RUN_EXIT_CODES, deduplicate, doi, ids, location, now, prepare_out, record, unique, write_bundle
-from _providers import SourceError, plain_text
+from _providers import RequestBudget, SourceError, plain_text
 
 DEFAULT_BASE_URL = "https://api.sciverse.space"
 
@@ -141,10 +140,9 @@ def request_sciverse(client, method, path, *, params=None, payload=None, timeout
         headers["Content-Type"] = "application/json"
         body_bytes = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
 
-    waited = 0.0
-    max_attempts = 3
-    for attempt in range(max_attempts):
-        waited += client.wait("sciverse", token, interval=0.25, max_wait=max(0.0, 10.0 - waited))
+    budget = RequestBudget(client, "sciverse", token, 0.25)
+    for attempt in range(budget.attempts):
+        budget.wait()
         status, resp_headers, raw_bytes = None, {}, b""
         try:
             req = Request(url, data=body_bytes, headers=headers, method=method)
@@ -215,15 +213,8 @@ def request_sciverse(client, method, path, *, params=None, payload=None, timeout
             "retrieved_at": now(),
         }))
 
-        if status in (429, 502, 503, 504) and attempt < max_attempts - 1:
-            delay = max(client.retry_after(resp_headers), 2 ** attempt + random.uniform(0, 0.25)) if status == 429 else (2 ** attempt + 0.2)
-            if status == 429:
-                client.cooldown("sciverse", token, delay)
-            if delay <= 10.0 - waited:
-                if status != 429:
-                    client.sleep(delay)
-                    waited += delay
-                continue
+        if budget.retry_http(attempt, status, resp_headers):
+            continue
 
         if status is None or not (200 <= status < 300):
             err_detail = ""

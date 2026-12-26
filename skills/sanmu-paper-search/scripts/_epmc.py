@@ -4,13 +4,9 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import math
-import random
 import re
 import shutil
 import zipfile
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
 from pathlib import Path, PurePosixPath
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
@@ -18,7 +14,7 @@ from urllib.request import Request
 from xml.etree import ElementTree
 
 from _core import InputError, RUN_EXIT_CODES, deduplicate, ids, location, now, prepare_out, record, write_bundle
-from _providers import SourceError, parse_id, plain_text
+from _providers import RequestBudget, SourceError, parse_id, plain_text
 
 ENDPOINT = "https://www.ebi.ac.uk/europepmc/webservices/rest"
 MAX_RESPONSE = 64 * 1024 * 1024  # 64 MiB limit for binary bundles
@@ -28,21 +24,6 @@ MAX_RESPONSE = 64 * 1024 * 1024  # 64 MiB limit for binary bundles
 MAX_SUPPL_TOTAL_BYTES = 512 * 1024 * 1024
 MAX_SUPPL_FILE_BYTES = 256 * 1024 * 1024
 MAX_SUPPL_MEMBERS = 2000
-
-
-def retry_delay(headers, attempt):
-    value = next((v for k, v in headers.items() if k.lower() == "retry-after"), None)
-    if value is not None:
-        try:
-            seconds = float(value)
-        except (ValueError, TypeError):
-            try:
-                seconds = (parsedate_to_datetime(value) - datetime.now(timezone.utc)).total_seconds()
-            except (ValueError, TypeError, OverflowError):
-                seconds = None
-        if seconds is not None and math.isfinite(seconds):
-            return max(0.0, seconds)
-    return 2 ** attempt + random.uniform(0, 0.25)
 
 
 def plan(args):
@@ -109,11 +90,11 @@ def build_query(args):
 
 
 def request_epmc(client, url, accept="application/json", binary=False):
-    waited = 0.0
+    budget = RequestBudget(client, "europepmc", None, 0.15)
     headers = {"User-Agent": "sanmu-paper-search/1.6 (EuropePMC; Python stdlib)", "Accept": accept}
     request = Request(url, headers=headers, method="GET")
-    for attempt in range(3):
-        waited += client.wait("europepmc", interval=0.15, max_wait=max(0.0, 10.0 - waited))
+    for attempt in range(budget.attempts):
+        budget.wait()
         audit = {"provider": "europepmc", "url": client.redactor.text(url), "method": "GET",
                  "attempt": attempt + 1, "status": None, "retrieved_at": now()}
         resp_headers = {}
@@ -145,15 +126,8 @@ def request_epmc(client, url, accept="application/json", binary=False):
                             raise SourceError("Invalid JSON response from Europe PMC", audit["status"]) from exc
                         data = {"unparsed_body": text}
                     audit["body"] = data
-            if audit["status"] in (429, 502, 503, 504):
-                delay = retry_delay(resp_headers, attempt)
-                if audit["status"] == 429:
-                    client.cooldown("europepmc", None, delay)
-                if attempt < 2 and delay <= 10.0 - waited:
-                    if audit["status"] != 429:
-                        client.sleep(delay)
-                        waited += delay
-                    continue
+            if budget.retry_http(attempt, audit["status"], resp_headers):
+                continue
             if audit["status"] is None or not (200 <= audit["status"] < 300):
                 raise SourceError(f"HTTP {audit['status']}", audit["status"])
             if not binary and "json" in accept and not isinstance(data, dict):
@@ -161,12 +135,8 @@ def request_epmc(client, url, accept="application/json", binary=False):
             return content if binary else data if "json" in accept else text
         except (URLError, OSError, TimeoutError) as exc:
             audit["error"] = client.redactor.text(str(exc))
-            if attempt < 2:
-                delay = 1.5 * (attempt + 1)
-                if delay <= max(0.0, 10.0 - waited):
-                    client.sleep(delay)
-                    waited += delay
-                    continue
+            if attempt + 1 < budget.attempts and budget.sleep_if_available(1.5 * (attempt + 1)):
+                continue
             raise SourceError("Network error: " + audit["error"]) from exc
         except SourceError as exc:
             audit["error"] = str(exc)

@@ -6,7 +6,6 @@ import json
 import math
 import mimetypes
 import os
-import random
 import re
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -14,7 +13,8 @@ from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request
 
 from _core import InputError, RUN_EXIT_CODES, deduplicate, doi, ids, location, now, prepare_out, record, unique, write_bundle
-from _providers import S2_AUTHOR_FIELDS, S2_BASE_FIELDS, S2_FIELDS, SourceError, normalize as normalize_provider_paper, plain_text, s2_id
+from _providers import (MAX_ATTEMPTS, RequestBudget, S2_AUTHOR_FIELDS, S2_BASE_FIELDS, S2_FIELDS,
+                        SourceError, normalize as normalize_provider_paper, plain_text, s2_id)
 
 BASE_URL = "https://ai4scholar.net"
 
@@ -92,10 +92,10 @@ def request_ai4scholar(client, method, path, *, params=None, payload=None, timeo
         headers["Content-Type"] = "application/json"
         body_bytes = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
 
-    waited = 0.0
-    max_attempts = 1 if sse or path.startswith("/api/proxy/nano/") else 3
-    for attempt in range(max_attempts):
-        waited += client.wait("ai4scholar", api_key, interval=0.22, max_wait=max(0.0, 10.0 - waited))
+    attempts = 1 if sse or path.startswith("/api/proxy/nano/") else MAX_ATTEMPTS
+    budget = RequestBudget(client, "ai4scholar", api_key, 0.22, attempts=attempts)
+    for attempt in range(budget.attempts):
+        budget.wait()
         status, resp_headers, raw_text = None, {}, ""
         try:
             req = Request(url, data=body_bytes, headers=headers, method=method)
@@ -181,15 +181,8 @@ def request_ai4scholar(client, method, path, *, params=None, payload=None, timeo
             "retrieved_at": now(),
         }))
 
-        if status in (429, 502, 503, 504) and attempt < max_attempts - 1:
-            delay = max(client.retry_after(resp_headers), 2 ** attempt + random.uniform(0, 0.25)) if status == 429 else (2 ** attempt + 0.2)
-            if status == 429:
-                client.cooldown("ai4scholar", api_key, delay)
-            if delay <= 10.0 - waited:
-                if status != 429:
-                    client.sleep(delay)
-                    waited += delay
-                continue
+        if budget.retry_http(attempt, status, resp_headers):
+            continue
 
         if status is None or not (200 <= status < 300):
             err_detail = ""

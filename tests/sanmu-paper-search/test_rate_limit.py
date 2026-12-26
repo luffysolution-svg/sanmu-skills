@@ -1,15 +1,83 @@
+import io
 import os
 from pathlib import Path
 import sys
 import tempfile
 import unittest
 from unittest import mock
+from urllib.error import HTTPError, URLError
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "skills" / "sanmu-paper-search" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
+import _ai4scholar
+import _epmc
+import _exa
 import _rate_limit
+import _sciverse
+from _providers import Client, SourceError
 from _rate_limit import RateLimiter
+
+
+class ProviderRetryTests(unittest.TestCase):
+    def request(self, invoke, status, header):
+        def fail(req, timeout):
+            if status is None:
+                raise URLError("offline")
+            raise HTTPError(req.full_url, status, "fixture", {"rETRy-aFtEr": header}, io.BytesIO(b"{}"))
+
+        env = {"AI4SCHOLAR_API_KEY": "fake-ai", "SCIVERSE_API_KEY": "fake-sci", "EXA_API_KEY": "fake-exa"}
+        sleep = mock.Mock()
+        limiter = mock.Mock()
+        limiter.wait.return_value = 0
+        client = Client(env, fail, sleep, rate_limiter=limiter)
+        with self.assertRaises(SourceError) as error, mock.patch("random.uniform", return_value=0.125):
+            invoke(client)
+        self.assertEqual(error.exception.status, status)
+        self.assertEqual([item["attempt"] for item in client.raw], list(range(1, len(client.raw) + 1)))
+        return (len(client.raw), [c.args[0] for c in sleep.call_args_list],
+                [c.args[-1] for c in limiter.cooldown.call_args_list])
+
+    def test_rate_limit_reservations_and_server_delay_share_ten_seconds(self):
+        limiter = mock.Mock()
+        limiter.wait.return_value = 2.0
+        sleep = mock.Mock()
+
+        def unavailable(req, timeout):
+            raise HTTPError(req.full_url, 503, "fixture", {"Retry-After": "4"}, io.BytesIO(b"{}"))
+
+        client = Client({"EXA_API_KEY": "fixture-key"}, unavailable, sleep, rate_limiter=limiter)
+        with self.assertRaises(SourceError):
+            _exa.post(client, {})
+        self.assertEqual([call.args[-1] for call in limiter.wait.call_args_list], [10.0, 4.0])
+        sleep.assert_called_once_with(4.0)
+        self.assertEqual(len(client.raw), 2)
+
+    def test_server_directed_retries_persist_even_the_last_rate_limit(self):
+        for invoke in (lambda c: _epmc.request_epmc(c, "https://example.org"), lambda c: _exa.post(c, {})):
+            with self.subTest(invoke=invoke):
+                self.assertEqual(self.request(invoke, 503, "2.5"), (3, [2.5, 2.5], []))
+                self.assertEqual(self.request(invoke, 503, "nan"), (3, [1.125, 2.125], []))
+                self.assertEqual(self.request(invoke, 429, "0"), (3, [], [0, 0, 0]))
+                self.assertEqual(self.request(invoke, 429, "30"), (1, [], [30]))
+                self.assertEqual(self.request(invoke, 502, "6"), (2, [6], []))
+
+    def test_gateway_retries_use_backoff_floor_and_skip_final_cooldown(self):
+        for invoke in (lambda c: _sciverse.request_sciverse(c, "GET", "/test"),
+                       lambda c: _ai4scholar.request_ai4scholar(c, "GET", "/test")):
+            with self.subTest(invoke=invoke):
+                self.assertEqual(self.request(invoke, 503, "30"), (3, [1.2, 2.2], []))
+                self.assertEqual(self.request(invoke, 429, "0"), (3, [], [1.125, 2.125]))
+                self.assertEqual(self.request(invoke, 429, "30"), (1, [], [30]))
+                self.assertEqual(self.request(invoke, None, "0"), (1, [], []))
+
+    def test_no_replay_of_metered_actions_and_different_network_errors(self):
+        for invoke in (lambda c: _ai4scholar.request_ai4scholar(c, "POST", "/api/proxy/nano/draw"),
+                       lambda c: _ai4scholar.request_ai4scholar(c, "POST", "/events", sse=True)):
+            self.assertEqual(self.request(invoke, 429, "0"), (1, [], []))
+        self.assertEqual(self.request(lambda c: _exa.post(c, {}), None, "0"), (1, [], []))
+        self.assertEqual(self.request(lambda c: _epmc.request_epmc(c, "https://example.org"), None, "0"),
+                         (3, [1.5, 3.0], []))
 
 
 class LockDirTests(unittest.TestCase):

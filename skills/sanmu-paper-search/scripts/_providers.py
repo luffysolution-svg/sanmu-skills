@@ -1,4 +1,4 @@
-"""Public GET adapters. No SDK, database, full-text fetching or hidden fallbacks."""
+"""Shared provider transport, bounded retries and public metadata GET adapters."""
 from __future__ import annotations
 
 import email.utils
@@ -35,6 +35,78 @@ class SourceError(Exception):
         self.kind = kind
 
 
+RETRY_STATUSES = (429, 502, 503, 504)
+MAX_ATTEMPTS = 3
+MAX_WAIT = 10.0
+
+
+def _retry_after_seconds(headers, *, assume_utc):
+    value = next((v for k, v in headers.items() if k.lower() == "retry-after"), None)
+    if value is None:
+        return None
+    try:
+        seconds = float(value)
+    except (ValueError, TypeError):
+        try:
+            date = email.utils.parsedate_to_datetime(value)
+            if date.tzinfo is None:
+                if not assume_utc:
+                    return None
+                date = date.replace(tzinfo=timezone.utc)
+            seconds = (date - datetime.now(timezone.utc)).total_seconds()
+        except (ValueError, TypeError, OverflowError, AttributeError):
+            return None
+    return max(0.0, seconds) if math.isfinite(seconds) else None
+
+
+def _backoff(attempt):
+    return 2 ** attempt + random.uniform(0, 0.25)
+
+
+class RequestBudget:
+    """Account for rate-limit reservations and retries of one fixed-credential request."""
+
+    def __init__(self, client, source, key, interval, *, attempts=MAX_ATTEMPTS):
+        self.client = client
+        self.source = source
+        self.key = key
+        self.interval = interval
+        self.attempts = attempts
+        self.waited = 0.0
+
+    def wait(self):
+        self.waited += self.client.wait(self.source, self.key, interval=self.interval,
+                                        max_wait=max(0.0, MAX_WAIT - self.waited))
+
+    def sleep_if_available(self, delay):
+        if delay > MAX_WAIT - self.waited:
+            return False
+        self.client.sleep(delay)
+        self.waited += delay
+        return True
+
+    def retry_http(self, attempt, status, headers):
+        if status not in RETRY_STATUSES:
+            return False
+        final = attempt + 1 >= self.attempts
+        if self.source in ("europepmc", "exa"):
+            # Both honor server delays, including zero, and retain a final 429 cooldown.
+            delay = _retry_after_seconds(headers, assume_utc=False)
+            if delay is None:
+                delay = _backoff(attempt)
+        else:
+            # AI4Scholar and SciVerse only schedule cooldowns between attempts.
+            if final:
+                return False
+            delay = (max(self.client.retry_after(headers), _backoff(attempt))
+                     if status == 429 else 2 ** attempt + 0.2)
+        if status == 429:
+            self.client.cooldown(self.source, self.key, delay)
+            # The next reservation observes and charges the cooldown exactly once.
+            return not final and delay <= MAX_WAIT - self.waited
+        return not final and self.sleep_if_available(delay)
+
+
 class Client:
     def __init__(self, env=None, opener=None, sleep=None, clock=None, *, rate_limiter=None, shared_rate_limit=None):
         self.env = os.environ if env is None else env
@@ -46,7 +118,7 @@ class Client:
         self.rate_limiter = rate_limiter or RateLimiter(shared=shared, clock=clock, sleep=self.sleep)
         self.raw = []
 
-    def wait(self, source, key=None, interval=None, max_wait=10.0):
+    def wait(self, source, key=None, interval=None, max_wait=MAX_WAIT):
         interval = (1.05 if source == "semantic-scholar" else 0.15) if interval is None else interval
         try:
             return self.rate_limiter.wait(source, key, interval, max_wait)
@@ -61,20 +133,8 @@ class Client:
 
     @staticmethod
     def retry_after(headers):
-        value = next((v for k, v in headers.items() if k.lower() == "retry-after"), None)
-        try:
-            seconds = float(value)
-            if math.isfinite(seconds):
-                return max(0.0, seconds)
-        except (ValueError, TypeError):
-            pass
-        try:
-            date = email.utils.parsedate_to_datetime(value)
-            if date.tzinfo is None:
-                date = date.replace(tzinfo=timezone.utc)
-            return max(0.0, (date - datetime.now(timezone.utc)).total_seconds())
-        except (ValueError, TypeError, OverflowError, AttributeError):
-            return 1.0
+        seconds = _retry_after_seconds(headers, assume_utc=True)
+        return 1.0 if seconds is None else seconds
 
     def contact_email(self, source):
         preferred = {"openalex": "OPENALEX_EMAIL", "crossref": "CROSSREF_EMAIL",
@@ -118,9 +178,9 @@ class Client:
             base = "https://api.semanticscholar.org" if source == "semantic-scholar" and path.startswith("/recommendations/") else BASE[source]
         url = base + path + (("?" + urlencode(params)) if params else "")
         waited = 0.0
-        for attempt in range(3):
+        for attempt in range(MAX_ATTEMPTS):
             try:
-                waited += self.wait(source, key, max_wait=max(0.0, 10.0 - waited))
+                waited += self.wait(source, key, max_wait=max(0.0, MAX_WAIT - waited))
             except SourceError as exc:
                 exc.status = 429
                 raise
@@ -156,7 +216,7 @@ class Client:
                                                  "status": status, "body": data, "retrieved_at": now()}))
             if (status == 429 and source == "semantic-scholar" and not use_ai4s_s2
                     and self.opener is urlopen and self.env.get("AI4SCHOLAR_API_KEY", "").strip()
-                    and attempt < 2):
+                    and attempt + 1 < MAX_ATTEMPTS):
                 ai4s_fallback_key = self.env["AI4SCHOLAR_API_KEY"].strip()
                 use_ai4s_s2 = True
                 key = ai4s_fallback_key
@@ -165,15 +225,15 @@ class Client:
                 base = "https://ai4scholar.net" if path.startswith("/recommendations/") else "https://ai4scholar.net/graph/v1"
                 url = base + path + (("?" + urlencode(params)) if params else "")
                 continue
-            if status in (429, 502, 503, 504):
-                backoff = 2 ** attempt + random.uniform(0, 0.25)
+            if status in RETRY_STATUSES:
+                backoff = _backoff(attempt)
                 delay = max(self.retry_after(response_headers), backoff) if status == 429 else backoff
                 if status == 429:
                     # Persist even on the final attempt or when this call cannot wait.
                     self.cooldown(source, key, delay)
-                if attempt < 2:
-                    if delay > 10.0 - waited:
-                        raise SourceError(f"HTTP {status}; Retry-After/backoff exceeds bounded 10 second retry wait budget", status)
+                if attempt + 1 < MAX_ATTEMPTS:
+                    if delay > MAX_WAIT - waited:
+                        raise SourceError(f"HTTP {status}; Retry-After/backoff exceeds bounded {MAX_WAIT:g} second retry wait budget", status)
                     if status != 429:
                         self.sleep(delay)
                         waited += delay

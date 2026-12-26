@@ -3,15 +3,12 @@ from __future__ import annotations
 
 import json
 import math
-import random
 import re
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
 from _core import InputError, RUN_EXIT_CODES, deduplicate, ids, now, prepare_out, record, write_bundle
-from _providers import SourceError
+from _providers import RequestBudget, SourceError
 
 ENDPOINT = "https://api.exa.ai/search"
 MAX_RESPONSE = 16 * 1024 * 1024
@@ -48,21 +45,6 @@ def plan(args, client):
     return payload
 
 
-def retry_delay(headers, attempt):
-    value = next((v for k, v in headers.items() if k.lower() == "retry-after"), None)
-    if value is not None:
-        try:
-            seconds = float(value)
-        except (ValueError, TypeError):
-            try:
-                seconds = (parsedate_to_datetime(value) - datetime.now(timezone.utc)).total_seconds()
-            except (ValueError, TypeError, OverflowError):
-                seconds = None
-        if seconds is not None and math.isfinite(seconds):
-            return max(0.0, seconds)
-    return 2 ** attempt + random.uniform(0, 0.25)
-
-
 def cost(data):
     value = (data.get("costDollars") or {}).get("total") if isinstance(data, dict) and isinstance(data.get("costDollars", {}), dict) else None
     return value if type(value) in (int, float) and math.isfinite(value) and value >= 0 else None
@@ -73,9 +55,9 @@ def post(client, payload):
     request = Request(ENDPOINT, data=json.dumps(payload, allow_nan=False).encode("utf-8"),
                       headers={"x-api-key": key, "Content-Type": "application/json", "Accept": "application/json",
                                "User-Agent": "sanmu-paper-search/1.5 (Exa; Python stdlib)"}, method="POST")
-    waited = 0.0
-    for attempt in range(3):
-        waited += client.wait("exa", key, interval=1.05, max_wait=max(0, 10 - waited))
+    budget = RequestBudget(client, "exa", key, 1.05)
+    for attempt in range(budget.attempts):
+        budget.wait()
         audit = {"provider": "exa", "url": ENDPOINT, "method": "POST", "attempt": attempt + 1,
                  "request": payload, "status": None, "retrieved_at": now()}
         headers = {}
@@ -102,16 +84,8 @@ def post(client, payload):
                     raise SourceError("Invalid JSON response", audit["status"]) from exc
                 data = {"unparsed_body": audit["response_text"]}
             audit["body"] = data
-            if audit["status"] in (429, 502, 503, 504):
-                delay = retry_delay(headers, attempt)
-                if audit["status"] == 429:
-                    client.cooldown("exa", key, delay)
-                if attempt < 2 and delay <= 10 - waited:
-                    if audit["status"] != 429:
-                        client.sleep(delay)
-                        waited += delay
-                    client.raw.append(client.redactor.clean(audit))
-                    continue
+            if budget.retry_http(attempt, audit["status"], headers):
+                continue
             if audit["status"] == 402:
                 raise SourceError("HTTP 402: Exa credit balance or key budget exhausted", 402)
             if audit["status"] is None or not 200 <= audit["status"] < 300:
@@ -123,16 +97,15 @@ def post(client, payload):
                 raise SourceError("Exa result requires title and url strings", audit["status"])
             if "costDollars" in data and cost(data) is None:
                 raise SourceError("Exa costDollars.total must be finite and nonnegative", audit["status"])
-            client.raw.append(client.redactor.clean(audit))
             return data
         except (URLError, OSError, TimeoutError) as exc:
             audit["error"] = client.redactor.text(str(exc))
-            client.raw.append(client.redactor.clean(audit))
             raise SourceError("Network error; request billing is unknown: " + audit["error"]) from exc
         except SourceError as exc:
             audit["error"] = str(exc)
-            client.raw.append(client.redactor.clean(audit))
             raise
+        finally:
+            client.raw.append(client.redactor.clean(audit))
     raise SourceError("Exa retry budget exhausted", 429)
 
 
