@@ -29,3 +29,13 @@
 `tools/call`、`_set_paper_note_tags` 与 `_claim_browser_pdf` 共用 `handleToolRequest` 的排队、作用域、结果和错误处理。旧批注请求只转换参数名和回执，写入走 `manage_basket`。旧 PDF 入口仍接收未包装参数，执行同一 `claimBrowserPdf`。移除统一入口会让三个调用方各自维护失败恢复、绑定及脱敏。
 
 验证使用 `node --test tests/harnesses/test_runtime.mjs tests/harnesses/test_panel_server.mjs tests/harnesses/test_zotero_tools.mjs tests/zcode-paper-search/test_mcp_server.mjs`。隔离目录按 CI 安装声明的 KaTeX 后，基线 50 项通过，迁移后 52 项通过。新增覆盖目录切换、相对读取、无效元数据、失败后排队、私有方法回执与脱敏。
+
+## 决策 N2 · 检索批次生命周期
+
+14 个生成批次的调用点原来分别拼接 easyScholar 参数、启动 Python、判定批次有效性并维护导航。统一为 `runSearchBundle(args, outDir, fallback, options)`，由调用方明示分区能力和特殊超时。`completeRun` 负责主批次导航、保留当前视图的子批次、Zotero 匹配与摘要。合并、对比和多源检索共享该路径。OA 回填与导航继续在同一个存储事务内完成。
+
+保留有意的差异。期刊分区就地丰富原批次，不产生子批次回执。积分查询保持当前视图。作者候选、生成文件、SI 和 SciVerse 资料由各工具追加。下载与认领 PDF 只产生获取记录，不能套用要求 `run.json` 的检索契约。
+
+`replaceRunFile` 统一刷新既有校验清单中的哈希及大小。覆盖原批次的 `papers.json` 要求先有有效条目，导出资料允许旧批次无清单。有效清单写入失败会向调用者报告。数据文件与清单各自原子替换，两次写入之间的进程中断仍需独立的恢复方案。
+
+新增表驱动测试在迁移前后核对七种子批次、积分查询、部分成功与失败、主批次合并对比、分区开关及导出哈希。Node 相关测试 53 项通过。

@@ -1096,7 +1096,9 @@ function pythonFailure(pyRes, fallback) {
   return typeof detail === "string" ? detail : detail?.message || pyRes.stderr || fallback;
 }
 
-function requirePythonBundle(pyRes, outDir, fallback) {
+async function runSearchBundle(args, outDir, fallback, { ranks = false, timeoutMs } = {}) {
+  const withRanks = ranks && getEffectiveConfig().status.easyscholar_secret_key.configured;
+  const pyRes = await runPython(PAPER_SEARCH_PY, withRanks ? [...args, "--with-ranks"] : args, timeoutMs);
   const run = readJsonSafe(join(outDir, "run.json"), null);
   if (!run || ![0, 1].includes(pyRes.exitCode) || pyRes.parsed?.status === "failed" || run.status === "failed") {
     const sourceErrors = Object.entries(run?.source_status || {}).filter(([, item]) => item?.status === "error")
@@ -1107,6 +1109,27 @@ function requirePythonBundle(pyRes, outDir, fallback) {
     throw error;
   }
   return run;
+}
+
+// Older export bundles may have no manifest. In-place rank enrichment must
+// verify the target entry before changing an existing user's papers.json.
+function replaceRunFile(outDir, name, data, { requireManifest = false } = {}) {
+  const path = join(outDir, name);
+  const manifestPath = join(outDir, "manifest.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  const entry = manifest?.algorithm === "sha256" && Array.isArray(manifest.files)
+    ? manifest.files.find((item) => item?.path === name)
+    : null;
+  if (!entry && requireManifest) {
+    throw new Error(`原批次缺少有效的 ${name} 哈希清单，已保留原批次。`);
+  }
+  writeJsonSafe(path, data);
+  if (entry) {
+    const bytes = readFileSync(path);
+    entry.sha256 = createHash("sha256").update(bytes).digest("hex");
+    entry.size = bytes.length;
+    writeJsonSafe(manifestPath, manifest);
+  }
 }
 
 function makeRunId(prefix) {
@@ -6045,6 +6068,28 @@ async function getFullPanelState(activeRunId = null) {
   };
 }
 
+// Only a validated bundle can become the active run. OA evidence and navigation
+// commit together so another process cannot observe a partially applied update.
+async function completeRun(runId, { preserveActiveRun = false, updateState, papers } = {}) {
+  if (!preserveActiveRun || updateState) {
+    updateStateTransaction((state) => {
+      updateState?.(state);
+      if (!preserveActiveRun) recordMainRunNavigation(state, runId);
+    });
+  }
+  const structured = await getFullPanelState(preserveActiveRun ? null : runId);
+  if (preserveActiveRun) {
+    if (structured.activeRun?.runId === runId) {
+      structured.subRun = structured.activeRun;
+    } else {
+      const raw = papers ?? readJsonSafe(join(RUNS_DIR, runId, "papers.json"), []);
+      const { matches } = await probeLocalZotero(Array.isArray(raw) ? raw : []);
+      structured.subRun = loadRunBundle(runId, matches);
+    }
+  }
+  return { text: summarizeRunForModel(structured.subRun || structured.activeRun), structured };
+}
+
 const TOOLS = [
   {
     name: "open_panel",
@@ -6213,21 +6258,9 @@ const TOOLS = [
       if (input.sort && ["relevance", "cited", "date"].includes(input.sort) && input.sort !== "relevance") {
         args.push("--sort", input.sort);
       }
-      if (getEffectiveConfig().status.easyscholar_secret_key.configured) {
-        args.push("--with-ranks");
-      }
 
-      const pyRes = await runPython(PAPER_SEARCH_PY, args);
-      requirePythonBundle(pyRes, outDir, "Search failed");
-      updateStateTransaction((state) => {
-        recordMainRunNavigation(state, runId);
-      });
-
-      const panelState = await getFullPanelState(runId);
-      return {
-        text: summarizeRunForModel(panelState.activeRun),
-        structured: panelState
-      };
+      await runSearchBundle(args, outDir, "Search failed", { ranks: true });
+      return completeRun(runId);
     }
   },
   {
@@ -6264,30 +6297,8 @@ const TOOLS = [
       if (input.title && String(input.title).trim()) {
         args.push("--title", String(input.title).trim());
       }
-      if (getEffectiveConfig().status.easyscholar_secret_key.configured) {
-        args.push("--with-ranks");
-      }
-      const pyRes = await runPython(PAPER_SEARCH_PY, args);
-      requirePythonBundle(pyRes, outDir, "Lookup failed");
-      let activeTargetRunId = runId;
-      if (!input.preserveActiveRun) {
-        updateStateTransaction((state) => {
-          recordMainRunNavigation(state, runId);
-        });
-      } else {
-        activeTargetRunId = loadState().lastRunId;
-      }
-      const panelState = await getFullPanelState(activeTargetRunId);
-      let subRun = null;
-      if (input.preserveActiveRun) {
-        const subRaw = readJsonSafe(join(outDir, "papers.json"), []);
-        const subProbe = await probeLocalZotero(Array.isArray(subRaw) ? subRaw : []);
-        subRun = loadRunBundle(runId, subProbe.matches);
-      }
-      return {
-        text: summarizeRunForModel(subRun || panelState.activeRun),
-        structured: subRun ? { ...panelState, subRun } : panelState
-      };
+      await runSearchBundle(args, outDir, "Lookup failed", { ranks: true });
+      return completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
     }
   },
   {
@@ -6341,31 +6352,8 @@ const TOOLS = [
         "--out",
         outDir
       ];
-      if (getEffectiveConfig().status.easyscholar_secret_key.configured) {
-        args.push("--with-ranks");
-      }
-      const pyRes = await runPython(PAPER_SEARCH_PY, args);
-      requirePythonBundle(pyRes, outDir, "Related exploration failed");
-      let activeTargetRunId = runId;
-      if (!input.preserveActiveRun) {
-        updateStateTransaction((latestState) => {
-          recordMainRunNavigation(latestState, runId);
-        });
-      } else {
-        activeTargetRunId = loadState().lastRunId;
-      }
-
-      const panelState = await getFullPanelState(activeTargetRunId);
-      let subRun = null;
-      if (input.preserveActiveRun) {
-        const subRaw = readJsonSafe(join(outDir, "papers.json"), []);
-        const subProbe = await probeLocalZotero(Array.isArray(subRaw) ? subRaw : []);
-        subRun = loadRunBundle(runId, subProbe.matches);
-      }
-      return {
-        text: summarizeRunForModel(subRun || panelState.activeRun),
-        structured: subRun ? { ...panelState, subRun } : panelState
-      };
+      await runSearchBundle(args, outDir, "Related exploration failed", { ranks: true });
+      return completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
     }
   },
   {
@@ -6405,8 +6393,8 @@ const TOOLS = [
       required: ["provider"]
     },
     execute: async (input) => {
-      let runId = makeRunId("author");
-      let outDir = join(RUNS_DIR, runId);
+      const runId = makeRunId("author");
+      const outDir = join(RUNS_DIR, runId);
       const args = ["author"];
       const hasAuthorId = Boolean(input.authorId && String(input.authorId).trim());
       const hasFromPaper = Boolean(!hasAuthorId && input.fromPaper && String(input.fromPaper).trim());
@@ -6428,34 +6416,14 @@ const TOOLS = [
       }
       if (input.yearFrom && (hasAuthorId || hasFromPaper)) args.push("--year-from", String(input.yearFrom));
       if (input.yearTo && (hasAuthorId || hasFromPaper)) args.push("--year-to", String(input.yearTo));
-      if (getEffectiveConfig().status.easyscholar_secret_key.configured) {
-        args.push("--with-ranks");
-      }
 
-      const pyRes = await runPython(PAPER_SEARCH_PY, args);
-      // A confirmed S2 author ID must never silently become an OpenAlex name search.
-      requirePythonBundle(pyRes, outDir, "Author query failed");
-      let activeTargetRunId = runId;
-      if (!input.preserveActiveRun) {
-        updateStateTransaction((state) => {
-          recordMainRunNavigation(state, runId);
-        });
-      } else {
-        activeTargetRunId = loadState().lastRunId;
-      }
-
-      const panelState = await getFullPanelState(activeTargetRunId);
-      let subRun = null;
-      if (input.preserveActiveRun) {
-        const subRaw = readJsonSafe(join(outDir, "papers.json"), []);
-        const subProbe = await probeLocalZotero(Array.isArray(subRaw) ? subRaw : []);
-        subRun = loadRunBundle(runId, subProbe.matches);
-      }
-      const targetBundle = subRun || panelState.activeRun;
+      // Never retry a confirmed S2 author ID as an OpenAlex name search.
+      await runSearchBundle(args, outDir, "Author query failed", { ranks: true });
+      const { text, structured } = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
+      const targetBundle = structured.subRun || structured.activeRun;
       const candidates = targetBundle?.run?.author_candidates || [];
       return {
-        text:
-          summarizeRunForModel(targetBundle) +
+        text: text +
           (candidates.length
             ? `\n\n#### 学者候选列表（共 ${candidates.length} 人）：\n` +
               candidates
@@ -6465,7 +6433,7 @@ const TOOLS = [
                 )
                 .join("\n")
             : ""),
-        structured: subRun ? { ...panelState, subRun } : panelState
+        structured
       };
     }
   },
@@ -6529,12 +6497,8 @@ const TOOLS = [
       if (input.hasData) args.push("--has-data");
       if (input.preprints) args.push("--preprints");
       if (input.hasFulltext) args.push("--has-fulltext");
-      if (getEffectiveConfig().status.easyscholar_secret_key.configured) {
-        args.push("--with-ranks");
-      }
 
-      const pyRes = await runPython(PAPER_SEARCH_PY, args, 240000);
-      requirePythonBundle(pyRes, outDir, "Europe PMC query failed");
+      await runSearchBundle(args, outDir, "Europe PMC query failed", { ranks: true, timeoutMs: 240000 });
 
       // Only copy extracted SI supplementary files (never copy fulltext.xml into user's save directory)
       let exportedSaveDir = null;
@@ -6590,27 +6554,11 @@ const TOOLS = [
         }
       }
 
-      let activeTargetRunId = runId;
-      if (!input.preserveActiveRun) {
-        updateStateTransaction((state) => {
-          recordMainRunNavigation(state, runId);
-        });
-      } else {
-        activeTargetRunId = loadState().lastRunId;
-      }
-
-      const panelState = await getFullPanelState(activeTargetRunId);
-      let subRun = null;
-      if (input.preserveActiveRun) {
-        const subRaw = readJsonSafe(join(outDir, "papers.json"), []);
-        const subProbe = await probeLocalZotero(Array.isArray(subRaw) ? subRaw : []);
-        subRun = loadRunBundle(runId, subProbe.matches);
-      }
+      const { text, structured } = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
       return {
-        text:
-          summarizeRunForModel(subRun || panelState.activeRun) +
+        text: text +
           (exportedSaveDir ? `\n\n✅ SI 补充材料包已自动保存至目录：\`${exportedSaveDir}\`` : ""),
-        structured: { ...panelState, ...(subRun ? { subRun } : {}), exportedSaveDir }
+        structured: { ...structured, exportedSaveDir }
       };
     }
   },
@@ -6649,21 +6597,9 @@ const TOOLS = [
       ];
       if (input.yearFrom) args.push("--year-from", String(input.yearFrom));
       if (input.yearTo) args.push("--year-to", String(input.yearTo));
-      if (getEffectiveConfig().status.easyscholar_secret_key.configured) {
-        args.push("--with-ranks");
-      }
 
-      const pyRes = await runPython(PAPER_SEARCH_PY, args);
-      requirePythonBundle(pyRes, outDir, "Exa search failed");
-      updateStateTransaction((state) => {
-        recordMainRunNavigation(state, runId);
-      });
-
-      const panelState = await getFullPanelState(runId);
-      return {
-        text: summarizeRunForModel(panelState.activeRun),
-        structured: panelState
-      };
+      await runSearchBundle(args, outDir, "Exa search failed", { ranks: true });
+      return completeRun(runId);
     }
   },
   {
@@ -6725,17 +6661,8 @@ const TOOLS = [
       if (mode === "scholar" && input.yearFrom) args.push("--year-from", String(input.yearFrom));
       if (mode === "scholar" && input.yearTo) args.push("--year-to", String(input.yearTo));
 
-      const pyRes = await runPython(PAPER_SEARCH_PY, args);
-      requirePythonBundle(pyRes, outDir, "Serper search failed");
-      updateStateTransaction((state) => {
-        recordMainRunNavigation(state, runId);
-      });
-
-      const panelState = await getFullPanelState(runId);
-      return {
-        text: summarizeRunForModel(panelState.activeRun),
-        structured: panelState
-      };
+      await runSearchBundle(args, outDir, "Serper search failed");
+      return completeRun(runId);
     }
   },
   {
@@ -6881,57 +6808,44 @@ const TOOLS = [
       }
       args.push("--unpaywall", input.unpaywall || "auto", "--out", outDir);
 
-      const pyRes = await runPython(PAPER_SEARCH_PY, args);
-      requirePythonBundle(pyRes, outDir, "OA resolution failed");
+      await runSearchBundle(args, outDir, "OA resolution failed");
       const resolvedRaw = readJsonSafe(join(outDir, "papers.json"), []);
-      let activeTargetRunId = runId;
-      updateStateTransaction((state) => {
-        if (Array.isArray(resolvedRaw) && resolvedRaw.length > 0) {
-          for (const rp of resolvedRaw) {
-            const pKey = (resolvedRaw.length === 1 ? input.paperKey : null) || rp.paper_key || computePaperKey(rp);
-            if (!pKey) continue;
-            const prevEv = state.evidenceMap[pKey] || {};
-            const prevEnriched = prevEv.enriched || {};
-            const mergedOa = [...(prevEnriched.oa_locations || []), ...(rp.oa_locations || [])];
-            state.evidenceMap[pKey] = {
-              ...prevEv,
-              enriched: {
-                ...prevEnriched,
-                ...(rp.pdfUrl ? { pdfUrl: rp.pdfUrl } : {}),
-                identifiers: { ...(prevEnriched.identifiers || {}), ...(rp.identifiers || {}) },
-                oa_locations: mergedOa
-              },
-              updatedAt: new Date().toISOString()
-            };
-            if (Array.isArray(state.basket)) {
-              state.basket = state.basket.map((bp) =>
-                (bp.paper_key || computePaperKey(bp)) === pKey
-                  ? {
-                      ...bp,
-                      ...(rp.pdfUrl ? { pdfUrl: rp.pdfUrl } : {}),
-                      oa_locations: [...(bp.oa_locations || []), ...(rp.oa_locations || [])]
-                    }
-                  : bp
-              );
+      return completeRun(runId, {
+        preserveActiveRun: input.preserveActiveRun,
+        papers: resolvedRaw,
+        updateState(state) {
+          if (Array.isArray(resolvedRaw) && resolvedRaw.length > 0) {
+            for (const rp of resolvedRaw) {
+              const pKey = (resolvedRaw.length === 1 ? input.paperKey : null) || rp.paper_key || computePaperKey(rp);
+              if (!pKey) continue;
+              const prevEv = state.evidenceMap[pKey] || {};
+              const prevEnriched = prevEv.enriched || {};
+              const mergedOa = [...(prevEnriched.oa_locations || []), ...(rp.oa_locations || [])];
+              state.evidenceMap[pKey] = {
+                ...prevEv,
+                enriched: {
+                  ...prevEnriched,
+                  ...(rp.pdfUrl ? { pdfUrl: rp.pdfUrl } : {}),
+                  identifiers: { ...(prevEnriched.identifiers || {}), ...(rp.identifiers || {}) },
+                  oa_locations: mergedOa
+                },
+                updatedAt: new Date().toISOString()
+              };
+              if (Array.isArray(state.basket)) {
+                state.basket = state.basket.map((bp) =>
+                  (bp.paper_key || computePaperKey(bp)) === pKey
+                    ? {
+                        ...bp,
+                        ...(rp.pdfUrl ? { pdfUrl: rp.pdfUrl } : {}),
+                        oa_locations: [...(bp.oa_locations || []), ...(rp.oa_locations || [])]
+                      }
+                    : bp
+                );
+              }
             }
           }
         }
-        if (!input.preserveActiveRun) {
-          recordMainRunNavigation(state, runId);
-        } else {
-          activeTargetRunId = state.lastRunId;
-        }
       });
-      const panelState = await getFullPanelState(activeTargetRunId);
-      let subRun = null;
-      if (input.preserveActiveRun) {
-        const subProbe = await probeLocalZotero(Array.isArray(resolvedRaw) ? resolvedRaw : []);
-        subRun = loadRunBundle(runId, subProbe.matches);
-      }
-      return {
-        text: summarizeRunForModel(subRun || panelState.activeRun),
-        structured: subRun ? { ...panelState, subRun } : panelState
-      };
     }
   },
   {
@@ -7031,16 +6945,8 @@ const TOOLS = [
         const outDir = join(RUNS_DIR, runId);
         const args = ["merge", ...ids, "--out", outDir];
         if (input.zoteroJsonPath) args.push("--zotero", input.zoteroJsonPath);
-        const pyRes = await runPython(PAPER_SEARCH_PY, args);
-        requirePythonBundle(pyRes, outDir, "Merge failed");
-        updateStateTransaction((state) => {
-          recordMainRunNavigation(state, runId);
-        });
-        const panelState = await getFullPanelState(runId);
-        return {
-          text: summarizeRunForModel(panelState.activeRun),
-          structured: panelState
-        };
+        await runSearchBundle(args, outDir, "Merge failed");
+        return completeRun(runId);
       }
       if (op === "diff") {
         if (!input.beforeRunId || !input.afterRunId) {
@@ -7055,16 +6961,8 @@ const TOOLS = [
           "--out",
           outDir
         ];
-        const pyRes = await runPython(PAPER_SEARCH_PY, args);
-        requirePythonBundle(pyRes, outDir, "Diff failed");
-        updateStateTransaction((state) => {
-          recordMainRunNavigation(state, runId);
-        });
-        const panelState = await getFullPanelState(runId);
-        return {
-          text: summarizeRunForModel(panelState.activeRun),
-          structured: panelState
-        };
+        await runSearchBundle(args, outDir, "Diff failed");
+        return completeRun(runId);
       }
       throw new Error(`Unsupported operation: ${op}`);
     }
@@ -7463,37 +7361,20 @@ const TOOLS = [
         args.push("--run", resolveRunDir(targetRun));
       }
       args.push("--out", outDir);
-      const pyRes = await runPython(PAPER_SEARCH_PY, args, 90000);
-      requirePythonBundle(pyRes, outDir, "easyScholar rank lookup failed");
+      await runSearchBundle(args, outDir, "easyScholar rank lookup failed", { timeoutMs: 90000 });
 
       // If targetRun was enriched, also update its papers.json in place so activeRun reflects the new venue_rank immediately
       if (targetRun) {
         const enrichedPapers = readJsonSafe(join(outDir, "papers.json"), []);
         const origDir = resolveRunDir(targetRun);
         if (Array.isArray(enrichedPapers) && enrichedPapers.length > 0 && existsSync(join(origDir, "papers.json"))) {
-          const manifestPath = join(origDir, "manifest.json");
-          const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-          const paperEntry = manifest?.files?.find((entry) => entry.path === "papers.json");
-          if (manifest.algorithm !== "sha256" || !paperEntry) {
-            throw new Error("原批次缺少有效的 papers.json 哈希清单，已保留原批次。");
-          }
-          writeJsonSafe(join(origDir, "papers.json"), enrichedPapers);
-          const paperBytes = readFileSync(join(origDir, "papers.json"));
-          paperEntry.sha256 = createHash("sha256").update(paperBytes).digest("hex");
-          paperEntry.size = paperBytes.length;
-          writeJsonSafe(manifestPath, manifest);
+          replaceRunFile(origDir, "papers.json", enrichedPapers, { requireManifest: true });
         }
       }
       const preserve = input?.preserveActiveRun !== undefined ? Boolean(input.preserveActiveRun) : Boolean(targetRun);
-      let activeTargetRunId = runId;
-      if (!preserve) {
-        updateStateTransaction((latestState) => {
-          recordMainRunNavigation(latestState, runId);
-        });
-      } else {
-        activeTargetRunId = loadState().lastRunId;
-      }
-      const panelState = await getFullPanelState(activeTargetRunId);
+      // Rank enrichment refreshes the target in place. It has no sub-run payload.
+      if (!preserve) updateStateTransaction((state) => recordMainRunNavigation(state, runId));
+      const panelState = await getFullPanelState(preserve ? null : runId);
       const rankResults = readJsonSafe(join(outDir, "results.json"), []);
       const lines = ["### 🏆 easyScholar 期刊/会议等级查询结果："];
       for (const r of Array.isArray(rankResults) ? rankResults : []) {
@@ -7617,35 +7498,14 @@ const TOOLS = [
       if (input?.country) args.push("--country", String(input.country).trim());
       if (input?.inventor) args.push("--inventor", String(input.inventor).trim());
       if (input?.assignee) args.push("--assignee", String(input.assignee).trim());
-      if (getEffectiveConfig().status.easyscholar_secret_key.configured) {
-        args.push("--with-ranks");
-      }
 
-      const pyRes = await runPython(PAPER_SEARCH_PY, args, 180000);
-      requirePythonBundle(pyRes, outDir, `AI4Scholar (${mode}) failed`);
+      await runSearchBundle(args, outDir, `AI4Scholar (${mode}) failed`, { ranks: true });
 
-      let activeTargetRunId = runId;
-      if (!input?.preserveActiveRun && mode !== "credits") {
-        updateStateTransaction((state) => {
-          recordMainRunNavigation(state, runId);
-        });
-      } else {
-        activeTargetRunId = loadState().lastRunId;
+      const result = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun || mode === "credits" });
+      if (result.structured.subRun) {
+        result.structured.creditsBalance = result.structured.subRun.run?.credits_balance || null;
       }
-      const panelState = await getFullPanelState(activeTargetRunId);
-      let bundle = panelState.activeRun?.runId === runId ? panelState.activeRun : null;
-      if (!bundle) {
-        const subRaw = readJsonSafe(join(outDir, "papers.json"), []);
-        const subProbe = await probeLocalZotero(Array.isArray(subRaw) ? subRaw : []);
-        bundle = loadRunBundle(runId, subProbe.matches);
-      }
-      return {
-        text: summarizeRunForModel(bundle),
-        structured:
-          input?.preserveActiveRun || mode === "credits"
-            ? { ...panelState, subRun: bundle, creditsBalance: bundle.run?.credits_balance || null }
-            : panelState
-      };
+      return result;
     }
   },
   {
@@ -7778,18 +7638,13 @@ const TOOLS = [
         if (input?.preferredVenues) args.push("--preferred-venues", String(input.preferredVenues).trim());
         if (input?.excludePreprints) args.push("--exclude-preprints");
         if (input?.excludeConferences) args.push("--exclude-conferences");
-        if (getEffectiveConfig().status.easyscholar_secret_key.configured) {
-          args.push("--with-ranks");
-        }
       }
 
-      const pyRes = await runPython(PAPER_SEARCH_PY, args, 280000);
-      requirePythonBundle(pyRes, outDir, `AI4Scholar ${mode} failed`);
+      const runJson = await runSearchBundle(args, outDir, `AI4Scholar ${mode} failed`, { ranks: mode !== "draw", timeoutMs: 280000 });
 
       // Copy generated figure or auto-cite files (PNG, SVG, PDF, PPTX, MD, BIB) to user's saveDir
       const destDir = ensureSaveDir(input?.saveDir);
       const copiedPaths = {};
-      const runJson = readJsonSafe(join(outDir, "run.json"), {});
       const drawRes = runJson?.draw_result || {};
       const savedMap = { ...(drawRes?.savedFiles || {}) };
       if (mode === "auto-cite") {
@@ -7821,34 +7676,16 @@ const TOOLS = [
             exportedFiles: copiedPaths
           };
         }
-        const runPath = join(outDir, "run.json");
-        writeJsonSafe(runPath, runJson);
-        const manifestPath = join(outDir, "manifest.json");
-        if (existsSync(manifestPath)) {
-          try {
-            const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-            const runEntry = manifest?.files?.find((entry) => entry.path === "run.json");
-            if (manifest?.algorithm === "sha256" && runEntry) {
-              const runBytes = readFileSync(runPath);
-              runEntry.sha256 = createHash("sha256").update(runBytes).digest("hex");
-              runEntry.size = runBytes.length;
-              writeJsonSafe(manifestPath, manifest);
-            }
-          } catch {}
-        }
+        replaceRunFile(outDir, "run.json", runJson);
       }
 
-      updateStateTransaction((state) => {
-        if (Object.keys(copiedPaths).length > 0) {
-          state.runExports = { ...(state.runExports || {}), [runId]: destDir };
+      const { text, structured } = await completeRun(runId, {
+        updateState(state) {
+          if (Object.keys(copiedPaths).length) state.runExports = { ...state.runExports, [runId]: destDir };
         }
-        recordMainRunNavigation(state, runId);
       });
-
-      const panelState = await getFullPanelState(runId);
       return {
-        text:
-          summarizeRunForModel(panelState.activeRun) +
+        text: text +
           (Object.keys(copiedPaths).length
             ? `\n\n✅ 已自动将生成文件保存至本地目录：\`${destDir}\`\n` +
               Object.entries(copiedPaths)
@@ -7856,9 +7693,9 @@ const TOOLS = [
                 .join("\n")
             : ""),
         structured: {
-          ...panelState,
-          drawResult: panelState.activeRun?.run?.draw_result || null,
-          autoCiteResult: panelState.activeRun?.run?.auto_cite_result || null
+          ...structured,
+          drawResult: structured.activeRun?.run?.draw_result || null,
+          autoCiteResult: structured.activeRun?.run?.auto_cite_result || null
         }
       };
     }
@@ -8109,12 +7946,8 @@ const TOOLS = [
       if (input?.sampleValues) args.push("--sample-values");
       if (input?.fieldStats) args.push("--field-stats");
       if (input?.page) args.push("--page", String(input.page));
-      if (getEffectiveConfig().status.easyscholar_secret_key.configured) {
-        args.push("--with-ranks");
-      }
 
-      const pyRes = await runPython(PAPER_SEARCH_PY, args, 180000);
-      requirePythonBundle(pyRes, outDir, `SciVerse (${mode}) failed`);
+      const runJson = await runSearchBundle(args, outDir, `SciVerse (${mode}) failed`, { ranks: true });
 
       // Sync downloaded fulltext excerpt, figures, or schema_materials.md to user's saveDir when applicable
       let exportedSaveDir = null;
@@ -8158,7 +7991,6 @@ const TOOLS = [
             }
           }
 
-          const runJson = readJsonSafe(join(outDir, "run.json"), {});
           runJson.exported_save_dir = exportedSaveDir;
           if (runJson.sciverse_content) {
             runJson.sciverse_content.exported_excerpt_path = exportedExcerptPath;
@@ -8172,21 +8004,7 @@ const TOOLS = [
           if (runJson.sciverse_materials) {
             runJson.sciverse_materials.exported_materials_path = exportedMaterialsPath;
           }
-          const runPath = join(outDir, "run.json");
-          writeJsonSafe(runPath, runJson);
-          const manifestPath = join(outDir, "manifest.json");
-          if (existsSync(manifestPath)) {
-            try {
-              const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-              const runEntry = manifest?.files?.find((entry) => entry.path === "run.json");
-              if (manifest?.algorithm === "sha256" && runEntry) {
-                const runBytes = readFileSync(runPath);
-                runEntry.sha256 = createHash("sha256").update(runBytes).digest("hex");
-                runEntry.size = runBytes.length;
-                writeJsonSafe(manifestPath, manifest);
-              }
-            } catch {}
-          }
+          replaceRunFile(outDir, "run.json", runJson);
 
           const targetKey =
             input?.paperKey ||
@@ -8209,30 +8027,13 @@ const TOOLS = [
         }
       }
 
-      let activeTargetRunId = runId;
-      if (!input?.preserveActiveRun) {
-        updateStateTransaction((state) => {
-          recordMainRunNavigation(state, runId);
-        });
-      } else {
-        activeTargetRunId = loadState().lastRunId;
-      }
-
-      const panelState = await getFullPanelState(activeTargetRunId);
-      let subRun = null;
-      if (input?.preserveActiveRun) {
-        const subRaw = readJsonSafe(join(outDir, "papers.json"), []);
-        const subProbe = await probeLocalZotero(Array.isArray(subRaw) ? subRaw : []);
-        subRun = loadRunBundle(runId, subProbe.matches);
-      }
-      const targetBundle = subRun || panelState.activeRun;
+      const { text, structured } = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
+      const targetBundle = structured.subRun || structured.activeRun;
       return {
-        text:
-          summarizeRunForModel(targetBundle) +
+        text: text +
           (exportedSaveDir ? `\n\n✅ SciVerse 原文切片/原图/结构化材料包已自动保存至目录：\`${exportedSaveDir}\`` : ""),
         structured: {
-          ...panelState,
-          ...(subRun ? { subRun } : {}),
+          ...structured,
           ...(exportedSaveDir ? { exportedSaveDir } : {}),
           sciverseContent: targetBundle?.run?.sciverse_content || null,
           sciverseMaterials: targetBundle?.run?.sciverse_materials || null

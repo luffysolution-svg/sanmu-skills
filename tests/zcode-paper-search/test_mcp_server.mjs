@@ -274,6 +274,55 @@ test("MCP offline regressions", async (t) => {
     assert.equal(readdirSync(join(data, "runs")).some((name) => name.startsWith("author-oa")), false);
   });
 
+  await t.test("search providers keep sub-runs out of navigation and apply only supported rank flags", async () => {
+    reset();
+    json(join(data, "config.json"), { easyscholarSecretKey: "FAKE_RANK_KEY" });
+    const main = await call("search_papers", { query: "first" });
+    const firstId = main.structuredContent.activeRun.runId;
+    const state = () => JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
+    for (const [name, args, command, ranks] of [
+      ["lookup_paper", { id: "10.1234/fixture" }, "lookup", true],
+      ["explore_related", { id: "10.1234/fixture" }, "related", true],
+      ["search_author", { provider: "openalex", query: "Alice" }, "author", true],
+      ["search_epmc", { query: "partial" }, "epmc", true],
+      ["resolve_oa_and_pdf", { inputIdOrRun: firstId }, "oa", false],
+      ["search_ai4scholar", { query: "first" }, "ai4scholar", true],
+      ["search_sciverse", { query: "first" }, "sciverse", true],
+    ]) {
+      const result = await call(name, { ...args, preserveActiveRun: true });
+      assert.equal(result.isError, undefined, name);
+      const { activeRun, subRun } = result.structuredContent;
+      assert.equal(activeRun.runId, firstId, name);
+      assert.notEqual(subRun.runId, firstId, name);
+      assert.equal(subRun.run.command, command, name);
+      assert.equal(subRun.run.query.args.includes("--with-ranks"), ranks, name);
+      assert.equal(state().lastRunId, firstId, name);
+      assert.deepEqual(state().runNavHistory, [firstId], name);
+    }
+    const credits = await call("search_ai4scholar", { mode: "credits" });
+    assert.equal(credits.structuredContent.activeRun.runId, firstId);
+    assert.equal(credits.structuredContent.subRun.run.command, "ai4scholar");
+    assert.equal(credits.structuredContent.creditsBalance, null);
+    const failed = await call("lookup_paper", { id: "fail" });
+    expectError(failed);
+    assert.equal(failed.structuredContent.error.exitCode, 3);
+    assert.deepEqual(state().runNavHistory, [firstId]);
+    const next = await call("search_exa", { query: "next" });
+    const secondId = next.structuredContent.activeRun.runId;
+    assert.equal(next.structuredContent.subRun, undefined);
+    const merged = await call("manage_runs", { operation: "merge", runIds: [firstId, secondId] });
+    const diff = await call("manage_runs", { operation: "diff", beforeRunId: firstId, afterRunId: secondId });
+    assert.deepEqual(state().runNavHistory, [firstId, secondId,
+      merged.structuredContent.activeRun.runId, diff.structuredContent.activeRun.runId]);
+    for (const mode of ["draw", "auto-cite"]) {
+      const result = await call("ai4scholar_draw_and_cite", { mode, prompt: "sample text ".repeat(10) });
+      assert.equal(result.isError, undefined, mode);
+      assert.equal(result.structuredContent.activeRun.run.query.args.includes("--with-ranks"), mode === "auto-cite");
+      assert.equal(result.structuredContent.drawResult, null);
+      assert.equal(result.structuredContent.autoCiteResult, null);
+    }
+  });
+
   await t.test("rank enrichment updates papers without invalidating original manifest or navigation", async () => {
     reset();
     const dir = makeRun();
@@ -776,6 +825,12 @@ test("MCP offline regressions", async (t) => {
     assert.equal(contentRes.structuredContent.configStatus.sciverse_api_key.configured, true);
     const sc = contentRes.structuredContent.sciverseContent;
     assert.ok(sc);
+    const runDir = contentRes.structuredContent.subRun.runDir;
+    const entries = JSON.parse(readFileSync(join(runDir, "manifest.json"), "utf8")).files;
+    const bytes = readFileSync(join(runDir, "run.json"));
+    const entry = entries.find((item) => item.path === "run.json");
+    assert.equal(entry.size, bytes.length);
+    assert.equal(entry.sha256, createHash("sha256").update(bytes).digest("hex"));
     assert.equal(sc.offset, 300);
     assert.ok(sc.exported_excerpt_path);
     assert.ok(existsSync(sc.exported_excerpt_path));
