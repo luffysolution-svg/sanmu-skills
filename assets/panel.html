@@ -1242,6 +1242,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       gap: 8px;
       flex-wrap: wrap;
     }
+    .lookup-status {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      margin-block: var(--space-2);
+      color: var(--text-secondary);
+      font-size: var(--type-caption);
+      font-variant-numeric: tabular-nums;
+      grid-column: 1 / -1;
+    }
+    .lookup-status [role=status] { overflow-wrap: anywhere; }
+    .lookup-status .elapsed { white-space: nowrap; }
+    .lookup-status button { color: var(--accent); flex: none; }
+    .lookup-status.failed [role=status] { color: var(--danger); }
+    @media (pointer: coarse) {
+      .lookup-status .btn { min-height: var(--control-lg); }
+    }
     #bannerBox {
       position: fixed;
       z-index: 20;
@@ -1446,6 +1463,11 @@ SOFTWARE.
     <symbol id="ui-book-open" viewBox="0 0 24 24"><path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /></symbol>
   </svg>
   <div class="app-shell" id="appRoot">
+    <div class="lookup-status hidden" id="lookupStatus">
+      <span role="status"></span>
+      <span class="elapsed" aria-hidden="true"></span>
+      <button type="button" class="btn sm"></button>
+    </div>
     <!-- Notification / Loading Banner -->
     <div id="bannerBox" role="status" class="notice hidden">
       <span id="bannerText" style="flex:1;"></span>
@@ -2410,9 +2432,10 @@ SOFTWARE.
         return "";
       }
 
-      function sendRpcRequest(method, params = {}, timeoutMs = RPC_TIMEOUT_MS) {
+      function sendRpcRequest(method, params = {}, timeoutMs = RPC_TIMEOUT_MS, lookup = null) {
         if (disposed) return Promise.reject(new Error("面板已关闭"));
         const id = rpcId++;
+        if (lookup) lookup.requestId = id;
         const payload = { jsonrpc: "2.0", id, method, params };
         return new Promise((resolve, reject) => {
           const timer = setTimeout(() => {
@@ -2774,14 +2797,83 @@ SOFTWARE.
         }
       }
 
-      function callTool(name, args = {}, userFacingMsg = "", triggerBtn = null) {
+      // One inline destination follows the current reading context. Stopping releases
+      // our wait only. The host may still finish and add the run to history.
+      const lookupStatus = document.getElementById("lookupStatus");
+      const lookupText = lookupStatus.querySelector("span");
+      const lookupTime = lookupStatus.querySelector(".elapsed");
+      const lookupStop = lookupStatus.querySelector("button");
+      let activeLookup = null;
+
+      function stopLookup() {
+        const lookup = activeLookup;
+        if (!lookup) return;
+        activeLookup = null;
+        clearTimeout(lookup.timer);
+        lookupStatus.classList.add("hidden");
+        document.getElementById("appRoot").prepend?.(lookupStatus);
+        lookup.release?.(null);
+        const pending = pendingRpc.get(lookup.requestId);
+        if (pending) {
+          clearTimeout(pending.timer);
+          pendingRpc.delete(lookup.requestId);
+          pending.reject(new Error("已停止等待"));
+        }
+      }
+
+      lookupStop.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const trigger = activeLookup?.trigger;
+        stopLookup();
+        trigger?.focus({ preventScroll: true });
+      });
+
+      function beginLookup(lookup, trigger) {
+        stopLookup();
+        activeLookup = lookup;
+        lookup.trigger = trigger;
+        const anchor = trigger.closest("[data-lookup-anchor]") || trigger.parentElement;
+        anchor.after?.(lookupStatus);
+        lookupStop.textContent = "停止等待";
+        lookupStop.title = "停止等待不会取消已发出的请求，可稍后查看历史";
+        lookupTime.textContent = "";
+        lookupStatus.classList.remove("failed");
+        const start = Date.now();
+        const tick = () => {
+          if (trigger.isConnected === false) return stopLookup();
+          const elapsed = Math.floor((Date.now() - start) / 1000);
+          const text = lookup.requestId ? `正在查询 ${lookup.label}` : "等待上一项操作";
+          if (text !== lookupText.textContent) lookupText.textContent = text;
+          if (elapsed) lookupTime.textContent = `${elapsed} 秒`;
+          lookupStatus.classList.remove("hidden");
+          lookup.timer = setTimeout(tick, 1000);
+        };
+        lookup.timer = setTimeout(tick, 300);
+      }
+
+      function revealLookup(target) {
+        if (!target) return;
+        const group = target.closest("details");
+        if (group) group.open = true;
+        target.setAttribute("tabindex", "-1");
+        target.focus({ preventScroll: true });
+        target.scrollIntoView?.({ block: "start" });
+      }
+
+      function callTool(name, args = {}, userFacingMsg = "", triggerBtn = null, lookup = null) {
         // Reserve the queue before initialization: rapid clicks cannot overlap or disappear.
-        pendingToolCount += 1;
-        if (triggerBtn) triggerBtn.classList.add("running-target");
-        setBusyState(true, userFacingMsg || (name === "open_panel" ? "正在加载面板..." : "正在请求数据，请稍候..."));
+        if (lookup) {
+          beginLookup(lookup, triggerBtn);
+        } else {
+          pendingToolCount += 1;
+          if (triggerBtn) triggerBtn.classList.add("running-target");
+          setBusyState(true, userFacingMsg || (name === "open_panel" ? "正在加载面板..." : "正在请求数据，请稍候..."));
+        }
         const result = toolQueue.then(async () => {
           try {
             await ensureInitialized();
+            if (lookup && activeLookup !== lookup) return null;
+            if (lookup && triggerBtn.isConnected === false) return stopLookup();
             const toolArgs = { ...args };
             if (name === "resolve_oa_and_pdf" && toolArgs.action === "download_pdf") {
               if (toolArgs.pdfUrl !== undefined && String(toolArgs.pdfUrl).trim() !== "") {
@@ -2793,24 +2885,51 @@ SOFTWARE.
               toolArgs.fallbackUrls = (Array.isArray(toolArgs.fallbackUrls) ? toolArgs.fallbackUrls : [])
                 .map((url) => safeWebUrl(url, true)).filter(Boolean);
             }
-            const res = await sendRpcRequest("tools/call", { name, arguments: toolArgs });
+            const res = await sendRpcRequest("tools/call", { name, arguments: toolArgs }, RPC_TIMEOUT_MS, lookup);
+            if (lookup && activeLookup !== lookup) return null;
+            if (lookup && triggerBtn.isConnected === false) return stopLookup();
             const sc = res?.structuredContent;
             if (res?.isError || sc?.error) {
               throw new Error(sc?.error?.message || (typeof sc?.error === "string" ? sc.error : null) || res?.content?.[0]?.text || "操作未成功");
             }
+            if (lookup) {
+              if (!sc?.subRun) throw new Error("未返回查询结果，请在历史中核对。");
+              const { key, label, seedId } = lookup;
+              if (document.activeElement === triggerBtn || document.activeElement === lookupStop) {
+                const box = document.activeElement.getBoundingClientRect();
+                lookup.follow = box.bottom > 0 && box.top < window.innerHeight;
+              }
+              if (key) state.inlineSubRuns.set(key, { bundle: sc.subRun, label, seedId });
+            }
             if (isPanelState(sc)) updatePanelData(sc);
-            if (pendingToolCount === 1) hideBanner();
+            if (!lookup && pendingToolCount === 1) hideBanner();
             return sc;
           } catch (err) {
-            reportActionError(err);
-            throw err;
+            if (!lookup) {
+              reportActionError(err);
+              throw err;
+            }
+            if (activeLookup === lookup) {
+              clearTimeout(lookup.timer);
+              lookupTime.textContent = "";
+              lookupStatus.classList.add("failed");
+              lookupStatus.classList.remove("hidden");
+              lookupText.textContent = /超时|timed? ?out/i.test(err.message)
+                ? "等待超时，请稍后在历史中查看结果。" : err.message || "查询失败，请稍后重试。";
+              lookupStop.textContent = "关闭";
+              lookupStop.title = "关闭提示";
+            }
+            return null;
           } finally {
-            pendingToolCount -= 1;
-            if (!disposed) setBusyState(pendingToolCount > 0);
+            if (!lookup) {
+              pendingToolCount -= 1;
+              if (!disposed) setBusyState(pendingToolCount > 0);
+            }
           }
         });
         toolQueue = result.catch(() => {});
-        return result;
+        // A stopped, still-queued lookup should release its trigger immediately.
+        return lookup ? Promise.race([result, new Promise(resolve => { lookup.release = resolve; })]) : result;
       }
 
       function safeWebUrl(raw, httpsOnly = false) {
@@ -3162,6 +3281,7 @@ SOFTWARE.
       let detailReturn = null;
 
       function openDetailView(kindLabel, title, bodyHtml, afterMount, identity = title) {
+        stopLookup();
         // Keep one return point for the list, even when following a reference inside a detail.
         const changed = !detailReturn || detailReturn.kind !== kindLabel || detailReturn.identity !== identity;
         if (!detailReturn) detailReturn = { origin: document.activeElement, scroll: window.scrollY };
@@ -3197,6 +3317,7 @@ SOFTWARE.
       }
 
       function closeDetailView() {
+        stopLookup();
         document.getElementById("detailViewContainer").classList.add("hidden");
         document.getElementById("mainViewContainer").classList.remove("hidden");
         if (detailReturn) {
@@ -3323,53 +3444,47 @@ SOFTWARE.
         return readIntegerInput(id, "返回条数", 10, 1, 20);
       }
 
-      async function triggerAuthorWorksLookup(authorObj, fallbackSeedId, preferredProvider = null, inlineTargetKey = null, triggerBtn = null) {
-        const oaId = authorObj?.identifiers?.openalex?.[0] || "";
-        const s2Id = authorObj?.identifiers?.semantic_scholar?.[0] || "";
-        const name = authorObj?.name || "";
+      const relatedLabels = { references: "参考文献", citations: "施引文献", recommendations: "相似文献" };
 
-        // Prefer OpenAlex when available or when no explicit provider is forced to avoid S2 anonymous rate limits
-        let provider = preferredProvider || (oaId ? "openalex" : s2Id ? "semantic-scholar" : "openalex");
-        let authorId = provider === "openalex" ? oaId : s2Id;
-
-        if (inlineTargetKey) {
-          const args = authorId
-            ? { provider, authorId, query: name || undefined, fromPaper: fallbackSeedId || undefined, limit: 10, preserveActiveRun: true }
-            : { provider, query: name, fromPaper: fallbackSeedId || undefined, limit: 10, preserveActiveRun: true };
-          const res = await callTool(
-            "search_author",
-            args,
-            `正在原位拉取学者 ${name} 的代表作（保持当前列表不跳转）...`,
-            triggerBtn
-          );
-          if (res?.subRun) {
-            state.inlineSubRuns.set(inlineTargetKey, {
-              bundle: res.subRun,
-              label: `学者「${name}」代表作`,
-              seedId: fallbackSeedId || ""
-            });
-            updatePanelData(res);
+      async function lookupWorks(btn, name, args, label, paper, render = null) {
+        const lookup = { label, title: paper?.title, key: paper?.paper_key, seedId: paper?.resolvable_seed_id || args.id || "" };
+        const scope = btn.closest(".tab-pane") || btn.closest("#detailBody");
+        const nested = btn.closest(".inline-subrun-drawer");
+        const sc = await callTool(name, { ...args, preserveActiveRun: true }, "", btn, lookup);
+        if (!sc || activeLookup !== lookup) return;
+        stopLookup();
+        if (render) {
+          render(sc.subRun, label);
+          if (lookup.follow) revealLookup(document.getElementById("drwInlineRelatedMount"));
+        } else if (!paper) {
+          startGraphPhysics(0.95);
+          showBanner(`已将 ${sc.subRun.papers?.length || 0} 篇文献加入图谱`, "success");
+        } else if (lookup.follow) {
+          const target = [...(scope?.querySelectorAll("[data-sub-parent]") || [])].find(el => el.dataset.subParent === lookup.key);
+          if (target && scope.id !== "detailBody") revealLookup(target);
+          else if (nested) {
+            inspectPaper(paper);
+            revealLookup(document.getElementById("drwInlineRelatedMount"));
           }
-          return res?.subRun || null;
         }
+      }
 
-        closeDetailView();
-        switchTab("results");
-        if (authorId) {
-          await callTool(
-            "search_author",
-            { provider, authorId, query: name || undefined, fromPaper: fallbackSeedId || undefined, limit: 10 },
-            `正在拉取学者 ${name} (${provider}:${authorId}) 的代表作...`,
-            triggerBtn
-          );
-        } else {
-          await callTool(
-            "search_author",
-            { provider, query: name, fromPaper: fallbackSeedId || undefined, limit: 10 },
-            `正在查找学者 ${name} 的作品...`,
-            triggerBtn
-          );
-        }
+      function lookupRelated(btn, paper, render) {
+        const id = paper?.resolvable_seed_id || btn.dataset.id;
+        const relation = btn.dataset.rel || "references";
+        if (id) return lookupWorks(btn, "explore_related", { id, relation, limit: paper ? 12 : 10 },
+          relatedLabels[relation] || "关联文献", paper, render);
+      }
+
+      function lookupAuthor(btn, paper, author, render) {
+        const ids = author?.identifiers;
+        const provider = btn.dataset.prov || (!ids?.openalex?.[0] && ids?.semantic_scholar?.[0] ? "semantic-scholar" : "openalex");
+        const authorId = provider === "openalex" ? ids?.openalex?.[0] : ids?.semantic_scholar?.[0];
+        const args = {
+          provider, authorId: authorId || undefined, query: author.name || undefined,
+          fromPaper: paper.resolvable_seed_id || undefined, limit: 10
+        };
+        return lookupWorks(btn, "search_author", args, `${author.name || "作者"} 的作品`, paper, render);
       }
 
       // =========================================================================
@@ -3636,6 +3751,10 @@ SOFTWARE.
         `;
 
         openDetailView("论文详情", paper.title || "Untitled Paper", html, (container) => {
+          // A response must not reopen a dismissed article or replace another one.
+          const mount = container.querySelector("#drwInlineRelatedMount");
+          const stillReading = () => detailReturn && mount === container.querySelector("#drwInlineRelatedMount");
+          const refreshDetail = (updated) => { if (stillReading()) inspectPaper(updated); };
           container.querySelectorAll(".ext-link-btn").forEach((btn) => {
             onAction(btn, "click", async () => openExternalUrl(btn.dataset.url));
           });
@@ -3668,7 +3787,7 @@ SOFTWARE.
                   res.lastDownload.pdfPath,
                   "打开 PDF"
                 );
-                inspectPaper(findUpdatedPaper(paper.paper_key, paper));
+                refreshDetail(findUpdatedPaper(paper.paper_key, paper));
               }
             });
           });
@@ -3694,7 +3813,7 @@ SOFTWARE.
             } else {
               showBanner(`easyScholar 未匹配到《${journalStr}》的等级记录`, "warn");
             }
-            inspectPaper(findUpdatedPaper(paper.paper_key, paper));
+            refreshDetail(findUpdatedPaper(paper.paper_key, paper));
           });
           onAction(container.querySelector("#drwTryDoiPdf"), "click", async (e) => {
             if (!doi) return;
@@ -3715,7 +3834,7 @@ SOFTWARE.
             );
             if (res?.lastDownload?.pdfPath) {
               showBanner(`PDF 已保存至：${res.lastDownload.pdfPath}`, "success", res.lastDownload.pdfPath, "打开 PDF");
-              inspectPaper(findUpdatedPaper(paper.paper_key, paper));
+              refreshDetail(findUpdatedPaper(paper.paper_key, paper));
             }
           });
           onAction(container.querySelector("#drwClaimBrowserPdf"), "click", async (e) => {
@@ -3740,7 +3859,7 @@ SOFTWARE.
                 res.lastDownload.pdfPath,
                 "打开 PDF"
               );
-              inspectPaper(findUpdatedPaper(paper.paper_key, { ...paper, local_pdf_path: res.lastDownload.pdfPath }));
+              refreshDetail(findUpdatedPaper(paper.paper_key, { ...paper, local_pdf_path: res.lastDownload.pdfPath }));
             }
           });
           onAction(container.querySelector("#drwDeepReadHandoff"), "click", async () => {
@@ -3787,7 +3906,7 @@ SOFTWARE.
           onAction(container.querySelector("#drwUndoZoteroItem"), "click", async (e) => {
             if (!zMatch?.itemKey) return;
             await executeUndoZoteroImport(zMatch.itemKey, paper.paper_key, e.currentTarget);
-            inspectPaper(findUpdatedPaper(paper.paper_key, paper));
+            refreshDetail(findUpdatedPaper(paper.paper_key, paper));
           });
           onAction(container.querySelector("#drwSaveToZotero"), "click", async (e) => {
             const colKey = getChosenZoteroCol();
@@ -3808,7 +3927,7 @@ SOFTWARE.
                 "打开",
                 zr.alreadyExists ? null : { itemKey: zr.itemKey, paperKey: paper.paper_key }
               );
-              inspectPaper(findUpdatedPaper(paper.paper_key, paper));
+              refreshDetail(findUpdatedPaper(paper.paper_key, paper));
             }
           });
           container.querySelectorAll("#drwEnrichAbstract, #drwEnrichAbstract2").forEach((btn) => {
@@ -3826,7 +3945,7 @@ SOFTWARE.
               } else {
                 showBanner("已更新题录（公开源暂未收录该文摘要文本）", "warn");
               }
-              inspectPaper(findUpdatedPaper(paper.paper_key, paper));
+              refreshDetail(findUpdatedPaper(paper.paper_key, paper));
             });
           });
           onAction(container.querySelector("#drwOpenLocalPdf"), "click", async () => {
@@ -3846,6 +3965,7 @@ SOFTWARE.
             if (paper.sciverse_saved_dir) await openLocalPathInSystem(paper.sciverse_saved_dir, "local");
           });
           const renderDetailSciverseResult = (res) => {
+            if (!stillReading()) return;
             const mountEl = container.querySelector("#drwInlineSciverseMount");
             if (!mountEl) return;
             const sc = res?.sciverseContent || res?.subRun?.run?.sciverse_content;
@@ -4048,35 +4168,16 @@ SOFTWARE.
               await callTool("manage_runs", { operation: "load", runId: subBundle.runId }, "正在切换为主结果视图...");
             });
           };
+          const previous = state.inlineSubRuns.get(paper.paper_key);
+          if (previous) renderDetailSubBundle(previous.bundle, previous.label);
           container.querySelectorAll(".anchor-author-btn").forEach((btn) => {
-            onAction(btn, "click", async () => {
-              const authorObj = (paper.authors || [])[Number(btn.dataset.idx)];
-              if (authorObj) {
-                const sub = await triggerAuthorWorksLookup(authorObj, seedId, btn.dataset.prov, paper.paper_key, btn);
-                if (sub) renderDetailSubBundle(sub, `学者「${authorObj.name}」代表作`);
-              }
+            onAction(btn, "click", () => {
+              const author = paper.authors?.[Number(btn.dataset.idx)];
+              if (author) return lookupAuthor(btn, paper, author, renderDetailSubBundle);
             });
           });
           container.querySelectorAll(".drw-rel-btn").forEach((btn) => {
-            onAction(btn, "click", async () => {
-              if (!seedId) return;
-              const rel = btn.dataset.rel;
-              const relNames = { references: "参考文献", citations: "施引文献", recommendations: "相似推荐论文" };
-              const res = await callTool(
-                "explore_related",
-                { id: seedId, relation: rel, limit: 12, preserveActiveRun: true },
-                `正在原位追踪《${(paper.title || "").slice(0, 26)}...》的${relNames[rel] || "关联文献"}...`,
-                btn
-              );
-              if (res?.subRun) {
-                state.inlineSubRuns.set(paper.paper_key, {
-                  bundle: res.subRun,
-                  label: `${relNames[rel] || "关联文献"}`,
-                  seedId
-                });
-                renderDetailSubBundle(res.subRun, `${relNames[rel] || "关联文献"}`);
-              }
-            });
+            onAction(btn, "click", () => lookupRelated(btn, paper, renderDetailSubBundle));
           });
           onAction(container.querySelector("#drwCopyDoiBtn"), "click", async () => {
             if (!doi) return;
@@ -4110,7 +4211,7 @@ SOFTWARE.
                   : "未在公开 OA 源与 Unpaywall 中检索到免费全文副本。",
               pdfCount > 0 ? "success" : "info"
             );
-            inspectPaper(updated);
+            refreshDetail(updated);
           });
           onAction(container.querySelector("#drwFetchEpmcAll"), "click", async (e) => {
             const saveDir = getChosenSaveDir();
@@ -4135,7 +4236,7 @@ SOFTWARE.
                 res.exportedSaveDir,
                 "打开文件夹"
               );
-              inspectPaper(findUpdatedPaper(paper.paper_key, { ...paper, epmc_saved_dir: `${res.exportedSaveDir}/supplementary` }));
+              refreshDetail(findUpdatedPaper(paper.paper_key, { ...paper, epmc_saved_dir: `${res.exportedSaveDir}/supplementary` }));
             } else {
               showBanner(
                 "Europe PMC 暂未收录该论文的独立 SI 补充材料压缩包（仅开放获取 PMC 归档文章提供直下 SI），请点击上方「DOI / 原文」在出版商页面下载。",
@@ -4150,7 +4251,7 @@ SOFTWARE.
               paperKey: paper.paper_key
             });
             showBanner(paper.in_basket ? "已从收藏篮移出" : "已加入收藏篮！", "success");
-            inspectPaper(findUpdatedPaper(paper.paper_key, paper));
+            refreshDetail(findUpdatedPaper(paper.paper_key, paper));
           });
           onAction(container.querySelector("#drwSendPaperChat"), "click", async () => {
             const prompt = `请帮我深入分析这篇候选文献（根据需要可结合 sanmu-paper-reader 或核对全文/SI）：\n- 标题：${paper.title}\n- 年份：${paper.year}\n- 标识符：${JSON.stringify(paper.identifiers)}\n- 本地PDF路径：${paper.local_pdf_path || "未下载"}\n- 摘要：${paper.abstract || "无"}`;
@@ -4917,40 +5018,15 @@ SOFTWARE.
             const p = paperMap.get(chip.dataset.paperKey);
             const authorObj = p?.authors?.[Number(chip.dataset.authorIdx)];
             if (authorObj && p) {
-              await triggerAuthorWorksLookup(authorObj, p.resolvable_seed_id || "", null, p.paper_key, chip);
+              await lookupAuthor(chip, p, authorObj);
             }
           });
         });
         container.querySelectorAll(".rel-quick-btn").forEach((btn) => {
-          onAction(btn, "click", async () => {
-            const seedId = btn.dataset.id;
-            const parentKey = btn.dataset.paperKey;
-            const rel = btn.dataset.rel || "references";
-            if (!seedId) return;
-            const p = paperMap.get(parentKey);
-            const relNames = {
-              references: "参考文献 (向前溯源)",
-              citations: "施引文献 (最新跟进)",
-              recommendations: "相似推荐文献"
-            };
-            const res = await callTool(
-              "explore_related",
-              { id: seedId, relation: rel, limit: 12, preserveActiveRun: Boolean(parentKey) },
-              `正在原位加载《${(p?.title || seedId).slice(0, 26)}...》的${relNames[rel] || "关联文献"}（当前列表保持不变）...`,
-              btn
-            );
-            if (parentKey && res?.subRun) {
-              state.inlineSubRuns.set(parentKey, {
-                bundle: res.subRun,
-                label: `${relNames[rel] || "关联文献"} · 《${(p?.title || seedId).slice(0, 42)}》`,
-                seedId
-              });
-              updatePanelData(res);
-              showBanner(
-                `已在该卡片下方展开 ${res.subRun.papers?.length || 0} 篇${relNames[rel] || "关联文献"}（未离开当前列表，且已同步至关系图谱）`,
-                "success"
-              );
-            }
+          onAction(btn, "click", (e) => {
+            e.stopPropagation();
+            const paper = paperMap.get(btn.dataset.paperKey);
+            if (paper) return lookupRelated(btn, paper);
           });
         });
         container.querySelectorAll(".sub-close-drawer-btn").forEach((btn) => {
@@ -4982,34 +5058,14 @@ SOFTWARE.
             e.stopPropagation();
             const parentKey = btn.dataset.parentKey;
             const prov = btn.dataset.prov || "openalex";
-            const res =
-              prov === "google-scholar"
-                ? await callTool(
-                    "search_ai4scholar",
-                    { mode: "gs-author", id: btn.dataset.id, limit: 10, preserveActiveRun: true },
-                    `正在拉取 Google Scholar 学者 ${btn.dataset.name || btn.dataset.id} 的代表作...`,
-                    btn
-                  )
-                : await callTool(
-                    "search_author",
-                    {
-                      provider: prov,
-                      authorId: btn.dataset.id,
-                      query: btn.dataset.name || undefined,
-                      limit: 10,
-                      preserveActiveRun: true
-                    },
-                    `正在拉取学者 ${btn.dataset.name || btn.dataset.id} 的代表作...`,
-                    btn
-                  );
-            if (parentKey && res?.subRun) {
-              state.inlineSubRuns.set(parentKey, {
-                bundle: res.subRun,
-                label: `学者「${btn.dataset.name || btn.dataset.id}」代表作`,
-                seedId: ""
-              });
-              updatePanelData(res);
-            }
+            const paper = paperMap.get(parentKey);
+            if (!paper) return;
+            const google = prov === "google-scholar";
+            const args = google
+              ? { mode: "gs-author", id: btn.dataset.id, limit: 10 }
+              : { provider: prov, authorId: btn.dataset.id, query: btn.dataset.name || undefined, limit: 10 };
+            await lookupWorks(btn, google ? "search_ai4scholar" : "search_author", args,
+              `${btn.dataset.name || btn.dataset.id} 的作品`, paper);
           });
         });
         container.querySelectorAll(".basket-toggle-btn").forEach((btn) => {
@@ -6973,6 +7029,7 @@ SOFTWARE.
       });
       window.addEventListener("pagehide", () => {
         disposed = true;
+        stopLookup();
         clearTimeout(bannerTimer);
         ro?.disconnect();
         stopGraphPhysics();
@@ -7360,18 +7417,7 @@ SOFTWARE.
         });
         bindPaperListEvents(selCardEl.querySelector("#graphNodeCardMount"), [p]);
         selCardEl.querySelectorAll(".graph-expand-btn").forEach((btn) => {
-          onAction(btn, "click", async () => {
-            const res = await callTool(
-              "explore_related",
-              { id: btn.dataset.id, relation: btn.dataset.rel, limit: 10, preserveActiveRun: true },
-              `正在以《${(p.title || "").slice(0, 28)}...》为中心扩展引文星系图谱...`,
-              btn
-            );
-            if (res?.subRun) {
-              startGraphPhysics(0.95);
-              showBanner(`已将 ${res.subRun.papers?.length || 0} 篇关联文献动态融入当前关系图谱！`, "success");
-            }
-          });
+          onAction(btn, "click", () => lookupRelated(btn));
         });
       }
 
@@ -8502,6 +8548,7 @@ SOFTWARE.
         captureDraftAndFocusState();
         const isFirstLoad = !state.panelData;
         if (state.panelData?.activeRun?.runId !== data.activeRun?.runId) {
+          stopLookup();
           state.expandAllAbstracts = false;
           state.expandedAbstracts.clear();
           state.collapsedAbstracts.clear();
