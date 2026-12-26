@@ -5,6 +5,7 @@ import argparse
 from fnmatch import fnmatchcase
 import gzip
 import hashlib
+import importlib.util
 import io
 import json
 from pathlib import Path, PurePosixPath
@@ -295,9 +296,28 @@ def version_changes(root, version, markers):
     return changes
 
 
+def _load_assembler():
+    path = Path(__file__).resolve().with_name("assemble.py")
+    spec = importlib.util.spec_from_file_location("distribution_assemble", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_ASSEMBLER = _load_assembler()
+
+
+def sync_bundles(root=ROOT, *, check=False):
+    """Assemble modular sources under src/ into single-file targets, or reject drift."""
+    return _ASSEMBLER.sync_bundles(root, check=check)
+
+
 def sync_versions(root=ROOT):
     release = read_json(root / "distribution/manifest.json")
     markers = dict(RUNTIME_MARKERS)
+    contracts = root / "src/shared/contracts.mjs"
+    if contracts.is_file():
+        markers["src/shared/contracts.mjs"] = (r'export const SANMU_VERSION = "', 1)
     if "workbuddyVersion" in release:
         markers["distribution/manifest.json"] = (r'"workbuddyVersion"\s*:\s*"', 1)
     manifests = [*HOST_MANIFESTS, *(f"{ZCODE_SHELL_DIR}/{name}" for name in SHELL_MANIFESTS)]
@@ -309,7 +329,9 @@ def sync_versions(root=ROOT):
     changes = version_changes(root, release["version"], markers)
     for path, data in changes.items():
         (root / path).write_bytes(data)
-    return [*changes, *(f"{ZCODE_SHELL_DIR}/{path}" for path in sync_shell(root))]
+    bundled = sync_bundles(root)
+    mirrored = [f"{ZCODE_SHELL_DIR}/{path}" for path in sync_shell(root)]
+    return list(dict.fromkeys([*changes, *bundled, *mirrored]))
 
 
 def shell_client(data):
@@ -518,6 +540,7 @@ def validate(root=ROOT):
     if stale:
         raise ValueError(f"Runtime version differs from release manifest: {', '.join(stale)}. Run sync-versions")
     sync_shell(root, check=True)
+    sync_bundles(root, check=True)
     budget = release.get("packageBudget", {"maxFiles": 200, "maxBytes": 5 * 1024 * 1024})
     for key in ("maxFiles", "maxBytes"):
         if type(budget.get(key)) is not int or budget[key] <= 0:
@@ -662,7 +685,7 @@ def build(output, root=ROOT, *, flat=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("check", "build", "sync-shell", "sync-versions"))
+    parser.add_argument("command", choices=("check", "build", "sync-bundles", "sync-shell", "sync-versions"))
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     parser.add_argument("--flat", action="store_true", help="Build only GitHub Release files with flat checksums")
     args = parser.parse_args()
@@ -671,6 +694,11 @@ def main():
     if args.command == "sync-versions":
         for path in sync_versions():
             print(f"Updated {path}")
+    elif args.command == "sync-bundles":
+        for path in sync_bundles():
+            print(f"Assembled {path}")
+        for path in sync_shell():
+            print(f"Updated {ZCODE_SHELL_DIR}/{path}")
     elif args.command == "sync-shell":
         for path in sync_shell():
             print(f"Updated {ZCODE_SHELL_DIR}/{path}")

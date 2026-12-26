@@ -686,6 +686,33 @@ class DistributionTests(unittest.TestCase):
         for token in ("copyTextToSystemClipboard", 'name: "copy_clipboard"', "integratedRunIds"):
             self.assertIn(token, server_text)
 
+    def test_modular_bundle_assembly_detects_drift_cycles_and_stays_out_of_archives(self):
+        _, selected = build.validate()
+        self.assertFalse(any(path.startswith("src/") for path in selected))
+        self.assertEqual(build.sync_bundles(check=True), [])
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.fixture(root)
+            shutil.copytree(build.ROOT / "src", root / "src")
+            subprocess.run(["git", "-C", str(root), "add", "src"], check=True)
+            build.validate(root)
+            # Mutating a source module without re-syncing must fail validate().
+            contracts = root / "src/shared/contracts.mjs"
+            original = contracts.read_text(encoding="utf-8")
+            contracts.write_text(original + "\n// drift probe\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "sync-bundles"):
+                build.validate(root)
+            self.assertIn("scripts/mcp-server.mjs", build.sync_bundles(root))
+            build.sync_shell(root)
+            build.validate(root)
+            # Circular dependencies in src/mcp/ must be rejected deterministically.
+            (root / "src/mcp/cycle_a.mjs").write_text('import { b } from "./cycle_b.mjs";\nexport const a = b;\n', encoding="utf-8")
+            (root / "src/mcp/cycle_b.mjs").write_text('import { a } from "./cycle_a.mjs";\nexport const b = a;\n', encoding="utf-8")
+            entry = root / "src/mcp/index.mjs"
+            entry.write_text('import { a } from "./cycle_a.mjs";\n' + entry.read_text(encoding="utf-8"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Circular ESM dependency"):
+                build.sync_bundles(root)
+
 
 if __name__ == "__main__":
     unittest.main()
