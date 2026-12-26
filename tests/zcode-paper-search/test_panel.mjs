@@ -1308,3 +1308,65 @@ test('leaving while an inline action is queued prevents dispatch and does not re
   assert.equal(p.pendingRpc.size, 0);
   assert.equal(p.timers.size, 0);
 });
+
+test('search paths retain real sibling branches, distinguish them from visits and prune removed runs', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const seed = paper('seed');
+  const start = { runId: 'topic', action: 'search', humanTitle: '检索：「Photocatalysis」', paperCount: 1 };
+  const unknown = { runId: 'legacy', action: 'author', humanTitle: '学者：Existing work' };
+  const root = { runId: start.runId, papers: [seed], run: { humanSummary: {title: start.humanTitle} } };
+  const state = { ...emptyState(), activeRun: root, recentRuns: [start, unknown], runNavHistory: [unknown, start] };
+  const node = id => p.document.querySelector(`.run-path-item[data-run-id="${id}"]`);
+  const parent = id => node(id).parentElement.parentElement.parentElement.querySelector('.run-path-item')?.dataset.runId;
+  p.updatePanelData(state);
+  p.inspectPaper(seed);
+  for (const rel of ['references', 'citations']) {
+    p.document.querySelector(`.drw-rel-btn[data-rel="${rel}"]`).click();
+    await flush();
+    assert.equal(tools(p).at(-1).params.arguments.relation, rel);
+    const subRun = {runId: rel, papers: [paper(rel)]};
+    state.recentRuns.push({runId: rel, action: 'related', humanTitle: rel, paperCount: 1});
+    answer(p, { ...state, subRun });
+    await flush();
+    assert.equal(parent(rel), 'topic');
+  }
+  p.closeDetailView();
+  await click(p, 'btnRunPath');
+  assert.equal(p.document.querySelectorAll('.run-path-item').length, 4);
+  assert.equal(node('legacy').parentElement.parentElement.id, 'runPathList');
+  assert.equal(node('topic').getAttribute('aria-current'), 'page');
+  const before = tools(p).length;
+  node('citations').click();
+  node('references').click();
+  await flush();
+  assert.equal(tools(p).length, before + 1);
+  assert.deepEqual({ ...tools(p).at(-1).params.arguments }, { operation: 'load', runId: 'citations' });
+  const loaded = { ...state, activeRun: { runId: 'citations', papers: [paper('citations')] } };
+  answer(p, loaded);
+  await flush();
+  assert.equal(p.document.getElementById('btnRunPath').getAttribute('aria-expanded'), 'false');
+  assert.equal(node('citations').getAttribute('aria-current'), 'page');
+  assert.equal(parent('references'), 'topic');
+  assert.equal(p.document.querySelectorAll('.run-path-item').length, 4);
+  p.updatePanelData({ ...loaded, recentRuns: [unknown, loaded.activeRun], runNavHistory: [unknown, loaded.activeRun] });
+  assert.equal(node('references'), null);
+  assert.equal(node('topic'), null);
+  assert.equal(node('citations').parentElement.parentElement.id, 'runPathList');
+  assert.equal(p.document.getElementById('btnNavBackRun').disabled, true);
+  p.updatePanelData(emptyState());
+  assert.equal(p.state.runOrigins.size, 0);
+  assert.equal(p.document.querySelectorAll('.run-path-item').length, 0);
+});
+
+test('search path titles escape external text, avoid exposing paths and keep long queries readable', () => {
+  const p = makePanel();
+  const title = '<span>Research</span> ' + 'unbroken'.repeat(40);
+  const prev = { runId: 'private', humanTitle: 'PDF C:\\Users\\Research\\article.pdf' };
+  p.updatePanelData({ ...emptyState(), activeRun: { runId: 'long', run: { humanSummary: {title} } },
+    runNavHistory: [prev], recentRuns: [prev] });
+  const nav = p.document.getElementById('runSessionNavBar');
+  assert.ok(nav.querySelector('#btnRunPath').textContent.includes(title));
+  assert.ok(!nav.innerHTML.includes('<span>Research</span>'));
+  assert.ok(!nav.innerHTML.includes('article.pdf'));
+});
