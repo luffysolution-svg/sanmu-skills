@@ -94,7 +94,9 @@ function runtimeEnvironment(env, paths, venv = false) {
     delete result.PYTHONHOME;
     delete result.PYTHONPATH;
     for (const name of Object.keys(result)) if (name.toUpperCase() === "PATH") delete result[name];
-    result.PATH = [dirname(managedPython(paths)), pathValue(env)].filter(Boolean).join(delimiter);
+    const bin = dirname(managedPython(paths));
+    const inherited = pathValue(env) ? pathValue(env).split(delimiter) : [];
+    result.PATH = [bin, ...inherited.filter(entry => entry !== bin)].join(delimiter);
     result.VIRTUAL_ENV = paths.pythonDir;
   }
   return result;

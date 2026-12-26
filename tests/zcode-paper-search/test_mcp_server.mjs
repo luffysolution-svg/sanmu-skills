@@ -79,6 +79,79 @@ const expectError = (result, pattern) => {
 };
 after(() => { globalThis.fetch = originalFetch; rmSync(root, { recursive: true, force: true }); });
 
+// Each invocation uses the real MCP and Python command paths. The builder only
+// records its inputs and exits before assembling or writing a user document.
+function documentFixture(t, name) {
+  const base = join(root, name);
+  const scripts = join(base, "plugin/scripts");
+  const store = join(base, "data");
+  const bin = join(store, "python", process.platform === "win32" ? "Scripts" : "bin");
+  mkdirSync(bin, { recursive: true });
+  mkdirSync(scripts, { recursive: true });
+  const server = join(scripts, "mcp-server.mjs");
+  copyFileSync(serverPath, server);
+  copyFileSync(join(here, "mcp-python-fixture.py"), join(scripts, "paper_search.py"));
+  // Use the real managed-environment constructor. Only installation and interpreter
+  // discovery are replaced, so the fixture works offline without creating a venv.
+  writeFileSync(join(bin, process.platform === "win32" ? "python.exe" : "python"), "");
+  const python = execFileSync("python", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
+  const runtime = new URL("../../scripts/runtime.mjs", import.meta.url).href;
+  writeFileSync(join(scripts, "runtime.mjs"), `
+    import { resolvePythonRuntime as probe } from ${JSON.stringify(runtime)};
+    export function resolvePythonRuntime(options) {
+      return { ...probe({ ...options, probe: () => ({ status: 0, stdout: "3.12.0" }) }), cmd: ${JSON.stringify(python)} };
+    }
+    export const ensureRuntime = resolvePythonRuntime;
+  `);
+  const hostModules = join(base, "host-modules");
+  const client = startMcpServer(server, { cwd: workspace, env: {
+    SANMU_PLUGIN_ROOT: dirname(scripts), SANMU_SKILLS_ROOT: join(base, "skills"), SANMU_DATA_DIR: store,
+    SANMU_HOST: "codex", SANMU_WORKSPACE_ROOT: "", SANMU_PANEL_WORKER: "1", SANMU_PYTHON: "",
+    NODE_PATH: hostModules, SANMU_DISABLE_SCIVERSE_CRED_FILE: "1", USER_CONFIG_ZOTERO_URL: "http://127.0.0.1:1"
+  } });
+  t.after(() => client.close());
+  function project(label) {
+    const cwd = join(base, label);
+    const tools = join(cwd, ".agents/skills/sanmu-doc2md/scripts");
+    const modules = join(tools, "node_modules");
+    mkdirSync(join(modules, "katex"), { recursive: true });
+    mkdirSync(join(cwd, "raw"), { recursive: true });
+    json(join(modules, "katex/package.json"), {});
+    const recorder = `
+import json, os, sys
+from pathlib import Path
+paths = os.environ["PATH"].split(os.pathsep)
+out = {"args": sys.argv[1:], "workspace": os.environ.get("SANMU_WORKSPACE_ROOT"),
+       "modules": os.environ["NODE_PATH"].split(os.pathsep), "binCount": paths.count(${JSON.stringify(bin)})}
+Path(__file__).with_name("received.json").write_text(json.dumps(out), encoding="utf-8")
+sys.exit("fixture captured")
+`;
+    for (const script of ["build_markdown.py", "build_research_document.py"]) writeFileSync(join(tools, script), recorder);
+    const request = async (name, args) => (await client.request("tools/call", { name, arguments: args,
+      _meta: { "codex/sandbox-state": { sandboxCwd: cwd } } })).result;
+    const received = () => JSON.parse(readFileSync(join(tools, "received.json"), "utf8"));
+    return { cwd, modules, request, received };
+  }
+  return { project, store, hostModules };
+}
+
+test("document workers rebuild PATH and NODE_PATH per Codex request", async t => {
+  const { project, store, hostModules } = documentFixture(t, "environment");
+  const a = project("project A");
+  const b = project("project B");
+  const calls = [];
+  for (const entry of [a, b, b, b]) {
+    const result = await entry.request("run_doc2md", { mode: "slides", ocrEngine: "existing_raw", existingRawDir: "raw" });
+    expectError(result, /fixture captured/);
+    calls.push(entry.received());
+  }
+  assert.deepEqual(calls.map(call => call.binCount), [1, 1, 1, 1]);
+  for (const [index, entry] of [a, b, b, b].entries()) {
+    assert.equal(calls[index].workspace, entry.cwd);
+    assert.deepEqual(calls[index].modules, [entry.modules, join(store, "doc2md-node/node_modules"), hostModules]);
+  }
+});
+
 test("MCP offline regressions", async (t) => {
   await t.test("stdio survives null/malformed requests and negotiates a supported protocol", async () => {
     reset();

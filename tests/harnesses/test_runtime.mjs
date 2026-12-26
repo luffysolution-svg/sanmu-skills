@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { resolveRuntimePaths, resolveConfigEnvironment, resolvePythonRuntime, ensureRuntime, runProcess } from "../../scripts/runtime.mjs";
@@ -33,6 +33,20 @@ test("an explicitly invalid interpreter cannot fall back to the system Python", 
   const runtime = resolvePythonRuntime({ dataDir: dir, env: { ...process.env, SANMU_PYTHON: join(dir, "missing python.exe") } });
   assert.equal(runtime.supported, false);
   assert.match(runtime.error, /SANMU_PYTHON/);
+});
+
+test("managed interpreter environment is idempotent without caching caller-specific paths", t => {
+  const dir = temp(t);
+  const bin = join(dir, "python", process.platform === "win32" ? "Scripts" : "bin");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, process.platform === "win32" ? "python.exe" : "python"), "");
+  const probe = () => ({ status: 0, stdout: "3.12.0" });
+  const env = { PATH: join(dir, "host-bin"), NODE_PATH: join(dir, "host-modules") };
+  const first = resolvePythonRuntime({ env, dataDir: dir, probe });
+  const second = resolvePythonRuntime({ env: first.env, dataDir: dir, probe });
+  assert.equal(first.managed, true);
+  assert.deepEqual(second.env.PATH.split(delimiter), [bin, env.PATH]);
+  assert.equal(second.env.NODE_PATH, first.env.NODE_PATH);
 });
 
 test("automatic setup can be disabled without writing a runtime", async t => {

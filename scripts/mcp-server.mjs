@@ -70,7 +70,6 @@ function workspaceRoot() {
 
 const runtimePath = join(PLUGIN_ROOT, "scripts", "runtime.mjs");
 const sharedRuntime = existsSync(runtimePath) ? await import(pathToFileURL(runtimePath).href) : null;
-let preparedRuntime = null;
 const zoteroToolsPath = join(PLUGIN_ROOT, "scripts", "zotero-tools.mjs");
 const zoteroTools = existsSync(zoteroToolsPath) ? await import(pathToFileURL(zoteroToolsPath).href) : null;
 
@@ -107,12 +106,16 @@ async function ensureBrowserPanel() {
   return browserPanel;
 }
 
+function runtimeOptions() {
+  return { root: PLUGIN_ROOT, dataDir: PLUGIN_DATA, env: { ...process.env, SANMU_WORKSPACE_ROOT: workspaceRoot() } };
+}
+
 async function prepareDocumentRuntime() {
   if (!sharedRuntime) return;
-  preparedRuntime = await sharedRuntime.ensureRuntime({ root: PLUGIN_ROOT, dataDir: PLUGIN_DATA, env: getEffectiveConfig().childEnv });
-  cachedPythonRuntime = null;
+  // Setup starts from the original host environment, never from a previous worker.
   const scope = requestScope.getStore();
-  if (scope) delete scope.katexInfo;
+  scope.runtime = await sharedRuntime.ensureRuntime(runtimeOptions());
+  delete scope.katexInfo;
 }
 
 mkdirSync(RUNS_DIR, { recursive: true });
@@ -192,8 +195,7 @@ const STAGE_LABELS = {
 let cachedPythonRuntime = null;
 
 function resolvePythonRuntime() {
-  if (preparedRuntime) return preparedRuntime;
-  if (sharedRuntime) return sharedRuntime.resolvePythonRuntime({ env: process.env, dataDir: PLUGIN_DATA });
+  if (sharedRuntime) return requestScope.getStore()?.runtime ?? sharedRuntime.resolvePythonRuntime(runtimeOptions());
   if (cachedPythonRuntime) return cachedPythonRuntime;
   const candidates =
     process.platform === "win32"
@@ -874,17 +876,16 @@ function getEffectiveConfig() {
   const katexInfo = resolveKatexNodeModules(doc2mdScriptsDir);
 
   const childEnv = {
-    ...process.env,
-    ...Object.fromEntries(Object.entries(preparedRuntime?.env || {}).filter(([key]) => ["PATH", "VIRTUAL_ENV", "NODE_PATH", "PYTHONNOUSERSITE"].includes(key))),
+    ...(requestScope.getStore()?.runtime?.env ?? process.env),
+    SANMU_WORKSPACE_ROOT: workspaceRoot(),
     PYTHONIOENCODING: "utf-8",
     PYTHONUTF8: "1",
     PYTHONDONTWRITEBYTECODE: "1",
     EASYSCHOLAR_CACHE_PATH
   };
   if (katexInfo.nodeModulesDir) {
-    childEnv.NODE_PATH = childEnv.NODE_PATH
-      ? `${katexInfo.nodeModulesDir}${pathDelimiter}${childEnv.NODE_PATH}`
-      : katexInfo.nodeModulesDir;
+    const inherited = (childEnv.NODE_PATH || "").split(pathDelimiter).filter(Boolean);
+    childEnv.NODE_PATH = [...new Set([katexInfo.nodeModulesDir, ...inherited])].join(pathDelimiter);
   }
   const channels = applyChannelConfig(cfg, childEnv);
   const pyRt = resolvePythonRuntime();
