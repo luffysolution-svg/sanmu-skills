@@ -549,6 +549,35 @@ test("MCP offline regressions", async (t) => {
     assert.equal(readFileSync(join(dir, "papers.json"), "utf8"), original);
   });
 
+  await t.test("rank writeback rejects stale hashes, sizes, duplicates and valid concurrent edits", async () => {
+    reset();
+    const dir = makeRun();
+    const target = join(dir, "papers.json");
+    const manifest = join(dir, "manifest.json");
+    const entry = () => {
+      const bytes = readFileSync(target);
+      return { path: "papers.json", sha256: createHash("sha256").update(bytes).digest("hex"), size: bytes.length };
+    };
+    for (const entries of [[{ ...entry(), sha256: "0".repeat(64) }], [{ ...entry(), size: 1 }], [entry(), entry()]]) {
+      json(manifest, { algorithm: "sha256", files: entries });
+      const before = [target, manifest].map(file => readFileSync(file));
+      expectError(await call("lookup_venue_rank", { runId: "fixture-run" }), /哈希清单/);
+      assert.deepEqual([target, manifest].map(file => readFileSync(file)), before);
+    }
+
+    json(manifest, { algorithm: "sha256", files: [entry()] });
+    const pending = call("lookup_venue_rank", { runId: "fixture-run", venues: ["wait-after-read"] });
+    const ready = join(dir, "rank-read");
+    for (let n = 0; n < 250 && !existsSync(ready); n++) await new Promise(resolve => setTimeout(resolve, 20));
+    assert.ok(existsSync(ready), "rank fixture did not observe the original input");
+    json(target, [paper("newer")]);
+    json(manifest, { algorithm: "sha256", files: [entry()] });
+    const newer = [target, manifest].map(file => readFileSync(file));
+    writeFileSync(join(dir, "rank-release"), "");
+    expectError(await pending, /原批次/);
+    assert.deepEqual([target, manifest].map(file => readFileSync(file)), newer);
+  });
+
   await t.test("concurrent operations preserve baskets and evidence across awaited Python/network work", async () => {
     reset();
     const results = await Promise.all([

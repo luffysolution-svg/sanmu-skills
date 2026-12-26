@@ -327,7 +327,7 @@ function withFileLockSync(targetFilePath, fn, timeoutMs = 5000) {
   try {
     return fn();
   } finally {
-    fileLockDepth.set(targetFilePath, 0);
+    fileLockDepth.delete(targetFilePath);
     try {
       rmSync(lockPath, { force: true });
     } catch {}
@@ -1004,25 +1004,40 @@ async function runSearchBundle(args, outDir, fallback, { ranks = false, timeoutM
   return run;
 }
 
-// Older export bundles may have no manifest. In-place rank enrichment must
-// verify the target entry before changing an existing user's papers.json.
-function replaceRunFile(outDir, name, data, { requireManifest = false } = {}) {
+function runFileEntry(manifest, name) {
+  if (manifest?.algorithm !== "sha256" || !Array.isArray(manifest.files)) return null;
+  const entries = manifest.files.filter(file => file?.path === name);
+  return entries.length === 1 ? entries[0] : null;
+}
+
+function verifiedRunHash(path, entry) {
+  const bytes = existsSync(path) && readFileSync(path);
+  if (!entry || !bytes || entry.size !== bytes.length ||
+      entry.sha256 !== createHash("sha256").update(bytes).digest("hex")) {
+    throw new Error(`原批次 ${basename(path)} 与哈希清单不符或清单缺失，已保留原批次。`);
+  }
+  return entry.sha256;
+}
+
+// Fresh export bundles may predate manifests. Existing rank targets must
+// match both the source read before the network call and the current manifest.
+function replaceRunFile(outDir, name, data, expectedHash) {
   const path = join(outDir, name);
   const manifestPath = join(outDir, "manifest.json");
-  const manifest = readJsonSafe(manifestPath, null);
-  const entry = manifest?.algorithm === "sha256" && Array.isArray(manifest.files)
-    ? manifest.files.find((item) => item?.path === name)
-    : null;
-  if (!entry && requireManifest) {
-    throw new Error(`原批次缺少有效的 ${name} 哈希清单，已保留原批次。`);
-  }
-  writeJsonSafe(path, data);
-  if (entry) {
-    const bytes = readFileSync(path);
-    entry.sha256 = createHash("sha256").update(bytes).digest("hex");
-    entry.size = bytes.length;
-    writeJsonSafe(manifestPath, manifest);
-  }
+  withFileLockSync(manifestPath, () => {
+    const manifest = readJsonSafe(manifestPath, null);
+    const entry = runFileEntry(manifest, name);
+    if (expectedHash !== undefined && verifiedRunHash(path, entry) !== expectedHash) {
+      throw new Error("查询期间原批次已更新，未覆盖新数据，请重新查询。");
+    }
+    writeJsonSafe(path, data);
+    if (entry) {
+      const bytes = readFileSync(path);
+      entry.sha256 = createHash("sha256").update(bytes).digest("hex");
+      entry.size = bytes.length;
+      writeJsonSafe(manifestPath, manifest);
+    }
+  });
 }
 
 function makeRunId(prefix) {
@@ -7199,8 +7214,16 @@ const TOOLS = [
       const runId = makeRunId("rank");
       const outDir = join(RUNS_DIR, runId);
       const args = ["rank", ...venuesList.slice(0, 20)];
+      let sourceHash = null;
       if (targetRun) {
-        args.push("--run", resolveRunDir(targetRun));
+        const dir = resolveRunDir(targetRun);
+        const path = join(dir, "papers.json");
+        // A venues-only lookup with no papers has no writeback target.
+        if (readJsonSafe(path, [])?.length) {
+          const manifest = readJsonSafe(join(dir, "manifest.json"), null);
+          sourceHash = verifiedRunHash(path, runFileEntry(manifest, "papers.json"));
+        }
+        args.push("--run", dir);
       }
       args.push("--out", outDir);
       await runSearchBundle(args, outDir, "easyScholar rank lookup failed", { timeoutMs: 90000 });
@@ -7208,9 +7231,8 @@ const TOOLS = [
       // If targetRun was enriched, also update its papers.json in place so activeRun reflects the new venue_rank immediately
       if (targetRun) {
         const enrichedPapers = readJsonSafe(join(outDir, "papers.json"), []);
-        const origDir = resolveRunDir(targetRun);
-        if (Array.isArray(enrichedPapers) && enrichedPapers.length > 0 && existsSync(join(origDir, "papers.json"))) {
-          replaceRunFile(origDir, "papers.json", enrichedPapers, { requireManifest: true });
+        if (Array.isArray(enrichedPapers) && enrichedPapers.length > 0) {
+          replaceRunFile(resolveRunDir(targetRun), "papers.json", enrichedPapers, sourceHash);
         }
       }
       const preserve = input?.preserveActiveRun !== undefined ? Boolean(input.preserveActiveRun) : Boolean(targetRun);

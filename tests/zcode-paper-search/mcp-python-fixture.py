@@ -48,6 +48,15 @@ write(out / "run.json", run)
 papers = [] if status == "failed" else [paper]
 if mode == "rank" and option("--run"):
     papers = json.loads((Path(option("--run")) / "papers.json").read_text(encoding="utf-8"))
+    if "wait-after-read" in args:
+        source = Path(option("--run"))
+        (source / "rank-read").touch()
+        for _ in range(500):
+            if (source / "rank-release").exists():
+                break
+            time.sleep(0.02)
+        else:
+            raise RuntimeError("rank fixture timed out")
     for item in papers:
         item["venue_rank"] = {"if": 20, "badges": ["IF 20"]}
     write(out / "results.json", [])
