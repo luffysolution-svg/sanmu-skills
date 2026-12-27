@@ -29,12 +29,10 @@ def main():
         subprocess.run([str(python), "-c", "import fitz,sys; d=fitz.open(); p=d.new_page(); p.insert_text((72,72),'Portable research fixture. Formula x squared.'); d.save(sys.argv[1])", str(fixture)], check=True)
         env = dict(os.environ, SANMU_PLUGIN_ROOT=str(package), SANMU_DATA_DIR=str(args.runtime), SANMU_WORKSPACE_ROOT=str(workspace),
                    SANMU_PANEL_WORKER="1", SANMU_NO_AUTO_SETUP="1", SANMU_TEST_NO_BROWSER="1")
-        manifest = json.loads((package / ".zcode-plugin/plugin.json").read_text(encoding="utf-8"))
-        surface, = manifest["ui"]["surfaces"]
-        server = manifest["mcpServers"][surface["server"]]
-        env.update(ZCODE_PROJECT_DIR=str(workspace), ZCODE_WORKSPACE_ROOT=str(workspace),
-                   ZCODE_PLUGIN_DATA=str(sandbox / "plugin-data"), SANMU_HOST="zcode")
-        command = [server["command"], *(arg.replace("${CLAUDE_PLUGIN_ROOT}", str(package)) for arg in server["args"])]
+        manifest = json.loads((package / "mcp.json").read_text(encoding="utf-8"))
+        server = manifest["mcpServers"]["sanmu"]
+        env.update({key: value.replace("${PLUGIN_ROOT}", str(package)) for key, value in server["env"].items()})
+        command = [server["command"], *(arg.replace("${PLUGIN_ROOT}", str(package)) for arg in server["args"])]
         process = subprocess.Popen(command, cwd=workspace, env=env,
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
         responses = queue.Queue()
@@ -62,7 +60,7 @@ def main():
             rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "artifact-smoke", "version": "1"}})
             tools = rpc("tools/list", {})["tools"]
             assert len(tools) == 24
-            resource = rpc("resources/read", {"uri": surface["resourceUri"]})["contents"][0]
+            resource = rpc("resources/read", {"uri": "ui://sanmu-paper-search/panel.html"})["contents"][0]
             assert resource["text"] == (package / "assets/panel.html").read_bytes().decode("utf-8")
             call("open_panel", {})
             doctor = call("manage_doc2md", {"action": "doctor"})
@@ -78,7 +76,7 @@ def main():
                                     cwd=workspace, env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)
             assert result.returncode == 0, result.stderr
             assert inventory.is_file()
-            print(json.dumps({"archive": args.archive.name, "mcp_tools": len(tools), "sidebar": surface["server"], "doc2md_doctor": "pass", "local_fast_conversion": "pass", "independent_validation": "pass", "reader_inventory": "pass"}, ensure_ascii=False))
+            print(json.dumps({"archive": args.archive.name, "mcp_tools": len(tools), "server": "sanmu", "doc2md_doctor": "pass", "local_fast_conversion": "pass", "independent_validation": "pass", "reader_inventory": "pass"}, ensure_ascii=False))
         finally:
             process.stdin.close()
             try:

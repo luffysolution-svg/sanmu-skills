@@ -35,6 +35,8 @@ python scripts/zotero_export.py --out ./research-work
 
 ## OCR 与装配
 
+有原生文字时优先执行 `python "<技能目录>/scripts/extract_local.py" "paper.pdf" --out "notes/paper"`。有现成 raw 时直接装配，后面的 `--metadata` 和 `--id` 仅在有相应文件及标识时使用。仅在确认允许上传且确实需要云端识别时运行提交命令。
+
 英文论文提交 OCR 时加 `--language en`：
 
 ```bash
@@ -54,7 +56,7 @@ python scripts/build_research_document.py \
 ```
 
 - **双栏阅读顺序**：默认 `--reading-order source`，沿用 OCR 按物理页核对过的阅读流。改用 `geometry` 时，双栏论文容易因为两栏高度重叠而左右交错。
-- **多面板自动缝合**：默认开启，`--no-auto-repairs` 可关闭；合并条件见 SKILL.md 的图表一节。
+- **多面板自动缝合**：默认开启，`--no-auto-repairs` 可关闭；合并条件见 [装配与质检](quality.md#图表)。
 - **Windows 路径**：写入走临时文件加原子替换；枚举、读取、写入和校验统一使用扩展路径（`\\?\`，UNC 为 `\\?\UNC\`）。只在写入时加前缀、枚举仍用普通 `rglob`，会漏掉超长路径下的文件，所以整条链路要一致。
 - **Obsidian 链接**：`00-目录.md` 里的链接用标准 URI 编码（`urllib.parse.quote`），在 Obsidian 和其他平台都能正常跳转。
 
@@ -84,7 +86,7 @@ python scripts/build_research_document.py \
 - SI 建议放进单独的目录（如 `作者 - 年份 - 标题 - Supplemental Information`），并用 `--file` 指定文件名，避免与主文重名。
 - 主文和 SI 不在同一目录时，校验要加 `--resource-root <共同父目录>`。
 
-S 编号的识别范围和独立命名空间见 SKILL.md 的图表一节。
+S 编号的识别范围和独立命名空间见 [装配与质检](quality.md#图表)。
 
 ## frontmatter
 

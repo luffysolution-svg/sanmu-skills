@@ -125,7 +125,7 @@ python scripts/paper_search.py sciverse "graph neural network molecular property
 
 `content` 模式的 `--offset` 与 `--chars` 均按 Unicode 码点（Python `len()`）计量，翻页使用返回的 `next_offset`（不能用 `bytes_returned`）；产物包含 `fulltext_excerpt.md` 与 `figures/` 原图。`schema-materials` 支持 `--goal overview|survey|benchmark|method|reproduction`，输出 `schema_materials.md`。
 
-## 配置（仅环境变量，不写入记录）
+## 配置与凭证来源
 
 - Europe PMC：公共免凭证开放访问，`doctor` 显示 `europepmc_public_access: true`。
 - `SCIVERSE_API_KEY` / `SCIVERSE_API_TOKEN`：可选 SciVerse 开放平台密钥（兼容 `~/.sciverse/credentials.json`，解锁结构化文献检索、全文语义 RAG、原文 Markdown 切片与原图下载及 Paper Schema 结构化材料包）。
@@ -147,7 +147,7 @@ python scripts/paper_search.py sciverse "graph neural network molecular property
 - `3`：所有被请求来源失败。
 - `4`：清单完整性检查失败。
 
-stdout 输出结构化 JSON，网络错误保留为独立状态。凭证从环境变量读取，运行记录保留配置状态。大规模检索先制定协议，按每次执行的预算报告覆盖范围。
+stdout 输出结构化 JSON，网络错误保留为独立状态。凭证优先从环境变量读取，SciVerse 也可读取本机凭据文件。运行记录保留配置状态。大规模检索先制定协议，按每次执行的预算报告覆盖范围。
 
 ## 文件与交接
 

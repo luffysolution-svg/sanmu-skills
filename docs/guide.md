@@ -2,7 +2,24 @@
 
 [返回首页](../README.md) · [更新记录](../CHANGELOG.md) · [操作动图](showcases/workbench/tour.gif)
 
-## 第一次用，先试一篇
+## 只装了技能，先试什么
+
+WorkBuddy、Codex、DeepSeek Harness 和 Claude Code 等客户端的技能目录和权限设置各不相同。以下按当前会话的实际能力选用。插件市场或侧栏入口不影响独立脚本的使用。
+
+1. **导入整个目录**。使用客户端支持的技能导入，或把单技能 ZIP 解压到以技能名命名的目录。确认这一层直接包含 `SKILL.md`、`scripts/`、`references/` 以及随包提供的依赖文件。重载会话，确认助手能按名称找到技能。若无法自动匹配，直接说“用 sanmu-paper-reader 解释这张图”。
+2. **做一次最小检查**。请助手确认能否读取输入、写入项目目录并执行命令。脚本位于技能安装目录，输出留在个人项目目录。让助手使用本次实际加载的版本，不从其他客户端的缓存找脚本。只读文本也能做精读，不需要先部署整套工具。
+3. **按任务试用**。检索可说“用 sanmu-paper-search 检查环境，不联网”，或“只用 Crossref 查五篇论文”。精读可说“只看附件第 4 图，标明哪些结论无法从这张图确认”。转换可说“用 sanmu-doc2md 在本机转换 paper.pdf，保留页码映射，不允许上传”。
+4. **区分安装和运行条件**。无终端权限时，助手可基于已经可读的正文、图片或题录组织答案。无法自动提取文件、访问网络或写入的部分应明确说明。只在需要时安装对应依赖。已有工作台历史、侧栏和跨会话回填需要完整插件。
+
+| 已安装的技能 | 首次执行检查（在对应技能目录） | 说明 |
+| --- | --- | --- |
+| 检索 | `python scripts/paper_search.py doctor` | Python 3.10+ 标准库。未配置付费服务时也可使用公开来源 |
+| 精读 | `python scripts/evidence_tools.py --help` | 仅在需要运行证据脚本时检查。PDF 探查与图像操作见[精读指南](../skills/sanmu-paper-reader/README.md) |
+| 转换 | `python scripts/extract_local.py --help` 和 `python scripts/doctor.py` | 若没有提取脚本，先核对技能版本和目录。依赖准备见[首次配置](../skills/sanmu-doc2md/references/setup.md) |
+
+如果升级后仍使用旧指令，先检查客户端实际加载的路径与 `metadata.version`。如果同时发现两个同名技能，先让助手列出各自的来源路径和版本，保留有本地修改的副本。在客户端中只启用需要的那份。对照当前目录的脚本帮助，避免混用不同版本的说明和脚本。
+
+## 完整工作台的第一次检索
 
 1. **检索**　输入英文主题词，或切换到标识符、作者等方式。展开「筛选」查看来源、年份和每源条数。可以先试 Crossref，生物医学方向也可使用 Europe PMC。查询有配额限制，来源超时、限流和零条结果要分别看。
 2. **阅读**　点题名看摘要。在「引文与作者」选参考文献或施引文献。前者追溯研究基础，后者看后续工作。回到「结果」展开「检索路径」，可以在不同分支之间返回。关系图谱还可切到时间轴。
@@ -35,7 +52,6 @@
 [安装表](../README.md#安装)列出各客户端的首选方式。更新前检查自己的安装来源和本地修改，保留工作区、数据目录与配置。在原渠道更新，重开会话后检查插件版本。单独安装的技能需要分别更新。近期版本的 `SKILL.md` 可查看 `metadata.version`。
 
 - **DeepSeek Harness**　桌面端用「插件 → 添加插件」管理内置的 `desktop` 配置。可输入 `sanmu-skills`、`github:luffysolution-svg/sanmu-skills` 或下方的完整 TGZ 地址。桌面插件安装器不接受 ZIP。旧版 `dsh-plugin-sanmu-sidebar` 保持禁用。其他已有配置可用 `dsh plugin --profile <配置名> add sanmu-skills`。
-- **ZCode**　仓库版和独立 ZIP 任选其一。升级后如有旧快捷指令，按宿主当前列出的 `sanmu` 工具更新。已有插件缓存和资料无需清空。
 - **Claude Code / Codex / Pi**　更新原插件并重新加载会话。Claude Code 也可先执行 `claude plugin marketplace add luffysolution-svg/sanmu-skills`，再运行 `claude plugin install sanmu-skills@sanmu-skills`。Pi 也可使用 `pi install git:github.com/luffysolution-svg/sanmu-skills`。
 - **通用 MCP 客户端**　下载[完整合集 ZIP](https://github.com/luffysolution-svg/sanmu-skills/releases/latest) 并解压。添加 stdio 服务，命令为 `node`，两个参数依次为 `<解压目录>/scripts/sanmu.mjs` 的绝对路径和 `mcp`。服务名可用 `sanmu`。只配置 MCP 时，客户端需另行发现技能目录。
 

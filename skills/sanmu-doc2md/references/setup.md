@@ -35,6 +35,10 @@ npm --prefix scripts install --ignore-scripts --no-audit --no-fund
 - `--ignore-scripts` 用来阻止 npm 包在安装时执行脚本；KaTeX 不需要安装脚本。
 - 只有转换和装配需要 Python 依赖；公式校验和本地预览才需要 Node 和 KaTeX。用户只想先跑通一部分时，可以分步装。
 
+若安装目录只读，在用户工作区建虚拟环境。用该环境的 Python 执行 `python -m pip install -r "<技能目录>/requirements.txt"`。把 `scripts/package.json` 单独复制到新建的个人依赖目录，在那里运行 `npm install --ignore-scripts --no-audit --no-fund`。将该目录下 `node_modules` 的绝对路径加入当前终端的 `NODE_PATH`，再运行 `doctor.py`。无需写入技能缓存。
+
+`[warn]` 表示可选项缺失。只有请求云端 OCR 时才需要 `--require-ocr`。本地提取与已有 raw 装配不依赖 MinerU。
+
 ## 申请 MinerU Token
 
 云端 OCR 用的是 [MinerU](https://mineru.net)。Token 免费申请，每天有一定的高优先级解析额度，超出后仍可使用但会排队变慢，具体额度以控制台显示为准。可以这样引导用户：
@@ -51,27 +55,26 @@ Token 等同于密码，最好不要出现在聊天记录里。推荐让用户**
 
 注意：你执行命令时用的终端通常不是交互式的，隐藏输入在那里不起作用，所以这条命令要由用户自己运行。在 Claude Code 里，用户可以在输入框前加 `!` 直接运行。
 
-**Windows（PowerShell）**：保存到当前用户的环境变量，以后一直有效：
+优先使用客户端的凭证设置。也可以在自己的交互终端临时设置，随后在同一终端运行脚本或启动 Agent。单独打开的桌面应用不一定继承这些值。不要把密钥贴进聊天、启动脚本或项目文件。
+
+PowerShell
 
 ```powershell
-$t = [System.Net.NetworkCredential]::new('', (Read-Host 'MinerU Token' -AsSecureString)).Password
-[Environment]::SetEnvironmentVariable('MINERU_API_TOKEN', $t, 'User'); Remove-Variable t
+$env:MINERU_API_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host 'Token' -AsSecureString)).Password
 ```
 
-**macOS / Linux**：写入 shell 配置文件（zsh 用 `~/.zshrc`，bash 用 `~/.bashrc`）：
+Bash 或 zsh
 
-```bash
-read -r -s -p 'MinerU Token: ' t && echo "export MINERU_API_TOKEN='$t'" >> ~/.zshrc && unset t
+```sh
+export MINERU_API_TOKEN="$(python -c 'import getpass; print(getpass.getpass("Token: "))')"
 ```
 
-配置完成后，**重启 AI 助手**（或者在新终端里重新启动它）。已经在运行的进程读不到新设置的环境变量，这是“明明设置了却显示未配置”最常见的原因。重启后运行 `python scripts/doctor.py --require-ocr` 确认。
-
-如果用户已经把 Token 直接贴进了聊天，可以用它帮忙完成配置，但不要在回复里复述 Token；同时提醒用户，Token 已经留在聊天记录里，介意的话可以到 Token 管理页删掉重建。
+检查配置时只看是否已设置，不回显值。误公开的密钥请在对应服务中撤销并重新生成。
 
 ## 没有 Token 时还能做什么
 
 - 已经有 MinerU 结果（`content_list.json` 等）时，装配、公式校验、预览、Zotero 同步都不需要 Token。
-- 有原生文字层的 PDF 和 PPTX，可以先看文字层质量，再决定是否值得 OCR。
+- 有原生文字层的 PDF 或 PPTX 可用 `scripts/extract_local.py` 本地生成 Markdown。
 - MinerU 也支持本地部署（`pip install mineru`），但需要另配模型和运行环境，输出格式不保证和云端一致，见 [mineru-api.md](mineru-api.md) 的“本地模型”。
 
 ## 常见问题

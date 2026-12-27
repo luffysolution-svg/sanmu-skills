@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
-import { CONFIG_PATH, OFFICIAL_ZOTERO_KEYS_PATH, RUNS_DIR, STATE_PATH, ZOTERO_KEYS_PATH, workspaceRoot } from "./runtime-context.mjs";
+import { CONFIG_PATH, RUNS_DIR, STATE_PATH, ZOTERO_KEYS_PATH, workspaceRoot } from "./runtime-context.mjs";
 import { ERROR_CODES, SanmuError } from "../shared/errors.mjs";
 
 function readJsonSafe(filePath, fallback) {
@@ -179,13 +179,15 @@ function resolveRunDir(runId, mustExist = true) {
 
 function assertReadablePath(target) {
   const actual = existsSync(target) ? realpathSync(target) : resolve(target);
-  for (const privateFile of [CONFIG_PATH, STATE_PATH, ZOTERO_KEYS_PATH, OFFICIAL_ZOTERO_KEYS_PATH]) {
-    const protectedPath = existsSync(privateFile) ? realpathSync(privateFile) : resolve(privateFile);
-    if (relative(protectedPath, actual) === "") {
-      throw new SanmuError("插件私有配置、阅读状态与授权密钥文件不能通过文件工具读取或打开。", {
-        kind: ERROR_CODES.PERMISSION_DENIED
-      });
-    }
+  // Protect credential stores even if their owning client is no longer installed.
+  const isPrivate = [CONFIG_PATH, STATE_PATH, ZOTERO_KEYS_PATH].some(file => {
+    const protectedPath = existsSync(file) ? realpathSync(file) : resolve(file);
+    return relative(protectedPath, actual) === "";
+  });
+  if (isPrivate || basename(actual).toLowerCase() === "local-api-keys.json") {
+    throw new SanmuError("插件私有配置、阅读状态与授权密钥文件不能通过文件工具读取或打开。", {
+      kind: ERROR_CODES.PERMISSION_DENIED
+    });
   }
 }
 

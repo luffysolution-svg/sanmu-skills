@@ -42,8 +42,7 @@ https://github.com/luffysolution-svg/sanmu-skills
 4. 检查环境（不会提交 OCR）：
    python scripts/doctor.py
    python scripts/build_markdown.py --help
-5. 检查 MINERU_API_TOKEN 是否已配置，不要显示值。没配置就告诉我去 https://mineru.net 申请；
-   已配置则运行 python scripts/doctor.py --require-ocr。
+5. 用 python scripts/extract_local.py --help 检查本地提取入口。仅当需要云端 OCR 时检查 MINERU_API_TOKEN，不显示原值。
 6. 告诉我安装位置、检查结果和还需要配置的项目。
 ```
 
@@ -64,6 +63,15 @@ python scripts/doctor.py
 `doctor.py` 检查 Python、Node、KaTeX 和凭证是否就绪，并试编译一个公式；它不安装任何东西，也不显示凭证值，加 `--json` 输出结构化结果。
 
 云端 OCR 需要环境变量 `MINERU_API_TOKEN`（在 [mineru.net](https://mineru.net) 申请）。已经有 OCR 结果时，不配置 Token 也能装配和校验。
+
+### 单独安装后直接转换
+
+在个人工作区运行，替换技能目录，输出目录使用新名称。以下两条选其一，本地提取不需要 Token。扫描件需要 OCR。请回原页核对公式、图表和双栏顺序。
+
+```sh
+python "<技能目录>/scripts/extract_local.py" "paper.pdf" --out "notes/paper" --agent-index
+python "<技能目录>/scripts/extract_local.py" "lecture.pptx" --out "notes/lecture"
+```
 
 ## 解决什么问题
 
@@ -99,7 +107,7 @@ python scripts/doctor.py
 
 ```text
 1. 预检      看有没有文字层和内嵌原图，判断走哪条路
-2. OCR       长文档按 96 页一片切开，批量提交 MinerU
+2. 提取      先用本地文字层或已有解析结果，需要云端 OCR 时确认上传授权
 3. 校对      用原生文字层 / PPT 原文校对形近字
 4. 图表      优先取原图，否则从 PDF 3 倍重裁；碎图合并，表内二维码保留
 5. 公式      中文进 \text、不等号保护、方括号消歧、标题公式保留
@@ -163,6 +171,8 @@ python scripts/preview_server.py ./知识库 --port 8766 --katex-dir scripts/nod
 ```text
 SKILL.md                        技能说明：路线选择、流程、经验与陷阱
 references/
+  quality.md                    装配、质检与回源核对
+  plugin.md                     工作台与 MCP 可选操作
   book-workflow.md              长篇教材的切片、章节重组与常见问题
   research-documents.md         论文命名、元数据、SI 双链与双栏阅读顺序
   math-normalization.md         15 条公式规则，附真实前后对照
@@ -171,6 +181,7 @@ references/
   mineru-api.md                 MinerU 接口、结果结构、坐标系与下载回退
   zotero-sync.md                Zotero 只读 API、MCP 写入与回读
 scripts/
+  extract_local.py              本地 PDF 和 PPTX 提取
   doctor.py                     环境与凭证检查
   mineru_ocr.py                 切片 / 提交 / 轮询 / 续传 / 下载
   build_markdown.py             教材与课件装配

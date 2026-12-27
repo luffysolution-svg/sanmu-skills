@@ -4,7 +4,7 @@
 
 ## 依赖与所有权
 
-下图按直接依赖合并同一层的叶子节点。箭头由调用方指向提供方。扫描 `import` 和 `from … import`，包括函数体、分支内的导入，计 42 个顶层脚本、91 条去重包内边。运行时子进程与文件交接另列。
+下图按直接依赖合并同一层的叶子节点。箭头由调用方指向提供方。扫描 `import` 和 `from … import`，包括函数体、分支内的导入，计 43 个顶层脚本、95 条去重包内边。运行时子进程与文件交接另列。
 
 ```text
 sanmu-paper-search   16 个脚本，40 条边，以下省去通用 _core
@@ -15,13 +15,14 @@ _ai4scholar / _epmc / _exa / _sciverse → _easyscholar
 以上各来源和各自 records、transport 模块 → _providers → _provider_records / _rate_limit
 fetch_pdf  独立下载 CLI
 
-sanmu-doc2md   20 个脚本，51 条边，以下省去通用 console_output 和 portable_paths
+sanmu-doc2md   21 个脚本，55 条边，以下省去通用 console_output 和 portable_paths
+extract_local → build_support / markdown_figures
 markdown_figures → build_support
 build_markdown → audit_figures / book_features / build_support / figure_identifiers
                → research_metadata / markdown_figures / markdown_resources / normalize_math
 build_research_document → build_support / research_metadata
 audit_figures → build_support / figure_identifiers
-book_features → build_support / markdown_resources
+book_features → build_support / markdown_resources / markdown_metadata / research_metadata
 research_metadata → figure_identifiers / markdown_resources
 validate_output → book_features / markdown_metadata / markdown_resources / normalize_math
 preview_server → markdown_metadata / markdown_resources / normalize_math
@@ -44,7 +45,9 @@ evidence_tools / topic_tools / benchmark_collector / si_probe / extract_si_figur
 | `zotero_export`，`zotero_sync` | 本地文献库导出、增量同步与状态文件 | 与检索工作台的 JS 端入库和撤销分开 |
 | 阅读技能 | `topic_tools` 生成、校验和查询候选索引，可读文档技能的 `chunks.jsonl`。`evidence_tools` 检查证据台账和来源。其余四个 CLI 分别处理 CSV、SI 文本、图像提取与裁剪 | 仅经文件交换。证据检查与主题切块对路径、正文和章节边界的要求不同。前两者保留纯标准库实现 |
 
-还有三处进程级依赖不在静态导入图内。
+还有四处进程级依赖不在静态导入图内。
+
+- `extract_local.py` 提取原生 PDF 或 PPTX 后按需启动论文或课件构建器。MCP 的 `local_fast` 复用同一文件的 `--out-root` 模式，继续沿用任务调度与校验。
 
 - `build_research_document` 对比输入、代码、校验器和已有产物指纹。缓存命中时省去 `build_markdown`，仍执行 `validate_output`、`extract_formulas`，提取成功后通过 Node 调用 `validate_math.cjs`，退出码和状态记入 `research-report.json`。修改技能内 Python 脚本会使旧指纹失效，首次复测可能触发本地重建；现有用户文件保护和 OCR 结果复用保持有效。
 - `doctor` 调用 Node 探测 KaTeX 并报告依赖可用性。该检查不负责认证或自动安装。

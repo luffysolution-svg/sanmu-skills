@@ -57,7 +57,6 @@ The full plugin includes all three skills, a CLI, 24 MCP tools and a workbench. 
 | Host | Install | Open |
 | --- | --- | --- |
 | DeepSeek Harness | Add `sanmu-skills` by name or paste the [latest TGZ URL](https://github.com/luffysolution-svg/sanmu-skills/releases/latest/download/sanmu-skills.tgz) | Conversation header or right sidebar |
-| ZCode | Add `luffysolution-svg/sanmu-skills` in Plugin Marketplace or extract the [ZCode plugin ZIP](https://github.com/luffysolution-svg/sanmu-skills/releases/latest) and load it locally | Sidebar |
 | Claude Code | `claude plugin install sanmu-skills --marketplace luffysolution-svg/sanmu-skills` | Ask for `open_panel` and follow the local link |
 | Codex | Use the commands below with a recent CLI | Start a new session and request `open_panel` |
 | Pi ≥ 1.4 | `pi install npm:sanmu-skills` | Request `open_panel` |
@@ -70,13 +69,23 @@ codex plugin add sanmu-skills@sanmu-skills
 
 Manage the DSH `desktop` profile through the desktop app. Keep `dsh-plugin-sanmu-sidebar` disabled. If the installer skips a recent release, use `sanmu-skills@VERSION` with the published version number, without the leading `v`. In mainland China you can choose the npmmirror registry.
 
-**Skills only** — Pick a name from the table. This installs skill instructions and scripts without the workbench or MCP server. Check the individual guides for dependencies. [skills.sh](https://skills.sh/luffysolution-svg/sanmu-skills) and SkillHub listings may update later than GitHub.
+### Standalone skills
+
+For WorkBuddy, Codex, DeepSeek Harness, Claude Code or another agent that can load a skill directory, install the complete folder including `scripts/` and `references/`. Enable file and terminal access for local commands. A single `SKILL.md` provides guidance only. Use the client's import feature or, where supported, pick a name from the table and run the installer below. This does not register MCP tools or a workbench. Third-party catalogs can lag behind GitHub.
 
 ```sh
 npx skills add luffysolution-svg/sanmu-skills --skill sanmu-paper-search
 ```
 
+| Standalone task | What you need |
+| --- | --- |
+| Search and verify citations | Python 3.10+ and a network connection for new searches. Saved runs can be checked offline. |
+| Read a paper or compare figures | Accessible source material. PDF text search and image extraction need PyMuPDF. |
+| Convert a text PDF or PPTX | Python dependencies. Full paper validation also needs Node.js and KaTeX. Only cloud OCR needs a MinerU token. |
+
 ## First run and updates
+
+The following commands apply to the full plugin.
 
 - Run `node scripts/sanmu.mjs doctor` from the installed package root to check dependencies. The first conversion prepares private dependencies automatically. Run `node scripts/sanmu.mjs setup` to prepare them ahead of time.
 - For text PDFs, try `local_fast`. MinerU cloud OCR uploads files and may use paid credits. Configure `MINERU_API_TOKEN` in Settings only when needed. Zotero writes require a running local Zotero 8+ instance and permission.

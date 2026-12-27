@@ -28,7 +28,12 @@ class RateLimitError(Exception):
 
 class RateLimiter:
     def __init__(self, directory=None, *, shared=True, clock=None, sleep=None):
-        user = hashlib.sha256(getpass.getuser().encode()).hexdigest()[:16]
+        try:
+            identity = getpass.getuser()
+        except (OSError, ImportError, KeyError):
+            # Some Windows agent processes inherit a minimal environment without USERNAME.
+            identity = os.environ.get("USERPROFILE") or os.environ.get("HOME") or tempfile.gettempdir()
+        user = hashlib.sha256(identity.encode()).hexdigest()[:16]
         self.directory = Path(directory) if directory is not None else Path(tempfile.gettempdir()) / ("sanmu-paper-search-" + user)
         self.shared = shared
         self.clock = clock or time.time

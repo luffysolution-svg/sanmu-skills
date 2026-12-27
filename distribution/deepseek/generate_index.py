@@ -21,7 +21,7 @@ def main():
     package = json.loads(committed)
     for path in ("scripts/sanmu.mjs", "scripts/runtime.mjs", "scripts/panel-server.mjs", "scripts/zotero-tools.mjs",
                  "scripts/dsh-client.js", "assets/panel.html", "assets/icon.svg", "locale/en.json", "locale/zh.json", "cordis.patch.yml",
-                 "distribution/zcode/sanmu-paper-search/scripts/dsh-plugin.mjs",
+                 "scripts/dsh-plugin.mjs",
                  "skills/sanmu-doc2md/SKILL.md", "skills/sanmu-paper-reader/SKILL.md", "skills/sanmu-paper-search/SKILL.md"):
         subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", args.commit + ":" + path], check=True)
     document = {

@@ -80,7 +80,7 @@ https://github.com/luffysolution-svg/sanmu-skills
 npx skills add luffysolution-svg/sanmu-skills --skill sanmu-paper-reader -g
 ```
 
-The core reading and the evidence, topic and benchmark tools use the Python 3.10+ standard library. `si_probe.py` and `extract_si_figures.py` need PyMuPDF, and `crop_subfigures.py` needs Pillow. To use these features, install from the skill directory in a dedicated virtual environment:
+The agent can read accessible sources directly. The evidence, topic and benchmark scripts use the Python 3.10+ standard library. `si_probe.py` and `extract_si_figures.py` need PyMuPDF, and `crop_subfigures.py` needs Pillow. To use these features, install from the skill directory in a dedicated virtual environment:
 
 ```bash
 python -m pip install -r requirements.txt
@@ -112,22 +112,22 @@ Reference files are organized in two layers, by scenario and by discipline, and 
 
 ## Offline evidence and research tools
 
-Run from the skill directory:
+Run from your project, replace the skill path and choose new output paths. The inventory covers Markdown files.
 
 ```bash
 # 1. Evidence checking and inventory generation
-python scripts/evidence_tools.py inventory ./sources --out ./work/sources.json
-python scripts/evidence_tools.py check ./work/evidence.json --root ./sources --out ./work/check.json
+python "<skill-dir>/scripts/evidence_tools.py" inventory ./sources --out ./work/sources.json
+python "<skill-dir>/scripts/evidence_tools.py" check ./work/evidence.json --root ./sources --out ./work/check.json
 
 # 2. Targeted search in text-layer SI and figure / full-page previews
-python scripts/si_probe.py ./sources/paper-SI.pdf --search "TEOA,xenon,Hubbard"
-python scripts/extract_si_figures.py ./sources/paper-SI.pdf --out-dir ./images/SI
+python "<skill-dir>/scripts/si_probe.py" ./sources/paper-SI.pdf --search "TEOA,xenon,Hubbard"
+python "<skill-dir>/scripts/extract_si_figures.py" ./sources/paper-SI.pdf --out-dir ./images/SI
 
 # 3. Precise cropping of subpanels from large figures (Sub-figure Crop)
-python scripts/crop_subfigures.py ./images/master_fig.png --out-dir ./images/subfigures --spec-json ./crops.json
+python "<skill-dir>/scripts/crop_subfigures.py" ./images/master_fig.png --out-dir ./images/subfigures --spec-json ./crops.json
 
 # 4. Structured, side-by-side logging of performance benchmarks
-python scripts/benchmark_collector.py add ./benchmarks.csv --json-entry '{"doi":"10.1002/adma.202313513","condition_id":"420nm","activity_rate":"10.71","activity_unit":"mmol g-1 h-1","source":"SI p.4 Table S1"}'
+python "<skill-dir>/scripts/benchmark_collector.py" add ./benchmarks.csv --json-entry '{"doi":"10.1002/adma.202313513","condition_id":"420nm","activity_rate":"10.71","activity_unit":"mmol g-1 h-1","source":"SI p.4 Table S1"}'
 
 ```
 
@@ -144,9 +144,9 @@ python scripts/benchmark_collector.py add ./benchmarks.csv --json-entry '{"doi":
 When existing textbooks, slides, papers or parsed SI need repeated questions, standard-library tools can build topic entry points that keep source file hashes and original line numbers:
 
 ```bash
-python scripts/topic_tools.py build --root ./sources --files textbook.md paper.md --out ./work/topics
-python scripts/topic_tools.py query ./work/topics --root ./sources --query "Does first-order half-life depend on initial concentration?" --limit 5
-python scripts/topic_tools.py read ./work/topics --root ./sources --id "<returned chunk ID>"
+python "<skill-dir>/scripts/topic_tools.py" build --root ./sources --files textbook.md paper.md --out ./work/topics
+python "<skill-dir>/scripts/topic_tools.py" query ./work/topics --root ./sources --query "Does first-order half-life depend on initial concentration?" --limit 5
+python "<skill-dir>/scripts/topic_tools.py" read ./work/topics --root ./sources --id "<returned chunk ID>"
 ```
 
 If a doc2md `agent/` index exists, add `--agent-index ./sources/agent` to reuse its chunks and page numbers; without a page mapping, only line numbers are given. For Chinese synonyms, `--terms` can add keywords from the source text. The tool generates section routing and candidate passages; it does not generate summaries or scientific conclusions automatically. If the sources change, queries are refused and the index must be rebuilt and the evidence rechecked. The assistant escalates its reading through "topic entry, optional summary, source evidence", and checks numbers, formulas, conditions and disagreements against the source. See the [reading and real-question validation guidelines](references/topic-reading.md) (in Chinese).

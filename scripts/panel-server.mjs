@@ -436,19 +436,14 @@ export async function startPanelServer({
     if (!Number.isFinite(value) || value < 1 || value > 2147480000) throw new TypeError(`${name} must be a positive timeout`);
   }
   hostRoot = resolve(hostRoot);
-  const canonicalRoot = join(hostRoot, "distribution", "zcode", "sanmu-paper-search");
-  const panelPath = [join(hostRoot, "assets", "panel.html"), join(canonicalRoot, "assets", "panel.html")]
-    .find((path) => existsSync(path));
-  if (!panelPath) throw new Error(`Cannot find assets/panel.html under ${hostRoot}`);
+  const panelPath = join(hostRoot, "assets", "panel.html");
+  if (!existsSync(panelPath)) throw new Error(`Cannot find assets/panel.html under ${hostRoot}`);
   const html = await readFile(panelPath, "utf8");
-  const faviconPath = [join(hostRoot, "assets", "favicon.ico"), join(canonicalRoot, "assets", "favicon.ico")]
-    .find((path) => existsSync(path));
-  const faviconBuffer = faviconPath ? await readFile(faviconPath) : null;
+  const faviconPath = join(hostRoot, "assets", "favicon.ico");
+  const faviconBuffer = existsSync(faviconPath) ? await readFile(faviconPath) : null;
   const cliPath = join(hostRoot, "scripts", "sanmu.mjs");
-  const entry = existsSync(cliPath) ? cliPath
-    : [join(hostRoot, "scripts", "mcp-server.mjs"), join(canonicalRoot, "scripts", "mcp-server.mjs")]
-      .find((path) => existsSync(path));
-  if (!entry) throw new Error(`Cannot find the Sanmu MCP entry under ${hostRoot}`);
+  const entry = existsSync(cliPath) ? cliPath : join(hostRoot, "scripts", "mcp-server.mjs");
+  if (!existsSync(entry)) throw new Error(`Cannot find the Sanmu MCP entry under ${hostRoot}`);
   const workerEnv = { ...process.env, ...env };
   const workspaceRoot = resolve(workerEnv.SANMU_WORKSPACE_ROOT || process.cwd());
   workerEnv.SANMU_WORKSPACE_ROOT = workspaceRoot;

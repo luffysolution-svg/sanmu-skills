@@ -89,7 +89,7 @@ test("pure paper-identity module can be unit tested directly without booting MCP
 
 test("runtime.mjs and dsh-plugin.mjs stay aligned with shared channel credentials", () => {
   const runtimeSrc = readFileSync(new URL("../../scripts/runtime.mjs", import.meta.url), "utf8");
-  const dshSrc = readFileSync(new URL("../../distribution/zcode/sanmu-paper-search/scripts/dsh-plugin.mjs", import.meta.url), "utf8");
+  const dshSrc = readFileSync(new URL("../../scripts/dsh-plugin.mjs", import.meta.url), "utf8");
   for (const ch of CHANNELS) {
     for (const field of ch.fields) {
       assert.ok(runtimeSrc.includes(`"${field}"`), `runtime.mjs missing credential field ${field}`);

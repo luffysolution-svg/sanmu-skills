@@ -46,9 +46,9 @@ function readJson(path, fallback = null) {
 
 export function resolveRuntimePaths(env = process.env, defaultRoot = DEFAULT_ROOT) {
   const pluginRoot = resolve(value(env.SANMU_PLUGIN_ROOT) || value(env.CLAUDE_PLUGIN_ROOT) || value(env.PLUGIN_ROOT) || defaultRoot);
-  const workspaceRoot = resolve(value(env.SANMU_WORKSPACE_ROOT) || value(env.ZCODE_WORKSPACE_ROOT) ||
-    value(env.ZCODE_PROJECT_DIR) || value(env.DSH_WORKSPACE_ROOT) || value(env.CLAUDE_PROJECT_DIR) || process.cwd());
-  const pluginData = resolve(value(env.SANMU_DATA_DIR) || value(env.SANMU_PLUGIN_DATA) || value(env.ZCODE_PLUGIN_DATA) ||
+  const workspaceRoot = resolve(value(env.SANMU_WORKSPACE_ROOT) ||
+    value(env.DSH_WORKSPACE_ROOT) || value(env.CLAUDE_PROJECT_DIR) || process.cwd());
+  const pluginData = resolve(value(env.SANMU_DATA_DIR) || value(env.SANMU_PLUGIN_DATA) ||
     value(env.DSH_PLUGIN_DATA) || value(env.CLAUDE_PLUGIN_DATA) || value(env.PLUGIN_DATA) ||
     (value(env.DSH_HOME) ? join(value(env.DSH_HOME), "plugin-data", "sanmu-paper-search") :
       join(homedir(), ".sanmu", "plugin-data", "sanmu-paper-search")));

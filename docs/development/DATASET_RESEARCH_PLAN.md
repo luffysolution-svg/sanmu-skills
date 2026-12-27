@@ -65,8 +65,7 @@ sanmu-skills 架构调用拓扑 (保持单一源头)
 
 1. **单源维护**：
    - 数据集检索与获取的业务核心仅在 `skills/sanmu-paper-search/scripts/` 中用 Python 3.10+ 标准库实现。
-   - 前端交互与展现仅在 `assets/panel.html` 单文件中迭代，修改后执行 `python distribution/build.py sync-shell` 并检验分发镜像。
-   - DeepSeek Harness 原生适配层（`scripts/dsh-client.js`）与 ZCode 适配层零分叉。
+   - 前端在 `src/panel/` 迭代，修改后执行 `python distribution/build.py sync-bundles`，由 DSH 和浏览器共用。
 2. **不引入新常驻进程**：不增设独立的 HTTP 监听端口或 SQLite/MySQL 服务，批次管理严格遵循插件现有数据目录规范。
 
 ---
@@ -266,7 +265,7 @@ sanmu-skills 架构调用拓扑 (保持单一源头)
 
 ### 阶段四：跨宿主测试、Zotero 联动与发布验证 (M4, 2~3 人天)
 - [ ] 本机 Zotero `dataset` 条目写入与回退测试。
-- [ ] DeepSeek Harness 桌面端（iframe CSP 限制下的文件下载与通知）、ZCode 插件环境全场景回归。
+- [ ] DeepSeek Harness 桌面端（iframe CSP 限制下的文件下载与通知）与浏览器工作台全场景回归。
 - [ ] 按[发布手册](PROJECT_MEMORY.md)核对完整资产清单并执行跨平台测试。
 
 ---
@@ -278,7 +277,7 @@ sanmu-skills 架构调用拓扑 (保持单一源头)
    - `test_datasets.py`：测试三源同一精确 DOI 合并、Concept DOI 不盲目合并、非 DOI 字段去重。
    - `test_fetch_dataset.py`：测试各种恶意 SSRF URL（`127.0.0.1`, `169.254.169.254`, `file://` 等）被拦截；测试损坏哈希的下载文件被安全清除；测试 `.part` 原子提交。
    - `test_bundle_dataset.py`：测试包含 `datasets.json` 的批次生成与 `manifest.json` SHA-256 校验。
-2. **Node.js 端 (`tests/zcode-paper-search/`)**:
+2. **Node.js 端 (`tests/workbench/`)**:
    - `test_mcp_datasets.mjs`：测试 MCP 工具参数验证、并发调用排队、状态事务锁更新无脏数据。
    - `test_panel.mjs`：测试数据集表单切换不串顶级 Tab、多级详情返回栈正常运作、文件勾选下载状态流转。
 
@@ -288,5 +287,4 @@ sanmu-skills 架构调用拓扑 (保持单一源头)
 |---|---|---|---|
 | **DeepSeek Harness 桌面端** | 360px (极窄侧栏) | 浅色 (Light) | 表单单列折行不溢出，检索方式可操作，长文件名断词换行。 |
 | **DeepSeek Harness 桌面端** | 480px (常规侧栏) | 深色 (Dark) | 宿主颜色变量跟随，正文和控件对比度合格，无闪烁。 |
-| **ZCode 原生侧边栏** | 400px | 跟随系统深浅 | Webview 内部滚动条平滑，本地文件打开与剪贴板权限正常。 |
 | **独立浏览器工作台** | 1200px (宽屏) | 浅色 / 深色 | 结果与文件列表网格自然舒展，详情页左右分区合理，图谱/历史切换自如。 |

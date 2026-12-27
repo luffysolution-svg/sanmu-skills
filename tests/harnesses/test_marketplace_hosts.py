@@ -77,7 +77,7 @@ class MarketplaceHosts(unittest.TestCase):
         for root in roots:
             self.assertTrue((root / "scripts/sanmu.mjs").is_file())
             self.assertTrue((root / "mcp.json").is_file())
-            self.assertTrue((root / "distribution/zcode/sanmu-paper-search/scripts/mcp-server.mjs").is_file())
+            self.assertTrue((root / "scripts/mcp-server.mjs").is_file())
         return roots
 
     def test_codex_marketplace_installs_complete_plugin(self):

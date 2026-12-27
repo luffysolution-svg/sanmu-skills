@@ -12,7 +12,6 @@ flowchart TD
   C -. sanmuWorkbench/request .-> H[dsh-plugin.mjs]
   H --> P[宿主策略与 MCP 客户端]
   P -. stdio .-> M[mcp-server.mjs]
-  Z[ZCode sanmu] -. stdio .-> M
   A[Claude / Codex / Pi] -.-> L[sanmu.mjs]
   L --> R[runtime.mjs]
   L --> M
@@ -23,7 +22,6 @@ flowchart TD
   M --> R
   M --> T[zotero-tools.mjs]
   U[assets/panel.html] -. postMessage .-> C
-  U -. MCP App .-> Z
   U -. 浏览器桥 .-> B
   L -. CLI .-> S[paper_search / fetch_pdf]
   L -. CLI .-> F[doc2md]
@@ -34,7 +32,7 @@ flowchart TD
   F -. Markdown / chunks.jsonl .-> E
 ```
 
-浏览器回到 MCP 的路径跨进程，worker 设置 `SANMU_PANEL_WORKER=1` 阻止递归开窗。DSH 和 ZCode 复用宿主通道。挂载、认证、字体与会话取消细节见 [DSH](DSH.md)。进程、存储和错误契约见 [Node](NODE_BOUNDARIES.md)，脚本入口、依赖边及外部服务策略见 [Python](PYTHON_BOUNDARIES.md)。
+浏览器回到 MCP 的路径跨进程，worker 设置 `SANMU_PANEL_WORKER=1` 阻止递归开窗。DSH 复用宿主通道。挂载、认证、字体与会话取消细节见 [DSH](DSH.md)。进程、存储和错误契约见 [Node](NODE_BOUNDARIES.md)，脚本入口、依赖边及外部服务策略见 [Python](PYTHON_BOUNDARIES.md)。
 
 ## 任务分配与事实来源
 
@@ -46,7 +44,7 @@ flowchart TD
 | 工具 API | `src/shared/` + `src/mcp/`（28 个无环分层模块），经 `python distribution/build.py sync-bundles` 确定性装配为单文件 `scripts/mcp-server.mjs`；完整包组合 `zotero_library` | 工具名、输入类型、结果、可见性和错误信封是外部契约。单文件产物不依赖 `src/` 目录，构建产物严禁打入 `src/` | `tests/mcp/*.mjs`、MCP 夹具、真实宿主、归档的 24 项工具 |
 | 身份与通信 | DSH 的 apply/客户端、浏览器 `startPanelServer`、Pi `session_start`、各宿主清单 | 宿主策略、浏览器同源会话和 Zotero 本机写授权互不替代。模型上下文一次消费，拒绝后不重放写入 | harnesses、隔离真实 DSH |
 | 页面与视觉 | `src/panel/`（`template.html`、`styles/`、`js/`、`modules/`）共享 `src/shared/contracts.mjs` 与 `src/shared/panel-model.mjs`，经 `sync-bundles` 装配为单文件 `assets/panel.html`。先读 [DESIGN.md](../../DESIGN.md) | 保持独立离线 HTML 单文件分发。宿主只处理挂载与桥接，界面不直读插件数据目录；禁止全局 DOM 补丁与原生 `confirm()` | 面板行为测试、`check_design.py`、`check_layout.py`、`check_visual_regression.py`、[截图记录](workbench/README.md) |
-| 构建与发布 | `distribution/manifest.json` 定版本与渠道，`distribution/assemble.py` 装配单文件，`distribution/build.py` 校验及打包，`distribution/deepseek/generate_index.py` 固定提交 | 不复制私有目录，不将 `src/` 纳入归档。根包与独立壳的包名不同，SkillHub 的元数据只在打包时注入 | `tests/architecture/check_architecture.py`、分发测试、校验和、解压验证 |
+| 构建与发布 | `distribution/manifest.json` 定版本与渠道，`distribution/assemble.py` 装配单文件，`distribution/build.py` 校验及打包，`distribution/deepseek/generate_index.py` 固定提交 | 不复制私有目录，不将 `src/` 纳入归档。SkillHub 的元数据只在打包时注入 | `tests/architecture/check_architecture.py`、分发测试、校验和、解压验证 |
 
 ## 状态所有权与数据流
 
@@ -65,11 +63,11 @@ flowchart TD
 - `src/shared/panel-model.mjs` 归一化历史与解析记录。`src/panel/modules/paper-view.mjs` 按显式导入调用评分函数，负责题录、URL、筛选与排序。`workbench.mjs` 管理着色、快捷键判定和双语词表。三者使用 JSDoc 严格类型检查。装配器按依赖顺序封装模块并冻结导出，编号脚本继续处理 DOM 和共享状态。`check_panel_bindings.py` 把编号脚本放在同一个临时函数内，对照实际 ES 模块检查名称、参数和状态访问。临时函数的 document 参数保留动态类型，具体 DOM 类型与交互由浏览器测试覆盖。
 - `src/mcp/history-index.mjs` 以文件签名复用题录缓存，查询时合并最新 evidenceMap。`src/mcp/document-preview.mjs` 只读取已完成任务记录的主文档和该输出目录内的本地插图。
 - `_sciverse_transport.py` 和 `_ai4scholar_transport.py` 承担凭证与传输，三个 `*_records.py` 承担题录归一化，原适配器保留导入接口。`markdown_figures.py` 承担源文件对齐、原图与表格处理。
-- 根目录及 ZCode 各自保留两份运行产物。Git 属性标记生成文件供评审折叠。遇到产物冲突时先解决源文件，重新运行 `sync-bundles` 后检查四个文件，避免手选单侧版本。
+- 根目录保留两个装配产物。Git 属性标记生成文件供评审折叠。遇到产物冲突时先解决源文件，重新运行 `sync-bundles` 后检查两个文件，避免手选单侧版本。
 
 ## 重复实现、技术选型与并行约束
 
-- 已消除的平行路径包括 MCP 与面板重复的通道/密钥/阶段常量、面板全局 `document.getElementById` 补丁、`_ai4scholar` 中重复的 S2 作者映射、Serper 转发、两处 Markdown 识别依赖环、重复年份预检与退避预算、MCP 队列和检索收尾、文档执行登记、设置行与过滤计数、各宿主的手工镜像及版本同步。每批证据见对应决策。
+- 已消除的平行路径包括 MCP 与面板重复的通道/密钥/阶段常量、面板全局 `document.getElementById` 补丁、`_ai4scholar` 中重复的 S2 作者映射、Serper 转发、两处 Markdown 识别依赖环、重复年份预检与退避预算、MCP 队列和检索收尾、文档执行登记、设置行与过滤计数、各宿主的手工版本同步。每批证据见对应决策。
 - 有意保留的差异包括无运行时的单文件 MCP、CLI 启动前配置解析、JS 与 Python 数学检查、两代 DSH 执行签名、面板状态与模型摘要、历史搜索脚本路径和固定名 TGZ。分别有单文件导入、单技能离线运行、宿主版本、上下文大小或分发调用方。
-- 自动化治理守卫包括 `tests/architecture/check_architecture.py`（检查单文件与镜像零漂移、ESM 与 Python 无环分层、模块与函数行数预算、跨文件凭证契约一致及禁止模式）和 `tests/zcode-paper-search/check_visual_regression.py`（基于 13 视口基线度量与可选像素差异回归）。
+- 自动化治理守卫包括 `tests/architecture/check_architecture.py`（检查单文件零漂移、ESM 与 Python 无环分层、模块与函数行数预算、跨文件凭证契约一致及禁止模式）和 `tests/workbench/check_visual_regression.py`（基于 13 视口基线度量与可选像素差异回归）。
 - 并行时按模块化入口分配：`src/mcp/*` 与 `src/mcp/tools/*` 按域隔离，`src/panel/styles/*` 与 `src/panel/js/*` 按编号切片隔离，`skills/*` 按独立技能隔离。涉及共享契约（`src/shared/contracts.mjs`）、版本号或单文件装配产物时由集成者统一运行 `python distribution/build.py sync-bundles` 收口并提交，保留产物原有 CRLF。

@@ -109,7 +109,7 @@ def _cache_file_path(env):
     explicit = (env or {}).get("EASYSCHOLAR_CACHE_PATH", "").strip()
     if explicit:
         return Path(explicit)
-    for var_name in ("SANMU_PLUGIN_DATA", "DSH_PLUGIN_DATA", "ZCODE_PLUGIN_DATA"):
+    for var_name in ("SANMU_DATA_DIR", "SANMU_PLUGIN_DATA", "DSH_PLUGIN_DATA"):
         plugin_data = (env or {}).get(var_name, "").strip()
         if plugin_data:
             return Path(plugin_data) / "easyscholar-cache.json"

@@ -37,7 +37,7 @@ https://github.com/luffysolution-svg/sanmu-skills
    以及可选的 SCIVERSE_API_KEY（兼容 SCIVERSE_API_TOKEN）、AI4SCHOLAR_API_KEY、EASYSCHOLAR_SECRET_KEY、SERPER_API_KEY、EXA_API_KEY 是否已配置，不要显示值。Europe PMC 免 Key。
    没有凭证时说明可用范围，确实需要时再给出官方注册页。
 4. 需要 Zotero 时检查宿主插件和本地 API；不要直接读数据库或 storage。没有 Zotero 也能检索。
-5. 在仓库之外新建一个工作目录，做一次小规模查询，报告各来源状态、安装位置和限制；不要改动 Zotero。
+5. 报告安装位置和可用能力。只在我需要检索时访问外部来源，不修改 Zotero。
 ```
 
 ### 手动安装
@@ -62,14 +62,14 @@ npx skills add luffysolution-svg/sanmu-skills --skill sanmu-paper-search -g
 
 ## 命令速查
 
-从技能目录执行。`--out` 指向个人工作区里一个新目录，不要放进公开仓库。Windows 上用实际的绝对路径并加引号。
+从技能目录执行。`--out` 指向个人工作区里尚不存在的目录，脚本会创建它，不要放进公开仓库。Windows 上用实际的绝对路径并加引号。
 
 ```bash
 python scripts/paper_search.py doctor
 
 # 主题、种子论文、作者
-python scripts/paper_search.py search "generative inorganic materials design" --sources openalex,semantic-scholar,crossref --sort relevance --with-ranks --limit 5 --out /path/to/work/topic
-python scripts/paper_search.py lookup 10.1038/s41586-025-08628-5 --with-ranks --out /path/to/work/seed
+python scripts/paper_search.py search "generative inorganic materials design" --sources openalex,semantic-scholar,crossref --sort relevance --limit 5 --out /path/to/work/topic
+python scripts/paper_search.py lookup 10.1038/s41586-025-08628-5 --out /path/to/work/seed
 python scripts/paper_search.py author "Claudio Zeni" --provider semantic-scholar --out /path/to/work/authors
 python scripts/paper_search.py author "Tian Xie" --provider openalex --from-paper 10.1038/s41586-025-08628-5 --topic "materials" --sort cited --out /path/to/work/author-from-paper
 

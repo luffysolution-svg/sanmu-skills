@@ -18,7 +18,7 @@ Usage: sanmu <command> [arguments]
   doc2md <script> ...         Document CLI; default: build-research-document
   reader <tool> ...           evidence, topic, si-probe, extract-si, crop, benchmark
 
-Document scripts: build-research-document, build-markdown, mineru-ocr,
+Document scripts: build-research-document, build-markdown, extract-local, mineru-ocr,
   doctor, validate-output, extract-formulas, validate-math, preview-server,
   normalize-math, audit-figures, zotero-export, zotero-sync
 
@@ -30,7 +30,7 @@ const readerTools = {
   "extract-si": "extract_si_figures.py", crop: "crop_subfigures.py", benchmark: "benchmark_collector.py"
 };
 const documentTools = Object.fromEntries([
-  "build_research_document", "build_markdown", "mineru_ocr", "doctor", "validate_output",
+  "build_research_document", "build_markdown", "extract_local", "mineru_ocr", "doctor", "validate_output",
   "extract_formulas", "preview_server", "normalize_math", "audit_figures", "zotero_export", "zotero_sync"
 ].map(stem => [stem.replaceAll("_", "-"), `${stem}.py`]));
 documentTools["validate-math"] = "validate_math.cjs";
@@ -102,7 +102,7 @@ export async function main(argv = process.argv.slice(2)) {
   const paths = resolveRuntimePaths(process.env, root);
   if (command === "mcp") {
     if (args.length) throw new Error("mcp takes no arguments.");
-    const server = entrypoint(paths, "scripts/mcp-server.mjs", "distribution/zcode/sanmu-paper-search/scripts/mcp-server.mjs");
+    const server = entrypoint(paths, "scripts/mcp-server.mjs");
     if (!server) throw new Error("The sanmu package is incomplete: MCP server missing.");
     Object.assign(process.env, { SANMU_PLUGIN_ROOT: paths.pluginRoot, SANMU_DATA_DIR: paths.dataDir,
       ...(process.env.SANMU_HOST === "codex" && !process.env.SANMU_WORKSPACE_ROOT ? {} : { SANMU_WORKSPACE_ROOT: paths.workspaceRoot }),

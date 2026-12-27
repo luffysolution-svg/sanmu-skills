@@ -2,7 +2,7 @@
 """Visual and layout regression checker for the Sanmu workbench.
 
 Compares `check_layout.py` metrics against the committed golden baseline
-(`tests/zcode-paper-search/layout-baseline-metrics.json`) and optionally
+(`tests/workbench/layout-baseline-metrics.json`) and optionally
 performs pixel-level diffing between two screenshot directories.
 """
 

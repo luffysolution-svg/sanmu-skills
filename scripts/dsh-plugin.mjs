@@ -42,17 +42,14 @@ function errorText(error) {
 }
 
 function serverPath(root) {
-  return [join(root, 'scripts', 'mcp-server.mjs'),
-    join(root, 'distribution', 'zcode', 'sanmu-paper-search', 'scripts', 'mcp-server.mjs')]
-    .find(path => existsSync(path));
+  const path = join(root, 'scripts', 'mcp-server.mjs');
+  return existsSync(path) ? path : undefined;
 }
 
 /** Resolve assets from the installed package, never from the host process cwd. */
 export function resolvePackagePaths(hostEnv = process.env, config = {}) {
   const explicitRoot = text(config.pluginRoot) || text(hostEnv.SANMU_PLUGIN_ROOT);
-  const candidates = explicitRoot ? [resolve(explicitRoot)] : [resolve(moduleDir, '..'), resolve(moduleDir, '../../../..')];
-  const pluginRoot = candidates.find(root => serverPath(root) && existsSync(join(root, 'skills')))
-    || candidates.find(root => serverPath(root)) || candidates[0];
+  const pluginRoot = explicitRoot ? resolve(explicitRoot) : resolve(moduleDir, '..');
   const skillsRoot = resolve(text(config.skillsRoot) || text(hostEnv.SANMU_SKILLS_ROOT) || join(pluginRoot, 'skills'));
   const cli = join(pluginRoot, 'scripts', 'sanmu.mjs');
   const server = serverPath(pluginRoot);
@@ -62,10 +59,8 @@ export function resolvePackagePaths(hostEnv = process.env, config = {}) {
 /** Return the bundled workbench unchanged so the native sidebar uses the same UI. */
 export async function readPackagedPanel(hostEnv = process.env, config = {}) {
   const { pluginRoot } = resolvePackagePaths(hostEnv, config);
-  const panel = [join(pluginRoot, 'assets', 'panel.html'),
-    join(pluginRoot, 'distribution', 'zcode', 'sanmu-paper-search', 'assets', 'panel.html')]
-    .find(path => existsSync(path));
-  if (!panel) throw new Error('sanmu-skills: the installed bundle is missing assets/panel.html.');
+  const panel = join(pluginRoot, 'assets', 'panel.html');
+  if (!existsSync(panel)) throw new Error('sanmu-skills: the installed bundle is missing assets/panel.html.');
   const [html, manifestText] = await Promise.all([
     readFile(panel, 'utf8'), readFile(join(pluginRoot, 'package.json'), 'utf8')
   ]);

@@ -2,6 +2,18 @@
 
 MinerU 官方 API 可对 PDF / 图片做 OCR，同时输出文字、LaTeX 公式、表格结构和插图切分。需要 Token（读环境变量 `MINERU_API_TOKEN`）。`scripts/mineru_ocr.py` 已经封装了下面的全部流程，这里的细节主要用于排查问题和理解输出。
 
+## 用技能脚本处理 PDF
+
+先确认允许上传、云端额度与 `MINERU_API_TOKEN`。在用户工作区用新目录提交一次。以下命令按阶段选用，状态正常时不必续传。
+
+```sh
+python "<技能目录>/scripts/mineru_ocr.py" submit "paper.pdf" --out-root "work/ocr" --language en
+python "<技能目录>/scripts/mineru_ocr.py" status --out-root "work/ocr"
+python "<技能目录>/scripts/mineru_ocr.py" resume --out-root "work/ocr"
+```
+
+成功后定位 `work/ocr/raw` 下对应文档的 `content_list.json`，回到本技能的装配步骤。中断时查看原批次，避免重建或重复计费。长文档先按[教材步骤](book-workflow.md)切片。
+
 ## 目录
 
 - 接口契约：申请上传链接、上传、查询、下载

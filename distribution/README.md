@@ -6,7 +6,7 @@
 
 | 渠道 | 发布物 | 方式 |
 | --- | --- | --- |
-| Claude Code / Codex / ZCode | 仓库本身（`.claude-plugin/`、`.agents/plugins/`）及 `zcode/` 插件包 | 用户从仓库市场或 Release 安装或更新 |
+| Claude Code / Codex | 仓库本身（`.claude-plugin/`、`.agents/plugins/`） | 用户从仓库市场或 Release 安装或更新 |
 | npx skills / skills.sh / SkillsMP | 公开 GitHub 仓库 | 自动索引 |
 | Pi / DSH / npm | `sanmu-skills` | GitHub Release → npm Trusted Publishing (OIDC) |
 | GitHub Release | 合集 ZIP + 各平台适配包 + `SHA256SUMS` | `gh release create` |
@@ -14,7 +14,7 @@
 
 ## 版本与打包
 
-只改 `manifest.json` 的 `version`，运行 `python distribution/build.py sync-versions`。修改 `src/` 时运行 `python distribution/build.py sync-bundles`，同步宿主镜像用 `sync-shell`。检查差异后暂存新增文件和镜像，构建只打包 Git 已跟踪文件。仓库根目录需 Git 与 Python ≥3.10，输出目录必须是新目录。
+只改 `manifest.json` 的 `version`，运行 `python distribution/build.py sync-versions`。修改 `src/` 时运行 `python distribution/build.py sync-bundles`。检查差异后暂存新增文件和装配产物，构建只打包 Git 已跟踪文件。仓库根目录需 Git 与 Python ≥3.10，输出目录必须是新目录。
 
 ```sh
 python distribution/build.py check
@@ -30,17 +30,16 @@ python distribution/build.py build --out dist/channels
 | --- | --- |
 | `sanmu-skills-<版本>.zip` | 完整合集：三技能、Claude/Codex 市场清单、Pi 扩展、DSH 完整工作台、CLI、MCP 与浏览器工作台 |
 | `skillhub/<技能名>/` | 交给 `skillhub publish` 的目录 |
-| `skillhub/<技能名>-<版本>.zip` | 与上面目录内容一致的归档，根部是 `SKILL.md` |
-| `zcode/sanmu-paper-search-zcode-plugin-<版本>.zip` | ZCode 桌面端「三木文献检索」侧栏插件包（由 `distribution/zcode/` 外壳与三技能源码自动同源组装） |
+| `skills/<技能名>-<版本>.zip` | 供通用 Agent 手动安装的标准目录，根部是原版 `SKILL.md`，保留 `LICENSE` |
 | `npm/sanmu-skills-<版本>.tgz` | Pi / DSH / npm 安装器接受的标准 `package/` tarball，与完整合集同源 |
 | `npm/sanmu-skills.tgz` | 与版本包逐字节一致；固定文件名供 DSH 市场跟踪最新 Release |
-| `SHA256SUMS` | 以上 5 个 ZIP 与 2 个 TGZ 的 SHA-256，LF 换行 |
+| `SHA256SUMS` | 以上 4 个 ZIP 与 2 个 TGZ 的 SHA-256，LF 换行 |
 
-三份技能的标准 `metadata.version` 跟随合集。构建时为 SkillHub 增加顶层 `slug`、`displayName`、`version`、`summary`、`license`，保持技能正文一致。平台会拒绝无扩展名文件，单技能包排除 `LICENSE`，合集保留许可证。
+三份技能的标准 `metadata.version` 跟随合集。构建时为 SkillHub 增加顶层 `slug`、`displayName`、`version`、`summary`、`license`，保持技能正文一致。平台会拒绝无扩展名文件，只在 SkillHub 上传目录排除 `LICENSE`。不要将带平台字段的目录作为通用技能分发。
 
 ## 完整插件与宿主验收
 
-DSH 通过已认证的 `sanmuWorkbench/request` 加载 HTML 并调用工具。GET 路由仅作兼容。旧侧栏保持禁用，见[兼容矩阵](../docs/development/DSH.md)。独立包与仓库版 ZCode 都由唯一的 `sanmu` 服务提供 `ui://sanmu-paper-search/panel.html`。独立包的 `.claude-plugin` 清单由其 `.zcode-plugin` 清单生成。
+DSH 通过已认证的 `sanmuWorkbench/request` 加载 HTML 并调用工具。GET 路由仅作兼容。旧侧栏保持禁用，见[兼容矩阵](../docs/development/DSH.md)。MCP 服务名为 `sanmu`，面板 URI 为 `ui://sanmu-paper-search/panel.html`。
 
 以下命令使用临时目录进行宿主测试。缺少可选运行时的项目会明确跳过。
 
@@ -68,7 +67,7 @@ DSH 桌面端通过现有「插件 → 添加插件」输入 GitHub 仓库标识
 
 ## GitHub Release
 
-用 `--flat` 生成平铺的 5 个 ZIP、2 个内容相同的 TGZ 和按文件名校验的清单。保留 dshmarket 使用的固定名 `sanmu-skills.tgz`。提交索引、推送标签和下载验收按[发布手册](../docs/development/PROJECT_MEMORY.md)执行。
+用 `--flat` 生成平铺的 4 个 ZIP、2 个内容相同的 TGZ 和按文件名校验的清单。保留 dshmarket 使用的固定名 `sanmu-skills.tgz`。提交索引、推送标签和下载验收按[发布手册](../docs/development/PROJECT_MEMORY.md)执行。
 
 ```sh
 python distribution/build.py build --flat --out dist/release

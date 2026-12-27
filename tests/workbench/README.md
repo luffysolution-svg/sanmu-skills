@@ -1,10 +1,10 @@
-# ZCode 文献检索插件回归
+# 科研工作台与 MCP 回归
 
 运行仓库内的离线回归，只需 Node.js ≥22.20 和 Python 3.10+：
 
 ```bash
 node --test tests/mcp/*.mjs
-node --test tests/zcode-paper-search/test_mcp_server.mjs tests/zcode-paper-search/test_panel.mjs
+node --test tests/workbench/test_mcp_server.mjs tests/workbench/test_panel.mjs
 node --test tests/harnesses/*.mjs
 python -m unittest discover -s tests/sanmu-paper-search -v
 python -m unittest discover -s distribution/tests -v
@@ -19,10 +19,10 @@ MCP 测试使用临时工作区、插件数据和模拟 Zotero 服务，不读�
 按[项目设计 Skill](../../.agents/skills/workbench-design/SKILL.md)准备 Playwright 与 Chromium。以下测试拦截外部请求，无需真实密钥。核对 `metrics.json` 及截图，列表、详情、检索路径、停止等待、设置和图谱均须可操作。
 
 ```sh
-python tests/zcode-paper-search/check_design.py
-python tests/zcode-paper-search/check_layout.py
-python tests/zcode-paper-search/check_visual_regression.py --metrics dist/layout/metrics.json
-python tests/zcode-paper-search/check_reader.py --out dist/layout/reader
+python tests/workbench/check_design.py
+python tests/workbench/check_layout.py
+python tests/workbench/check_visual_regression.py --metrics dist/layout/metrics.json
+python tests/workbench/check_reader.py --out dist/layout/reader
 ```
 
 ## 真实 API 冒烟
@@ -30,8 +30,8 @@ python tests/zcode-paper-search/check_reader.py --out dist/layout/reader
 先构建插件包，再运行下列命令；输出目录使用个人工作区中的新目录，不能提交运行记录或凭证。测试只使用当前进程已配置的 key，不打印它们。`--extended` 额外检查 Serper 全部 13 类接口，会产生实际 API 消耗。
 
 ```bash
-python tests/zcode-paper-search/live_smoke.py --plugin-root dist/<版本>/zcode/sanmu-paper-search --output <个人测试目录>
-python tests/zcode-paper-search/live_smoke.py --plugin-root dist/<版本>/zcode/sanmu-paper-search --output <另一个测试目录> --extended
+python tests/workbench/live_smoke.py --plugin-root "<合集解压目录>" --output <个人测试目录>
+python tests/workbench/live_smoke.py --plugin-root "<合集解压目录>" --output <另一个测试目录> --extended
 ```
 
 脚本通过真实 stdio MCP 进程调用各工具，隔离插件数据和导出文件，并将 Zotero 地址切到不可达的回环端口。结果中的 `partial`、零结果和上游 429 保留原始语义；退出码为零只表示测试脚本完成，具体结论以 `summary.json` 和各批次的来源状态为准。
@@ -39,7 +39,7 @@ python tests/zcode-paper-search/live_smoke.py --plugin-root dist/<版本>/zcode/
 ## 手动浏览器验收
 
 ```bash
-python tests/zcode-paper-search/gui_host.py --plugin-root dist/<版本>/zcode/sanmu-paper-search --data-dir <个人测试数据目录> --workspace <个人测试工作区> --port 8765
+python tests/workbench/gui_host.py --plugin-root "<合集解压目录>" --data-dir <个人测试数据目录> --workspace <个人测试工作区> --port 8765
 ```
 
 打开终端回报的本地地址。默认 `/` 保留 iframe 与 `postMessage` 的宿主边界；`/standalone` 使用同一份面板，并预先注入顶层宿主桥接，便于不支持 iframe 定位的测试工具。两者都将工具调用转交给真实 stdio MCP 服务。网页只侦听 `127.0.0.1`，不应暴露到公网。

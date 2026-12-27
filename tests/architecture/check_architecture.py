@@ -3,7 +3,7 @@
 
 Enforces:
 1. Single-file bundle parity (`src/` -> `scripts/mcp-server.mjs`, `assets/panel.html`)
-   and ZCode shell mirror parity, with zero `src/` leakage into packaged archives.
+   with zero `src/` leakage into packaged archives.
 2. Acyclic, layered ES module dependency graph under `src/shared/` and `src/mcp/`.
 3. Python skill independence, intra-skill acyclicity, and function-size budgets.
 4. Modular source file-size budgets and explicit numeric ordering for panel slices.
@@ -45,16 +45,11 @@ def _rel(path: Path) -> str:
     return path.resolve().relative_to(ROOT.resolve()).as_posix()
 
 
-def check_bundles_and_mirrors(errors: list[str]) -> None:
+def check_bundles(errors: list[str]) -> None:
     try:
         assemble.sync_bundles(ROOT, check=True)
     except ValueError as exc:
         errors.append(f"bundle drift: {exc}")
-
-    try:
-        build.sync_shell(ROOT, check=True)
-    except ValueError as exc:
-        errors.append(f"shell mirror drift: {exc}")
 
     try:
         _release, selected = build.validate(ROOT)
@@ -202,7 +197,7 @@ def check_contract_parity(errors: list[str]) -> None:
         )
 
     runtime_text = (ROOT / "scripts/runtime.mjs").read_text(encoding="utf-8")
-    dsh_text = (ROOT / "distribution/zcode/sanmu-paper-search/scripts/dsh-plugin.mjs").read_text(encoding="utf-8")
+    dsh_text = (ROOT / "scripts/dsh-plugin.mjs").read_text(encoding="utf-8")
 
     env_groups = [STRING_LITERAL_RE.findall(m.group(1)) for m in CONTRACT_ENV_ARRAY_RE.finditer(contracts_text)]
     if not env_groups:
@@ -239,7 +234,6 @@ def check_forbidden_patterns(errors: list[str]) -> None:
     scan_dirs = [
         ROOT / "src",
         ROOT / "scripts",
-        ROOT / "distribution/zcode/sanmu-paper-search/scripts",
     ]
     for directory in scan_dirs:
         if not directory.is_dir():
@@ -255,7 +249,7 @@ def check_forbidden_patterns(errors: list[str]) -> None:
 
 def main() -> int:
     errors: list[str] = []
-    check_bundles_and_mirrors(errors)
+    check_bundles(errors)
     check_esm_dag_and_layers(errors)
     check_python_skills(errors)
     check_module_size_budgets(errors)
@@ -269,7 +263,7 @@ def main() -> int:
         return 1
 
     print(
-        "Architecture check passed: bundles/mirrors in sync, ESM & Python DAGs acyclic, "
+        "Architecture check passed: bundles in sync, ESM & Python DAGs acyclic, "
         "layer boundaries intact, size budgets met, contracts aligned, zero forbidden patterns."
     )
     return 0

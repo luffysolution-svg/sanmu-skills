@@ -42,8 +42,7 @@ https://github.com/luffysolution-svg/sanmu-skills
 4. Check the environment (this does not submit OCR):
    python scripts/doctor.py
    python scripts/build_markdown.py --help
-5. Check whether MINERU_API_TOKEN is configured, without displaying its value. If not, tell me to apply for one at https://mineru.net;
-   if it is configured, run python scripts/doctor.py --require-ocr.
+5. Verify python scripts/extract_local.py --help. Check MINERU_API_TOKEN only for cloud OCR. Never print the token.
 6. Tell me the installation path, the check results and anything that still needs to be configured.
 ```
 
@@ -64,6 +63,15 @@ python scripts/doctor.py
 `doctor.py` checks whether Python, Node, KaTeX and credentials are ready, and test-compiles one formula. It does not install anything or display credential values. Add `--json` for structured output.
 
 Cloud OCR needs the environment variable `MINERU_API_TOKEN` (apply at [mineru.net](https://mineru.net)). If you already have OCR results, assembly and validation work without a token.
+
+### Convert locally without a plugin
+
+After setup, run one command from your project. Replace the skill path and use a fresh output folder. No token is needed. A scanned PDF needs OCR. Review formulas, diagrams and reading order against the original pages.
+
+```sh
+python "<skill-dir>/scripts/extract_local.py" "paper.pdf" --out "notes/paper" --agent-index
+python "<skill-dir>/scripts/extract_local.py" "lecture.pptx" --out "notes/lecture"
+```
 
 ## What it solves
 
@@ -99,7 +107,7 @@ Textbooks, slides and papers have very different layouts, and one shared process
 
 ```text
 1. Preflight   Check for a text layer and embedded original images; decide which route to take
-2. OCR         Split long documents into 96-page chunks and submit them to MinerU in batches
+2. Extraction  Use local text or existing raw files. Submit to MinerU only with permission.
 3. Proofread   Correct look-alike characters against the native text layer / original PPT text
 4. Figures     Prefer original images, otherwise recrop from the PDF at 3×; merge fragments, keep QR codes in tables
 5. Formulas    Chinese into \text, protect inequality signs, disambiguate brackets, keep heading formulas
@@ -163,6 +171,8 @@ python scripts/preview_server.py ./knowledge-base --port 8766 --katex-dir script
 ```text
 SKILL.md                        Skill description: route selection, workflow, lessons and pitfalls
 references/
+  quality.md                    Assembly and validation
+  plugin.md                     Optional MCP commands
   book-workflow.md              Splitting long textbooks, regrouping chapters, common problems
   research-documents.md         Paper naming, metadata, SI two-way links and two-column reading order
   math-normalization.md         15 formula rules with real before/after examples
@@ -171,6 +181,7 @@ references/
   mineru-api.md                 MinerU API, result structure, coordinate system and download fallback
   zotero-sync.md                Zotero read-only API, MCP writes and read-back
 scripts/
+  extract_local.py              Local PDF and PPTX extraction
   doctor.py                     Environment and credential checks
   mineru_ocr.py                 Split / submit / poll / resume / download
   build_markdown.py             Textbook and slide assembly

@@ -4,7 +4,7 @@ import { basename } from "node:path";
 import { getEffectiveConfig } from "./config.mjs";
 import { computePaperKey, normalizeDoi, normalizeUserTags, unpackJournalAndTldr } from "./paper-identity.mjs";
 import { buildEvidencePdfOwnersMap, resolveVerifiedLocalPdfForPaper, scanSaveDirPdfIndex } from "./pdf-store.mjs";
-import { OFFICIAL_ZOTERO_KEYS_PATH, ZOTERO_KEYS_PATH } from "./runtime-context.mjs";
+import { ZOTERO_KEYS_PATH } from "./runtime-context.mjs";
 import { loadState, updateStateTransaction } from "./state.mjs";
 import { readJsonSafe, writeJsonSafe } from "./storage.mjs";
 
@@ -254,15 +254,12 @@ async function getOrAuthorizeZoteroWriteKey(baseUrl, serverId) {
     throw new Error("未检测到本机 Zotero 8+ 本地服务（请确认 Zotero 已启动且开启本地通信）");
   }
 
-  // 1. Check our plugin store and official Zotero plugin store
-  for (const keyFile of [ZOTERO_KEYS_PATH, OFFICIAL_ZOTERO_KEYS_PATH]) {
-    const stored = readJsonSafe(keyFile, {});
-    if (stored && typeof stored[serverId] === "string" && stored[serverId].length >= 12) {
-      return { key: stored[serverId], serverId };
-    }
+  const stored = readJsonSafe(ZOTERO_KEYS_PATH, {});
+  if (stored && typeof stored[serverId] === "string" && stored[serverId].length >= 12) {
+    return { key: stored[serverId], serverId };
   }
 
-  // 2. Request authorization from Zotero Desktop (pops up Allow / Always Allow in Zotero)
+  // Request authorization from Zotero Desktop (pops up Allow / Always Allow in Zotero)
   const authResp = await fetch(`${baseUrl}/api/local/authorize`, {
     method: "POST",
     headers: {

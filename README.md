@@ -61,7 +61,6 @@
 | 客户端 | 安装方式 | 打开工作台 |
 | --- | --- | --- |
 | DeepSeek Harness | 在「添加插件」填 `sanmu-skills`，国内可选中国大陆镜像源。若发现页搜不到，可直接粘贴[固定 TGZ 地址](https://github.com/luffysolution-svg/sanmu-skills/releases/latest/download/sanmu-skills.tgz) | 对话标题栏或右侧栏 |
-| ZCode | 在插件市场添加 `luffysolution-svg/sanmu-skills`，或从 [Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest) 下载 `sanmu-paper-search-zcode-plugin-<版本>.zip`，解压后加载本地插件 | 「三木文献检索」侧栏 |
 | Claude Code | `claude plugin install sanmu-skills --marketplace luffysolution-svg/sanmu-skills` | 让助手调用 `open_panel`，打开返回的本机链接 |
 | Codex | 先添加仓库市场，再安装插件，命令见下方 | 重开会话后调用 `open_panel` |
 | Pi ≥ 1.4 | `pi install npm:sanmu-skills` | 调用 `open_panel` |
@@ -78,7 +77,20 @@ DeepSeek Harness 桌面端直接管理 `desktop` 配置，旧的 `dsh-plugin-san
 
 ### 只安装技能
 
-以下示例只装检索。将最后一项换成表中的技能名即可安装另外两项。单装不包含插件工作台和 MCP 服务，脚本依赖见各自的使用说明。
+使用 WorkBuddy、Codex、DeepSeek Harness 或 Claude Code 等 Agent 时，先确认当前客户端能加载本地技能并允许读文件、执行命令。**单装技能不需要先装三木插件或 MCP。** 能运行哪些功能取决于客户端权限和本机环境。
+
+| 想做什么 | 单装后还需要什么 |
+| --- | --- |
+| 检索论文、查 DOI、追引文 | Python ≥ 3.10。新查询需要联网，已有批次可离线校验。部分来源需要密钥 |
+| 解读已有论文、比较图表 | 助手能读到原文或图片即可。脚本搜索 PDF 文字与提图需要 PyMuPDF |
+| 在本机把 PDF、PPTX 转为 Markdown | Python 依赖。论文完整校验还需要 Node.js 和 KaTeX。仅云端 OCR 需要 MinerU Token |
+| 使用侧栏、工作台历史或自动回填精读摘要 | 选择完整插件。写入 Zotero 还需可用的授权接口 |
+
+可以让助手按下面的要求安装，或者下载 [Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest) 中对应的单技能 ZIP，按客户端支持的方式导入。手动复制时保留整个技能目录，仅复制 `SKILL.md` 会缺少脚本和参考文件。
+
+> 请只安装 sanmu-paper-search，保留已有配置。检查当前客户端能否读取完整技能目录、运行 Python 和写入工作区。用随包脚本做离线自检，先不要查文献或配置密钥。
+
+支持 npx 安装器的客户端也可以用下方命令。把最后一项换成另一个技能名即可。
 
 ```sh
 npx skills add luffysolution-svg/sanmu-skills --skill sanmu-paper-search

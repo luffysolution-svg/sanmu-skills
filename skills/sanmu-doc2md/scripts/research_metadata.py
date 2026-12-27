@@ -123,12 +123,16 @@ def prepare_research_markdown(text, metadata):
     return text
 
 
-def inject_supplement_banner(si_markdown_text: str, main_doc_name: str) -> str:
-    """Inject a callout banner linking back to main paper at top of SI markdown."""
-    banner = (
+def supplement_banner(main_doc_name: str) -> str:
+    return (
         f'> [!info] 关联主文\n'
         f'> 本文档为 [[{main_doc_name}]] 的补充材料（Supporting Information / SI）。\n\n'
     )
+
+
+def inject_supplement_banner(si_markdown_text: str, main_doc_name: str) -> str:
+    """Inject a callout banner linking back to main paper at top of SI markdown."""
+    banner = supplement_banner(main_doc_name)
     if banner in si_markdown_text:
         return si_markdown_text
     if '---' in si_markdown_text:

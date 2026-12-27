@@ -540,8 +540,6 @@ const __mod_src_mcp_runtime_context = await (async () => {
       DEFAULT_PLUGIN_ROOT;
     const workspaceRoot =
       resolveEnvPath(envObj?.SANMU_WORKSPACE_ROOT) ||
-      resolveEnvPath(envObj?.ZCODE_WORKSPACE_ROOT) ||
-      resolveEnvPath(envObj?.ZCODE_PROJECT_DIR) ||
       resolveEnvPath(envObj?.DSH_WORKSPACE_ROOT) ||
       resolveEnvPath(envObj?.CLAUDE_PROJECT_DIR) ||
       process.cwd();
@@ -549,13 +547,12 @@ const __mod_src_mcp_runtime_context = await (async () => {
     const pluginData =
       resolveEnvPath(envObj?.SANMU_DATA_DIR) ||
       resolveEnvPath(envObj?.SANMU_PLUGIN_DATA) ||
-      resolveEnvPath(envObj?.ZCODE_PLUGIN_DATA) ||
       resolveEnvPath(envObj?.DSH_PLUGIN_DATA) ||
       resolveEnvPath(envObj?.CLAUDE_PLUGIN_DATA) ||
       resolveEnvPath(envObj?.PLUGIN_DATA) ||
       (dshHome
         ? join(dshHome, "plugin-data", "sanmu-paper-search")
-        : join(homedir(), envObj?.SANMU_HOST ? ".sanmu" : ".zcode", "plugin-data", "sanmu-paper-search"));
+        : join(homedir(), ".sanmu", "plugin-data", "sanmu-paper-search"));
     return { pluginRoot, workspaceRoot, pluginData };
   }
 
@@ -577,9 +574,8 @@ const __mod_src_mcp_runtime_context = await (async () => {
   const STATE_PATH = join(PLUGIN_DATA, "state.json");
   const EASYSCHOLAR_CACHE_PATH = join(PLUGIN_DATA, "easyscholar-cache.json");
   const ZOTERO_KEYS_PATH = join(PLUGIN_DATA, "zotero-local-keys.json");
-  const OFFICIAL_ZOTERO_KEYS_PATH = join(dirname(PLUGIN_DATA), "zotero@zcode-plugins-official", "local-api-keys.json");
 
-  const PANEL_HTML_PATH = [join(PLUGIN_ROOT, "assets", "panel.html"), join(PLUGIN_ROOT, "distribution", "zcode", "sanmu-paper-search", "assets", "panel.html")].find(existsSync) || join(PLUGIN_ROOT, "assets", "panel.html");
+  const PANEL_HTML_PATH = join(PLUGIN_ROOT, "assets", "panel.html");
   const SKILLS_ROOT = resolveEnvPath(process.env.SANMU_SKILLS_ROOT) || join(PLUGIN_ROOT, "skills");
   const SEARCH_SCRIPTS = existsSync(join(SKILLS_ROOT, "sanmu-paper-search", "scripts", "paper_search.py"))
     ? join(SKILLS_ROOT, "sanmu-paper-search", "scripts") : join(PLUGIN_ROOT, "scripts");
@@ -617,11 +613,10 @@ const __mod_src_mcp_runtime_context = await (async () => {
   mkdirSync(RUNS_DIR, { recursive: true });
   mkdirSync(DOC2MD_JOBS_DIR, { recursive: true });
 
-  // Source shell, workspace skill install, then user skill install. Application
+  // Workspace skill install, then user skill install. Application
   // packages always prefer their own scripts and matching KaTeX installation.
   function doc2mdFallbackDirs() {
     return [
-      resolve(DEFAULT_PLUGIN_ROOT, "..", "..", "..", "skills", "sanmu-doc2md", "scripts"),
       join(workspaceRoot(), ".agents", "skills", "sanmu-doc2md", "scripts"),
       join(homedir(), ".agents", "skills", "sanmu-doc2md", "scripts")
     ];
@@ -635,7 +630,6 @@ const __mod_src_mcp_runtime_context = await (async () => {
     }
     const candidates = [
       join(SKILLS_ROOT, "sanmu-doc2md", "scripts"),
-      resolve(PLUGIN_ROOT, "..", "..", "skills", "sanmu-doc2md", "scripts"),
       ...doc2mdFallbackDirs()
     ];
     for (const dir of candidates) {
@@ -731,7 +725,7 @@ const __mod_src_mcp_runtime_context = await (async () => {
       supported: false
     };
   }
-  return { CONFIG_PATH, DOC2MD_JOBS_DIR, EASYSCHOLAR_CACHE_PATH, FETCH_PDF_PY, INITIAL_WORKSPACE_ROOT, OFFICIAL_ZOTERO_KEYS_PATH, PANEL_HTML_PATH, PAPER_SEARCH_PY, PLUGIN_ROOT, RUNS_DIR, STATE_PATH, ZOTERO_KEYS_PATH, closeBrowserPanel, ensureBrowserPanel, prepareDocumentRuntime, readUserConfigFromEnv, requestScope, resolveDoc2mdScriptsDir, resolveEnvPath, resolveHostPaths, resolveKatexNodeModules, resolvePythonRuntime, workspaceRoot, zoteroTools };
+  return { CONFIG_PATH, DOC2MD_JOBS_DIR, EASYSCHOLAR_CACHE_PATH, FETCH_PDF_PY, INITIAL_WORKSPACE_ROOT, PANEL_HTML_PATH, PAPER_SEARCH_PY, PLUGIN_ROOT, RUNS_DIR, STATE_PATH, ZOTERO_KEYS_PATH, closeBrowserPanel, ensureBrowserPanel, prepareDocumentRuntime, readUserConfigFromEnv, requestScope, resolveDoc2mdScriptsDir, resolveEnvPath, resolveHostPaths, resolveKatexNodeModules, resolvePythonRuntime, workspaceRoot, zoteroTools };
 })();
 
 // === module: src/shared/contracts.mjs ===
@@ -1072,7 +1066,7 @@ const __mod_src_shared_panel_model = (() => {
 
 // === module: src/mcp/storage.mjs ===
 const __mod_src_mcp_storage = (() => {
-  const { CONFIG_PATH, OFFICIAL_ZOTERO_KEYS_PATH, RUNS_DIR, STATE_PATH, ZOTERO_KEYS_PATH, workspaceRoot } = __mod_src_mcp_runtime_context;
+  const { CONFIG_PATH, RUNS_DIR, STATE_PATH, ZOTERO_KEYS_PATH, workspaceRoot } = __mod_src_mcp_runtime_context;
   const { ERROR_CODES, SanmuError } = __mod_src_shared_errors;
   function readJsonSafe(filePath, fallback) {
     try {
@@ -1248,13 +1242,15 @@ const __mod_src_mcp_storage = (() => {
 
   function assertReadablePath(target) {
     const actual = existsSync(target) ? realpathSync(target) : resolve(target);
-    for (const privateFile of [CONFIG_PATH, STATE_PATH, ZOTERO_KEYS_PATH, OFFICIAL_ZOTERO_KEYS_PATH]) {
-      const protectedPath = existsSync(privateFile) ? realpathSync(privateFile) : resolve(privateFile);
-      if (relative(protectedPath, actual) === "") {
-        throw new SanmuError("插件私有配置、阅读状态与授权密钥文件不能通过文件工具读取或打开。", {
-          kind: ERROR_CODES.PERMISSION_DENIED
-        });
-      }
+    // Protect credential stores even if their owning client is no longer installed.
+    const isPrivate = [CONFIG_PATH, STATE_PATH, ZOTERO_KEYS_PATH].some(file => {
+      const protectedPath = existsSync(file) ? realpathSync(file) : resolve(file);
+      return relative(protectedPath, actual) === "";
+    });
+    if (isPrivate || basename(actual).toLowerCase() === "local-api-keys.json") {
+      throw new SanmuError("插件私有配置、阅读状态与授权密钥文件不能通过文件工具读取或打开。", {
+        kind: ERROR_CODES.PERMISSION_DENIED
+      });
     }
   }
 
@@ -1510,7 +1506,7 @@ const __mod_src_mcp_storage = (() => {
 
 // === module: src/mcp/config.mjs ===
 const __mod_src_mcp_config = (() => {
-  const { CONFIG_PATH, DOC2MD_JOBS_DIR, EASYSCHOLAR_CACHE_PATH, OFFICIAL_ZOTERO_KEYS_PATH, RUNS_DIR, ZOTERO_KEYS_PATH, readUserConfigFromEnv, requestScope, resolveDoc2mdScriptsDir, resolveEnvPath, resolveKatexNodeModules, resolvePythonRuntime, workspaceRoot } = __mod_src_mcp_runtime_context;
+  const { CONFIG_PATH, DOC2MD_JOBS_DIR, EASYSCHOLAR_CACHE_PATH, RUNS_DIR, ZOTERO_KEYS_PATH, readUserConfigFromEnv, requestScope, resolveDoc2mdScriptsDir, resolveEnvPath, resolveKatexNodeModules, resolvePythonRuntime, workspaceRoot } = __mod_src_mcp_runtime_context;
   const { readJsonSafe, readStoredObject, resolveOutputDir, withFileLockSync, writeJsonSafe } = __mod_src_mcp_storage;
   const { API_PORTAL_URLS, CHANNELS, CHANNEL_BY_FIELD, DEFAULT_SETTINGS, SECRET_ENV_NAMES, cleanSecretInput, maskCredentialValue } = __mod_src_shared_contracts;
   // Host data directories differ. Only non-secret appearance preferences cross hosts.
@@ -1597,10 +1593,8 @@ const __mod_src_mcp_config = (() => {
         secrets.add(trimmed.replace(/\s+/g, ""));
       }
     }
-    for (const keyFile of [ZOTERO_KEYS_PATH, OFFICIAL_ZOTERO_KEYS_PATH]) {
-      for (const key of Object.values(readJsonSafe(keyFile, {}) || {})) {
-        if (typeof key === "string" && key) secrets.add(key);
-      }
+    for (const key of Object.values(readJsonSafe(ZOTERO_KEYS_PATH, {}) || {})) {
+      if (typeof key === "string" && key) secrets.add(key);
     }
     const ordered = [...secrets].filter(Boolean).sort((a, b) => b.length - a.length);
     const visit = (item) => {
@@ -2890,108 +2884,11 @@ const __mod_src_mcp_doc2md_jobs = (() => {
   }
 
   async function buildLocalNativeRaw(ocrWorkDir, filesSpec, mode = "research", signal = null) {
-    const pyCode = [
-      "import hashlib, json, os, re, sys",
-      "from pathlib import Path",
-      "cfg = json.loads(sys.argv[1])",
-      "out_root = Path(cfg['ocrWorkDir']).resolve()",
-      "raw_root = out_root / 'raw'",
-      "raw_root.mkdir(parents=True, exist_ok=True)",
-      "CAP_RE = re.compile(r'^\\s*(?:图|表|(?:Extended\\s+Data\\s+)?(?:Fig(?:ure)?\\.?|Table|Scheme)|(?:Supplemental|Supplementary)\\s+(?:Figure|Table|Note)|附图)\\s*[S]?[\\d一二三四五六七八九十]+', re.I)",
-      "HEAD_RE = re.compile(r'^(?:Abstract|Introduction|Results?(?:\\s+and\\s+Discussion)?|Discussion|Conclusions?|Methods?|Experimental(?:\\s+Section)?|Supporting\\s+Information|Supplementary\\s+Information|References|Acknowledgments?|摘要|引言|实验部分|结果与讨论|结论|参考文献|\\d+(?:\\.\\d+)*\\s+\\S.{1,70})$', re.I)",
-      "def norm_box(x0, y0, x1, y1, w, h):",
-      "    if w <= 0 or h <= 0: return [0, 0, 1000, 1000]",
-      "    clamp = lambda v: max(0, min(1000, int(round(v))))",
-      "    return [clamp(x0 * 1000.0 / w), clamp(y0 * 1000.0 / h), clamp(x1 * 1000.0 / w), clamp(y1 * 1000.0 / h)]",
-      "manifest_parts = []",
-      "total_pages_all = 0",
-      "for item in cfg['files']:",
-      "    fpath = Path(item['path']).resolve()",
-      "    did = item['data_id']",
-      "    ext = fpath.suffix.lower()",
-      "    item_dir = raw_root / did",
-      "    img_dir = item_dir / 'images'",
-      "    img_dir.mkdir(parents=True, exist_ok=True)",
-      "    content_list = []",
-      "    if ext == '.pdf':",
-      "        import fitz",
-      "        with fitz.open(fpath) as doc:",
-      "            total_pages_all = max(total_pages_all, len(doc))",
-      "            for pno, page in enumerate(doc):",
-      "                pw, ph = float(page.rect.width or 612), float(page.rect.height or 792)",
-      "                page_imgs = []",
-      "                for idx_img, img_info in enumerate(page.get_images(full=True)):",
-      "                    xref = img_info[0]",
-      "                    try:",
-      "                        base_img = doc.extract_image(xref)",
-      "                        raw_bytes = base_img.get('image')",
-      "                        img_ext = base_img.get('ext', 'png')",
-      "                        if not raw_bytes or base_img.get('width', 0) < 36 or base_img.get('height', 0) < 36: continue",
-      "                        rects = page.get_image_rects(xref)",
-      "                        r = rects[0] if rects else fitz.Rect(pw*0.1, ph*0.1, pw*0.9, ph*0.5)",
-      "                        fname = f'p{pno+1}_img{idx_img+1}.{img_ext}'",
-      "                        (img_dir / fname).write_bytes(raw_bytes)",
-      "                        blk = {'type': 'image', 'img_path': f'images/{fname}', 'image_caption': [], 'image_footnote': [], 'page_idx': pno, 'bbox': norm_box(r.x0, r.y0, r.x1, r.y1, pw, ph)}",
-      "                        page_imgs.append(blk)",
-      "                        content_list.append(blk)",
-      "                    except Exception:",
-      "                        pass",
-      "                for b in page.get_text('blocks'):",
-      "                    if len(b) >= 7 and b[6] != 0: continue",
-      "                    raw_blk = re.sub(r'[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]+', ' ', str(b[4] or ''))",
-      "                    txt = re.sub(r'[ \\t]+', ' ', raw_blk).strip()",
-      "                    if not txt: continue",
-      "                    txt_flat = re.sub(r'\\s*\\n\\s*', ' ', txt).strip()",
-      "                    bx = norm_box(b[0], b[1], b[2], b[3], pw, ph)",
-      "                    if CAP_RE.match(txt_flat) and page_imgs:",
-      "                        nearest = min(page_imgs, key=lambda im: abs(im['bbox'][3] - bx[1]))",
-      "                        if not nearest['image_caption']:",
-      "                            nearest['image_caption'].append(txt_flat)",
-      "                            continue",
-      "                    entry = {'type': 'text', 'text': txt_flat, 'page_idx': pno, 'bbox': bx}",
-      "                    if (pno == 0 and len(content_list) == 0 and len(txt_flat) < 220) or HEAD_RE.match(txt_flat):",
-      "                        entry['text_level'] = 1",
-      "                    content_list.append(entry)",
-      "            if cfg.get('mode') == 'book':",
-      "                manifest_parts.append({'id': did, 'start_page': 1, 'end_page': len(doc), 'pages': len(doc), 'bytes': fpath.stat().st_size, 'path': str(fpath)})",
-      "    elif ext == '.pptx':",
-      "        from pptx import Presentation",
-      "        from pptx.enum.shapes import MSO_SHAPE_TYPE",
-      "        prs = Presentation(fpath)",
-      "        sw, sh = float(prs.slide_width or 9144000), float(prs.slide_height or 5143500)",
-      "        for sno, slide in enumerate(prs.slides):",
-      "            for idx_sh, shape in enumerate(slide.shapes):",
-      "                bx = norm_box(float(shape.left or 0), float(shape.top or 0), float((shape.left or 0) + (shape.width or 0)), float((shape.top or 0) + (shape.height or 0)), sw, sh)",
-      "                if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:",
-      "                    try:",
-      "                        ext_img = shape.image.ext or 'png'",
-      "                        fname = f's{sno+1}_img{idx_sh+1}.{ext_img}'",
-      "                        (img_dir / fname).write_bytes(shape.image.blob)",
-      "                        content_list.append({'type': 'image', 'img_path': f'images/{fname}', 'image_caption': [], 'image_footnote': [], 'page_idx': sno, 'bbox': bx})",
-      "                    except Exception:",
-      "                        pass",
-      "                elif getattr(shape, 'has_text_frame', False) and shape.text_frame.text.strip():",
-      "                    clean_tf = re.sub(r'[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]+', ' ', shape.text_frame.text)",
-      "                    lines = [re.sub(r'[ \\t]+', ' ', ln).strip() for ln in clean_tf.splitlines() if ln.strip()]",
-      "                    if not lines: continue",
-      "                    is_title = (shape == getattr(slide.shapes, 'title', None)) or (bx[1] < 160 and len(lines) == 1 and len(lines[0]) <= 60)",
-      "                    entry = {'type': 'text', 'text': '\\n'.join(lines), 'page_idx': sno, 'bbox': bx}",
-      "                    if is_title: entry['text_level'] = 1",
-      "                    content_list.append(entry)",
-      "    cl_path = item_dir / 'content_list.json'",
-      "    cl_bytes = (json.dumps(content_list, ensure_ascii=False, indent=2) + '\\n').encode('utf-8')",
-      "    cl_path.write_bytes(cl_bytes)",
-      "    hashes = {'content_list.json': hashlib.sha256(cl_bytes).hexdigest()}",
-      "    for im_f in sorted(img_dir.glob('*')):",
-      "        if im_f.is_file(): hashes[f'images/{im_f.name}'] = hashlib.sha256(im_f.read_bytes()).hexdigest()",
-      "    (item_dir / '_ok').write_text(json.dumps({'sha256': hashes}, ensure_ascii=False, indent=2) + '\\n', encoding='utf-8')",
-      "if cfg.get('mode') == 'book' and manifest_parts:",
-      "    (out_root / 'manifest.json').write_text(json.dumps({'source': cfg['files'][0]['path'], 'pages': total_pages_all, 'chunk_size': total_pages_all, 'parts': manifest_parts}, ensure_ascii=False, indent=2) + '\\n', encoding='utf-8')",
-      "print(json.dumps({'status': 'ok', 'items': len(cfg['files'])}))"
-    ].join("\n");
-
-    const payload = JSON.stringify({ ocrWorkDir, files: filesSpec, mode });
-    const res = await runPython("-c", [pyCode, payload], 120000, { signal });
+    const script = join(resolveDoc2mdScriptsDir(), "extract_local.py");
+    const [main, si] = filesSpec;
+    const args = [main.path, "--out-root", ocrWorkDir, "--mode", mode, "--id", main.data_id, "--resume-job"];
+    if (si) args.push("--si", si.path);
+    const res = await runPython(script, args, 120000, { signal });
     if (res.canceled) {
       throw Object.assign(new Error("已手动停止解析（已保留断点，可点击「继续原批次」恢复）"), { canceled: true });
     }
@@ -3947,7 +3844,7 @@ const __mod_src_mcp_zotero = (() => {
   const { getEffectiveConfig } = __mod_src_mcp_config;
   const { computePaperKey, normalizeDoi, normalizeUserTags, unpackJournalAndTldr } = __mod_src_mcp_paper_identity;
   const { buildEvidencePdfOwnersMap, resolveVerifiedLocalPdfForPaper, scanSaveDirPdfIndex } = __mod_src_mcp_pdf_store;
-  const { OFFICIAL_ZOTERO_KEYS_PATH, ZOTERO_KEYS_PATH } = __mod_src_mcp_runtime_context;
+  const { ZOTERO_KEYS_PATH } = __mod_src_mcp_runtime_context;
   const { loadState, updateStateTransaction } = __mod_src_mcp_state;
   const { readJsonSafe, writeJsonSafe } = __mod_src_mcp_storage;
   async function fetchZoteroCollectionsMap(baseUrl) {
@@ -4196,15 +4093,12 @@ const __mod_src_mcp_zotero = (() => {
       throw new Error("未检测到本机 Zotero 8+ 本地服务（请确认 Zotero 已启动且开启本地通信）");
     }
 
-    // 1. Check our plugin store and official Zotero plugin store
-    for (const keyFile of [ZOTERO_KEYS_PATH, OFFICIAL_ZOTERO_KEYS_PATH]) {
-      const stored = readJsonSafe(keyFile, {});
-      if (stored && typeof stored[serverId] === "string" && stored[serverId].length >= 12) {
-        return { key: stored[serverId], serverId };
-      }
+    const stored = readJsonSafe(ZOTERO_KEYS_PATH, {});
+    if (stored && typeof stored[serverId] === "string" && stored[serverId].length >= 12) {
+      return { key: stored[serverId], serverId };
     }
 
-    // 2. Request authorization from Zotero Desktop (pops up Allow / Always Allow in Zotero)
+    // Request authorization from Zotero Desktop (pops up Allow / Always Allow in Zotero)
     const authResp = await fetch(`${baseUrl}/api/local/authorize`, {
       method: "POST",
       headers: {
@@ -8244,7 +8138,7 @@ const __mod_src_mcp_tools_core_tools = (() => {
       execute: async (input) => {
         const panelState = await getFullPanelState(input?.runId);
         const nativeHarness = process.env.SANMU_HOST === "dsh";
-        const portableHost = resolveEnvPath(process.env.SANMU_HOST) && !["zcode", "dsh"].includes(process.env.SANMU_HOST);
+        const portableHost = resolveEnvPath(process.env.SANMU_HOST) && process.env.SANMU_HOST !== "dsh";
         const panel = portableHost && process.env.SANMU_PANEL_WORKER !== "1" ? await ensureBrowserPanel() : null;
         return {
           text: panel

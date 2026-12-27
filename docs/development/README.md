@@ -6,6 +6,7 @@
 | --- | --- |
 | 开发或发布前 | [仓库协作规则](../../AGENTS.md) · [项目记忆与发布手册](PROJECT_MEMORY.md) |
 | 查看发布现状 | [分发渠道核验](CHANNELS.md) · [打包说明](../../distribution/README.md) |
+| 首次安装、技能选择与执行 | [三项技能审查与回归样例](SKILL_REVIEW.md) |
 | 改技能、CLI 或 MCP | [架构地图](ARCHITECTURE.md) · [Python 依赖](PYTHON_BOUNDARIES.md) · [Node 执行边界](NODE_BOUNDARIES.md) |
 | 适配宿主或诊断工作台 | [DeepSeek Harness 兼容记录](DSH.md) · [工作台维护](WORKBENCH_OPERATIONS.md) |
 | 修改界面和更新演示 | [设计规范](../../DESIGN.md) · [页面开发流程](../../.agents/skills/workbench-design/SKILL.md) · [验收记录](workbench/README.md) |

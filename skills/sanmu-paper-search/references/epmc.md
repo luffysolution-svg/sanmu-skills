@@ -16,12 +16,12 @@ Europe PMC（EPMC）是 EMBL-EBI 维护的开放学术基础设施，覆盖四�
 ## 能做什么、不适合做什么
 
 ### 能做什么
-- **补充材料 ZIP 包自动化获取（`--fetch suppl`）**：从 `/{PMCID}/supplementaryFiles` 获取完整压缩包并安全解压，通常能直接拿到 SI 的 PDF（可交给 `si_probe.py` 和 `extract_si_figures.py`），以及正文的高分辨率原图（如 Wiley `-g001.jpg`、RSC `-f1.webp`）。这些文件来自 Europe PMC 的官方开放接口，不经过出版社网页，所以不会遇到网页端常见的访问拦截或图片 403。
+- **补充材料 ZIP 包自动化获取（`--fetch suppl`）**：从 `/{PMCID}/supplementaryFiles` 获取完整压缩包并安全解压，通常能直接拿到 SI 的 PDF（可交给 `si_probe.py` 和 `extract_si_figures.py`），以及正文的高分辨率原图（如 Wiley `-g001.jpg`、RSC `-f1.webp`）。只尝试当前结果中首个可用的 PMCID。未找到 PMCID 会跳过下载，权限或网络错误也可能导致缺件，务必核对清单与本地文件。
 - **结构化 JATS XML（`--fetch xml`）**：获取标准的 JATS XML 全文，包含分节（`<sec>`）、图表题注（`<fig><caption>`）、表格（`<table-wrap>`）和 MathML 公式（`<disp-formula>`）。这是出版方提供的结构化文本，没有 OCR 带来的化学式和公式识别错误。
 - **撤稿与勘误关系追踪**：从 `commentCorrectionList` 原生提取定向关系（`Retraction in`、`Erratum in`、`Update in`），在 `papers.json` 和 `summary.md` 中标出撤稿风险，避免引用已撤稿的工作。
 
 ### 不适合做什么
-- **收录以 MEDLINE 为主**：综合性期刊和生物交叉领域收录较全，传统材料和化工期刊只是选择性收录。v1.6.0 集成时实测的收录比例：*Adv. Mater.* 约 95%、*Angewandte* 约 75%、*JACS* 较高；*Chem. Eng. J.* 0.1%、*J. Catal.* 0.2%、*Appl. Catal. B* 2%。所以它不能作为材料方向检索的唯一来源，常规发现仍以 OpenAlex 和 Semantic Scholar 为主。
+- **收录以 MEDLINE 为主**：综合性期刊和生物交叉领域收录较全，传统材料和化工期刊只是选择性收录。它不能作为材料方向检索的唯一来源，常规发现仍以 OpenAlex 和 Semantic Scholar 为主。
 - **期刊字段依赖 MEDLINE 缩写**：Europe PMC 的 `JOURNAL:` 语法只认 MEDLINE 规范缩写（如 `Advanced Materials` 会返回 0 条，要写成 `Adv Mater`）。直接检索时更推荐用标题、关键词或 DOI 定位。
 - **作者消歧能力有限**：EPMC 的作者 ID 仅为论文级 ORCID 列表，未做全库稳定作者网络对齐；作者与团队查新仍建议首选 OpenAlex 稳定作者 ID（`A...`）。
 
@@ -99,8 +99,5 @@ runs/epmc-bundle/
 ```
 
 ### 交接给其他三木技能
-1. **交接给 `sanmu-paper-reader`**：
-   - 提取的 SI PDF（`supplementary/*.pdf`）可以直接交给 `si_probe.py`，定向搜索催化、表征和配方参数（路径假设两个技能装在同一目录下）：
-     `python ../sanmu-paper-reader/scripts/si_probe.py ./supplementary/paper-si.pdf --search "TEOA,xenon" --out ./probe-result.txt`
-   - 提取的高清原图（`supplementary/*-g*.jpg`）可以直接用于图文对照，不必从 PDF 截图。
+1. 如果已安装精读技能，按其实际目录调用 `si_probe.py` 核对已获取的 SI。否则直接交付附件和文件清单。获取成功与实际阅读分别记录。
 2. **关于 `fulltext.xml`**：`sanmu-doc2md` 目前不接受 XML 输入。XML 本身已经是结构化全文，Agent 可以直接阅读；对同一篇论文做了 PDF 转换时，也可以拿 XML 里的 MathML 公式和表格来核对 OCR 结果。

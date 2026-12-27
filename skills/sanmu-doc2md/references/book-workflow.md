@@ -21,6 +21,8 @@
 
 ## 切片、识别、重组三步
 
+对于有文字层的教材，在工作区运行 `python "<技能目录>/scripts/extract_local.py" "book.pdf" --mode book --out-root "ocr-work"`。成功后直接进入第 3 步，使用生成的 `ocr-work/manifest.json` 和 `ocr-work/raw`。步骤 1、2 只用于需要云端 OCR 且用户允许上传的情况。
+
 ### 1. 切片
 
 MinerU 云端接口对单文件有上限（通常 200 MB、600 页以内），几百页的扫描教材按 80–100 页一片比较稳妥：

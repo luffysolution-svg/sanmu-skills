@@ -1,4 +1,4 @@
-/* Harness owns the sidebar; the packaged MCP App is the full ZCode workbench. */
+/* Harness owns the sidebar; the packaged MCP App is the shared workbench. */
 window.__ModuleLoader__.load({
   id: 'sanmu-skills',
   factory(require) {

@@ -1,4 +1,0 @@
-# The expanded shell exports its own Host, native Client and display resources.
-- insert:
-    - id: sanmu-skills
-      name: 'sanmu-paper-search'

@@ -485,6 +485,21 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(self.read_json('agent/page-map.json'), self.pages)
         self.assertEqual(''.join(c['text'] for c in self.chunks()), self.text)
 
+    def test_si_index_exempts_generated_prefix_only(self):
+        from research_metadata import inject_supplement_banner, render_frontmatter
+        prefix = render_frontmatter({'supplement_to': '[[Paper]]'})
+        text = prefix + inject_supplement_banner(self.text, 'Paper')
+        offset = text.count('\n') - self.text.count('\n')
+        (self.root / '章节/ch1.md').write_text(text, encoding='utf-8')
+        for entry in self.pages['ch1'][:2]:
+            entry['start_line'] += offset
+            entry['end_line'] += offset
+        self.generate()
+        self.assertEqual(validate_agent_index(self.root), [])
+        self.pages['ch1'][0]['start_line'] += 1
+        self.write_json('agent/page-map.json', self.pages)
+        self.assertTrue(any('does not cover content' in error for error in validate_agent_index(self.root)))
+
     def test_no_overwriting_existing_staging_files(self):
         (self.root / 'agent').mkdir()
         target = self.root / 'agent/page-map.json'

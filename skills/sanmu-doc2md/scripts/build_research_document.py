@@ -63,6 +63,7 @@ def run_command(command: list[str], *, timeout: int = 600) -> dict:
     record = {'command': command}
     try:
         result = subprocess.run(command, capture_output=True, text=True, encoding='utf-8',
+                                env={**os.environ, 'PYTHONIOENCODING': 'utf-8'},
                                 errors='replace', timeout=timeout)
         record.update(returncode=result.returncode, stdout=result.stdout, stderr=result.stderr)
     except (OSError, subprocess.TimeoutExpired) as exc:

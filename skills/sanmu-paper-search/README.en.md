@@ -37,7 +37,7 @@ https://github.com/luffysolution-svg/sanmu-skills
    and the optional SCIVERSE_API_KEY (or SCIVERSE_API_TOKEN), AI4SCHOLAR_API_KEY, EASYSCHOLAR_SECRET_KEY, SERPER_API_KEY and EXA_API_KEY are configured, without displaying values. Europe PMC needs no key.
    Without credentials, explain what is available; only point to the official registration pages when actually needed.
 4. If Zotero is needed, check the host plugin and the local API; do not read the database or storage directly. Searching also works without Zotero.
-5. Create a new working directory outside the repository, run one small query, and report per-source status, the installation path and limitations; do not change Zotero.
+5. Report the installation path and limitations. Only run a live search on request.
 ```
 
 ### Manual installation
@@ -62,14 +62,14 @@ You can also copy the whole skill directory to `~/.agents/skills/sanmu-paper-sea
 
 ## Command reference
 
-Run from the skill directory. Point `--out` to a new directory in your personal workspace, not inside a public repository. On Windows, use the actual absolute path in quotes.
+Run from the skill directory. Point `--out` to a directory that does not yet exist in your personal workspace, not inside a public repository. On Windows, use the actual absolute path in quotes.
 
 ```bash
 python scripts/paper_search.py doctor
 
 # Topic, seed paper, author
-python scripts/paper_search.py search "generative inorganic materials design" --sources openalex,semantic-scholar,crossref --sort relevance --with-ranks --limit 5 --out /path/to/work/topic
-python scripts/paper_search.py lookup 10.1038/s41586-025-08628-5 --with-ranks --out /path/to/work/seed
+python scripts/paper_search.py search "generative inorganic materials design" --sources openalex,semantic-scholar,crossref --sort relevance --limit 5 --out /path/to/work/topic
+python scripts/paper_search.py lookup 10.1038/s41586-025-08628-5 --out /path/to/work/seed
 python scripts/paper_search.py author "Claudio Zeni" --provider semantic-scholar --out /path/to/work/authors
 python scripts/paper_search.py author "Tian Xie" --provider openalex --from-paper 10.1038/s41586-025-08628-5 --topic "materials" --sort cited --out /path/to/work/author-from-paper
 

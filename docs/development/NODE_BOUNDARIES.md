@@ -1,6 +1,6 @@
 # Node 执行边界与治理记录
 
-宿主约束及发布流程以 [项目记忆](PROJECT_MEMORY.md) 为准。本页只记录 Node 层的调用契约、状态归属和变更证据。表中入口位于根目录的 `scripts/`。MCP 单文件来自 `src/mcp/` 与 `src/shared/`，修改后运行 `python distribution/build.py sync-bundles`。外壳由 `python distribution/build.py sync-shell` 同步，独立 ZCode ZIP 另由构建器装配共享运行时。
+宿主约束及发布流程以 [项目记忆](PROJECT_MEMORY.md) 为准。本页只记录 Node 层的调用契约、状态归属和变更证据。表中入口位于根目录的 `scripts/`。MCP 单文件来自 `src/mcp/` 与 `src/shared/`，修改后运行 `python distribution/build.py sync-bundles`。
 
 ## 入口及依赖方向
 
@@ -12,7 +12,7 @@
 | `mcp-server.mjs` | `startStdio` 逐行解析 JSON-RPC，`handleRequest` 处理协商、资源与工具。`TOOLS` 定义公开的输入、可见性和行为。文献检索交给技能脚本，文档任务调用 doc2md | 输入校验、队列、工作区、面板投影、脱敏、文件事务及子进程生命周期 |
 | `zotero-tools.mjs` | `executeZoteroLibrary` 接收目标服务、授权回调和可替换的 fetch。MCP 保留论文导入和撤销的业务语义 | 先读版本再请求授权，写后核验。MCP 拥有本机授权记录、导入快照和缓存失效 |
 
-浏览器进程链为 `CLI panel → panel-server → CLI mcp → MCP` 或 `MCP open_panel → panel-server → CLI mcp → MCP`。子进程有 `SANMU_PANEL_WORKER=1`，不会递归打开工作台。DSH 和 ZCode 原生侧栏不启动这条浏览器链。Node 模块之间只单向导入，子进程回到入口属于另一个进程。
+浏览器进程链为 `CLI panel → panel-server → CLI mcp → MCP` 或 `MCP open_panel → panel-server → CLI mcp → MCP`。子进程有 `SANMU_PANEL_WORKER=1`，不会递归打开工作台。DSH 原生侧栏不启动这条浏览器链。Node 模块之间只单向导入，子进程回到入口属于另一个进程。
 
 ## 状态与数据契约
 
@@ -28,7 +28,7 @@
 
 `tools/call`、`_set_paper_note_tags` 与 `_claim_browser_pdf` 共用 `handleToolRequest` 的排队、作用域、结果和错误处理。旧批注请求只转换参数名和回执，写入走 `manage_basket`。旧 PDF 入口仍接收未包装参数，执行同一 `claimBrowserPdf`。移除统一入口会让三个调用方各自维护失败恢复、绑定及脱敏。
 
-验证使用 `node --test tests/harnesses/test_runtime.mjs tests/harnesses/test_panel_server.mjs tests/harnesses/test_zotero_tools.mjs tests/zcode-paper-search/test_mcp_server.mjs`。隔离目录按 CI 安装声明的 KaTeX 后，基线 50 项通过，迁移后 52 项通过。新增覆盖目录切换、相对读取、无效元数据、失败后排队、私有方法回执与脱敏。
+验证使用 `node --test tests/harnesses/test_runtime.mjs tests/harnesses/test_panel_server.mjs tests/harnesses/test_zotero_tools.mjs tests/workbench/test_mcp_server.mjs`。隔离目录按 CI 安装声明的 KaTeX 后，基线 50 项通过，迁移后 52 项通过。新增覆盖目录切换、相对读取、无效元数据、失败后排队、私有方法回执与脱敏。
 
 ## 决策 N2 · 检索批次生命周期
 
@@ -81,7 +81,7 @@ KaTeX 的启动、状态和按路径停止复用同一工作区定位。指定�
 - `src/shared/contracts.mjs` 统一维护版本、面板 URI、阶段标签、默认设置、9 通道配置元数据（`CONFIG_GROUPS`/`API_FIELDS`/`CHANNELS`）与脱敏/清洗函数；通过 `@browser-shared-start` / `@browser-shared-end` 标记同时供给 MCP 服务端与面板浏览器端。
 - `src/shared/errors.mjs` 提供 `SanmuError`、`ERROR_CODES` 与 `formatMcpErrorEnvelope`，在保持旧契约 `code: "execution_failed"` 兼容的前提下补充 `kind`、`retryable`、`runId`、`exitCode` 和 `details`。
 - `src/mcp/` 将服务端按无环有向分层拆分为 25 个独立 ES 模块（基础上下文/存储/配置/状态/身份 → Python 执行器/PDF/Zotero/富集/批次/图谱/文档任务 → 面板投影/动作/校验/协议/入口，以及 `src/mcp/tools/` 6 个工具注册模块）。
-- `distribution/assemble.py` 以零第三方依赖、按 POSIX 路径字典序稳定拓扑排序的方式将 `src/` 确定性装配为单文件 `scripts/mcp-server.mjs` 与 `assets/panel.html`（保留 CRLF），由 `python distribution/build.py sync-bundles` 同步单文件产物及 ZCode 外壳镜像。`distribution/build.py check` 和 `tests/architecture/check_architecture.py` 强制校验零漂移，且打包列表严格排除 `src/` 目录，维持 113 个运行时文件预算不变。
+- `distribution/assemble.py` 以零第三方依赖、按 POSIX 路径字典序稳定拓扑排序的方式将 `src/` 确定性装配为单文件 `scripts/mcp-server.mjs` 与 `assets/panel.html`（保留 CRLF），由 `python distribution/build.py sync-bundles` 同步单文件产物。`distribution/build.py check` 和 `tests/architecture/check_architecture.py` 强制校验零漂移，且打包列表严格排除 `src/` 目录，文件与体积预算取自 `distribution/manifest.json`。
 
 ## 决策 N6 · 跨进程文档租约、双文件 WAL 恢复与持久检索路径
 

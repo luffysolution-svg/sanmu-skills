@@ -30,8 +30,6 @@ function resolveHostPaths(envObj = process.env) {
     DEFAULT_PLUGIN_ROOT;
   const workspaceRoot =
     resolveEnvPath(envObj?.SANMU_WORKSPACE_ROOT) ||
-    resolveEnvPath(envObj?.ZCODE_WORKSPACE_ROOT) ||
-    resolveEnvPath(envObj?.ZCODE_PROJECT_DIR) ||
     resolveEnvPath(envObj?.DSH_WORKSPACE_ROOT) ||
     resolveEnvPath(envObj?.CLAUDE_PROJECT_DIR) ||
     process.cwd();
@@ -39,13 +37,12 @@ function resolveHostPaths(envObj = process.env) {
   const pluginData =
     resolveEnvPath(envObj?.SANMU_DATA_DIR) ||
     resolveEnvPath(envObj?.SANMU_PLUGIN_DATA) ||
-    resolveEnvPath(envObj?.ZCODE_PLUGIN_DATA) ||
     resolveEnvPath(envObj?.DSH_PLUGIN_DATA) ||
     resolveEnvPath(envObj?.CLAUDE_PLUGIN_DATA) ||
     resolveEnvPath(envObj?.PLUGIN_DATA) ||
     (dshHome
       ? join(dshHome, "plugin-data", "sanmu-paper-search")
-      : join(homedir(), envObj?.SANMU_HOST ? ".sanmu" : ".zcode", "plugin-data", "sanmu-paper-search"));
+      : join(homedir(), ".sanmu", "plugin-data", "sanmu-paper-search"));
   return { pluginRoot, workspaceRoot, pluginData };
 }
 
@@ -67,9 +64,8 @@ const CONFIG_PATH = join(PLUGIN_DATA, "config.json");
 const STATE_PATH = join(PLUGIN_DATA, "state.json");
 const EASYSCHOLAR_CACHE_PATH = join(PLUGIN_DATA, "easyscholar-cache.json");
 const ZOTERO_KEYS_PATH = join(PLUGIN_DATA, "zotero-local-keys.json");
-const OFFICIAL_ZOTERO_KEYS_PATH = join(dirname(PLUGIN_DATA), "zotero@zcode-plugins-official", "local-api-keys.json");
 
-const PANEL_HTML_PATH = [join(PLUGIN_ROOT, "assets", "panel.html"), join(PLUGIN_ROOT, "distribution", "zcode", "sanmu-paper-search", "assets", "panel.html")].find(existsSync) || join(PLUGIN_ROOT, "assets", "panel.html");
+const PANEL_HTML_PATH = join(PLUGIN_ROOT, "assets", "panel.html");
 const SKILLS_ROOT = resolveEnvPath(process.env.SANMU_SKILLS_ROOT) || join(PLUGIN_ROOT, "skills");
 const SEARCH_SCRIPTS = existsSync(join(SKILLS_ROOT, "sanmu-paper-search", "scripts", "paper_search.py"))
   ? join(SKILLS_ROOT, "sanmu-paper-search", "scripts") : join(PLUGIN_ROOT, "scripts");
@@ -107,11 +103,10 @@ async function prepareDocumentRuntime() {
 mkdirSync(RUNS_DIR, { recursive: true });
 mkdirSync(DOC2MD_JOBS_DIR, { recursive: true });
 
-// Source shell, workspace skill install, then user skill install. Application
+// Workspace skill install, then user skill install. Application
 // packages always prefer their own scripts and matching KaTeX installation.
 function doc2mdFallbackDirs() {
   return [
-    resolve(DEFAULT_PLUGIN_ROOT, "..", "..", "..", "skills", "sanmu-doc2md", "scripts"),
     join(workspaceRoot(), ".agents", "skills", "sanmu-doc2md", "scripts"),
     join(homedir(), ".agents", "skills", "sanmu-doc2md", "scripts")
   ];
@@ -125,7 +120,6 @@ function resolveDoc2mdScriptsDir() {
   }
   const candidates = [
     join(SKILLS_ROOT, "sanmu-doc2md", "scripts"),
-    resolve(PLUGIN_ROOT, "..", "..", "skills", "sanmu-doc2md", "scripts"),
     ...doc2mdFallbackDirs()
   ];
   for (const dir of candidates) {
@@ -222,4 +216,4 @@ function resolvePythonRuntime() {
   };
 }
 
-export { CONFIG_PATH, DOC2MD_JOBS_DIR, EASYSCHOLAR_CACHE_PATH, FETCH_PDF_PY, INITIAL_WORKSPACE_ROOT, OFFICIAL_ZOTERO_KEYS_PATH, PANEL_HTML_PATH, PAPER_SEARCH_PY, PLUGIN_ROOT, RUNS_DIR, STATE_PATH, ZOTERO_KEYS_PATH, closeBrowserPanel, ensureBrowserPanel, prepareDocumentRuntime, readUserConfigFromEnv, requestScope, resolveDoc2mdScriptsDir, resolveEnvPath, resolveHostPaths, resolveKatexNodeModules, resolvePythonRuntime, workspaceRoot, zoteroTools };
+export { CONFIG_PATH, DOC2MD_JOBS_DIR, EASYSCHOLAR_CACHE_PATH, FETCH_PDF_PY, INITIAL_WORKSPACE_ROOT, PANEL_HTML_PATH, PAPER_SEARCH_PY, PLUGIN_ROOT, RUNS_DIR, STATE_PATH, ZOTERO_KEYS_PATH, closeBrowserPanel, ensureBrowserPanel, prepareDocumentRuntime, readUserConfigFromEnv, requestScope, resolveDoc2mdScriptsDir, resolveEnvPath, resolveHostPaths, resolveKatexNodeModules, resolvePythonRuntime, workspaceRoot, zoteroTools };

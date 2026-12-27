@@ -2,7 +2,7 @@
 
 本文记录宿主契约与发版流程。模块所有权见[架构地图](ARCHITECTURE.md)，重构决策和未决事项见[治理记录](GOVERNANCE.md)，设计与验收见[工作台规范](../../DESIGN.md)。
 
-当前维护版的本地与线上状态见[分发核验](CHANNELS.md)，面向用户的版本要点见[更新记录](../../CHANGELOG.md)。从 1.13.0 起，渠道构建产生 7 份归档和 1 份校验清单。历史发版回执保留当时数量。
+当前维护版的本地与线上状态见[分发核验](CHANNELS.md)，面向用户的版本要点见[更新记录](../../CHANGELOG.md)。从 1.13.0 起，渠道构建产生 6 份归档和 1 份校验清单。历史发版回执保留当时数量。
 
 ## 一、项目范围
 
@@ -30,15 +30,15 @@
 │   ├── mcp-server.mjs          # 24 项 MCP 工具单文件产物（由 src/shared + src/mcp 装配）
 │   ├── runtime.mjs             # Python 私有 venv、依赖自检与锁管理
 │   ├── panel-server.mjs        # 独立浏览器工作台安全服务端（Origin/SameSite Strict）
+│   ├── dsh-plugin.mjs          # DeepSeek Harness 主机适配层
 │   ├── dsh-client.js           # DeepSeek Harness 原生客户端适配层
 │   └── zotero-tools.mjs        # 本机 Zotero 8+ 桌面端 API 联动
 ├── assets/                     # [运行时] 图标、Logo 与完整单文件工作台（panel.html，由 src/panel 装配）
-├── distribution/               # [分发] 各渠道外壳、装配与构建脚本及发布测试
+├── distribution/               # [分发] 各渠道清单、装配与构建脚本及发布测试
 │   ├── manifest.json           # 项目发布与渠道元数据清单
 │   ├── assemble.py             # 零依赖确定性单文件装配器（src/ -> mcp-server.mjs & panel.html）
 │   ├── build.py                # 自动化组装、静态校验与多渠道打包引擎
 │   ├── deepseek/               # DeepSeek 自建市场索引生成器与 index.json
-│   ├── zcode/sanmu-paper-search/ # ZCode 独立插件外壳与 DSH 适配器
 │   └── tests/                  # 打包回归与多平台归档一致性测试
 ├── tests/                      # 离线回归、架构守卫（tests/architecture）、各宿主集成测试与夹具
 └── 各宿主描述文件               # plugin.json、mcp.json、cordis.patch.yml 等
@@ -48,7 +48,7 @@
 
 ### 单源原则（Single Source of Truth）
 1. **技能业务逻辑仅存在于 `skills/`**：严禁在宿主外壳或发布目录下维护分叉的 Python 代码。
-2. **工作台与 MCP 模块化单源、单文件分发**：业务逻辑模块维护在 `src/shared/`、`src/mcp/` 与 `src/panel/`；修改 `src/` 后运行 `python distribution/build.py sync-bundles` 确定性装配单文件 `scripts/mcp-server.mjs`、`assets/panel.html` 及 ZCode 已跟踪外壳镜像并提交。构建与 CI 只校验并分发，拒绝同版本内容漂移，且严禁将 `src/` 打入发布归档。
+2. **工作台与 MCP 模块化单源、单文件分发**：业务逻辑模块维护在 `src/shared/`、`src/mcp/` 与 `src/panel/`；修改 `src/` 后运行 `python distribution/build.py sync-bundles` 确定性装配单文件 `scripts/mcp-server.mjs`、`assets/panel.html` 并提交。构建与 CI 只校验并分发，拒绝同版本内容漂移，且严禁将 `src/` 打入发布归档。
 3. **平台专用元数据在构建时注入**：源码 `SKILL.md` 保持标准 Agent Skills 规范，`metadata.version` 随版本同步。SkillHub 的 `slug`、顶层版本与展示名由 `distribution/build.py` 按 `manifest.json` 自动处理。
 
 ---
@@ -60,13 +60,13 @@
   - 0.3.0-rc.5 桌面包内置 Electron 44.11.5 和 Node 24.22.3，已在隔离 Node 模式验证。
   - 关键适配：`resolveNodeInvocation` 必须将 Electron 进程环境变量设为 `ELECTRON_RUN_AS_NODE=1`，且包管理器的 `pnpm` 参数不能当成 Node 参数传给运行时。
 - **宿主与客户端配对**：
-  - Host 适配器：`distribution/zcode/sanmu-paper-search/scripts/dsh-plugin.mjs`。
-  - Client 适配器：`scripts/dsh-client.js`（独立外壳中为 `distribution/zcode/sanmu-paper-search/scripts/dsh-client.js`，loader ID 对齐为 `sanmu-paper-search`）。
-  - Cordis 补丁：`cordis.patch.yml` 必须使用**包名**（合集为 `sanmu-skills`，独立外壳为 `sanmu-paper-search`），不能写相对路径，以便 DSH 客户端发现 `./client` 导出与 locale 元数据。
+  - Host 适配器：`scripts/dsh-plugin.mjs`。
+  - Client 适配器：`scripts/dsh-client.js`。
+  - Cordis 补丁：`cordis.patch.yml` 必须使用**包名** `sanmu-skills`，不能写相对路径，以便 DSH 客户端发现 `./client` 导出与 locale 元数据。
 - **1:1 原生 UI 还原架构**：
   - 原生 React 容器挂载于右侧栏 `sidebar.right.pane.tab`（Kind `sanmu-paper-search`）并在会话操作栏 `conversation.session.header.actions` 注册快捷按钮。
   - **不启动额外的 HTTP 监听器/端口**：通过既有认证连接的 `sanmuWorkbench/request` RPC 获取完整 `panel.html`，经 Agent lookup 绑定会话、权限和工作区；不经过命令日志。只读 `GET /sanmu-paper-search/workbench` 保留兼容入口，按宿主版本校验请求或已认证的 owner peer。
-  - 原生容器使用 `iframe srcDoc` 加载该完整文档，完全保留 ZCode 相同的 DOM 结构、CSS 样式、力导向物理引擎、时间轴与全部交互。
+  - 原生容器使用 `iframe srcDoc` 加载该完整文档，与浏览器工作台共用 DOM 结构、CSS 样式、力导向物理引擎、时间轴与全部交互。
 - **受控消息桥接（Message Bridge）**：
   - `tools/call` 经 RPC 进入宿主策略流水线。新注册表按 Agent 发现并绑定定义，批量接口读取首个结果，旧版单次接口按能力在调用前选择，禁止失败后切换签名重放。工具绑定工作区，操作不写聊天日志。
   - `ui/insert-draft`（支持草稿接口的 DSH 0.4.x）：通过 `SessionInputResolver.requestDraftInitialization(..., { whenDraftExists: 'append' })` 将分析/对比/精读草稿追加写入会话输入框并聚焦，完整保护用户已有草稿、绝不自动发送；旧版或繁忙时优雅降级剪贴板。`ui/message` 保留兼容。
@@ -77,13 +77,9 @@
 - **避坑红线**：
   - 曾安装的单文件旧插件 `dsh-plugin-sanmu-sidebar`（硬编码 55497 端口）必须在 profile 中保持禁用，严禁重复启用。
 
-### 2. ZCode 桌面端
-- **外壳配置**：合集用根 `.zcode-plugin/plugin.json`。独立包改 `distribution/zcode/sanmu-paper-search/.zcode-plugin/plugin.json`，执行 `sync-shell` 生成同包的 `.claude-plugin/plugin.json`。
-- **挂载模式**：
-  - `ui.surfaces` 注册 `ui://sanmu-paper-search/panel.html`，以原生 Webview 侧栏挂载。
-  - **单一 Server 规范**：MCP Server 键名统一收敛为 `sanmu`，消除历史版本 `sanmu` 与 `sanmu-paper-search` 双重声明导致的万级 Token 重复占用。
-- **Zotero 联动**：直连本机 `http://127.0.0.1:23119`，支持分类读取、条目存入、PDF 自动关联、一键撤销（undo）与桌面定位。
-- **缓存保护原则**：用户当前工作的 ZCode 插件安装缓存属于受保护环境，发布或测试时**严禁擅自覆盖、清空或重建低于当前版本的旧缓存**。
+### 2. 通用 MCP 与浏览器工作台
+
+根 `mcp.json` 通过 `node scripts/sanmu.mjs mcp` 启动单一服务 `sanmu`。桌面 DSH 使用原生会话桥，浏览器用 `panel-server.mjs`。插件目录只有一份 `assets/panel.html` 和一份 `scripts/mcp-server.mjs`。本机 Zotero 8+ 写入经库身份和授权核验，凭证只从当前插件数据目录读取。
 
 ### 3. Claude Code & OpenAI Codex
 - **Claude Code**：`.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json` 与 `.mcp.json`，支持 `claude plugin marketplace add` 及直接加载。
@@ -95,7 +91,7 @@
 - `extensions/pi.ts` 调用官方 `registerMcpServer` 挂载 24 工具，支持 `pi install`。
 
 ### 5. 腾讯 SkillHub
-- **SkillHub**：三个独立单技能包（`sanmu-doc2md`、`sanmu-paper-reader`、`sanmu-paper-search`），版本与合集一致。必须排除 `LICENSE`（平台拒绝无扩展名文件），解压累计 ≤50 MiB，单包 ≤200 文件、≤10 MB。
+- **SkillHub**：三个独立单技能包（`sanmu-doc2md`、`sanmu-paper-reader`、`sanmu-paper-search`），版本与合集一致。只在 `skillhub/<技能名>/` 上传目录排除 `LICENSE`（平台拒绝无扩展名文件），通用下载 ZIP 保留原版技能头和许可证，解压累计 ≤50 MiB，单包 ≤200 文件、≤10 MB。
 
 ---
 
@@ -104,7 +100,7 @@
 发布新版本是一项严肃的工程操作，必须严格遵循以下步骤与约束，**不得跳步**：
 
 ### 1. 发布前准备与版本号对齐
-发布版本由 `distribution/manifest.json` 的 `version` 决定。调整后运行 `python distribution/build.py sync-versions`，检查三份 `SKILL.md`、doc2md 辅助包、宿主清单、带版本的市场条目、运行文件及镜像差异。该命令保留文件换行，不改 DeepSeek 固定提交索引。修改 `src/` 时使用 `sync-bundles`，只改外壳镜像的来源文件时使用 `sync-shell`。两条命令后均需校验并将生成文件纳入提交。文档中描述历史版本的段落单独核对。
+发布版本由 `distribution/manifest.json` 的 `version` 决定。调整后运行 `python distribution/build.py sync-versions`，检查三份 `SKILL.md`、doc2md 辅助包、宿主清单、带版本的市场条目、运行文件及单文件产物差异。该命令保留文件换行，不改 DeepSeek 固定提交索引。修改 `src/` 时使用 `sync-bundles`。两条命令后均需校验并将生成文件纳入提交。文档中描述历史版本的段落单独核对。
 
 ### 2. Git 跟踪原则（严防静默漏包）
 `distribution/build.py` 的核心设计机制是**只打包 Git 已跟踪（tracked / staged）的文件**。
@@ -133,19 +129,20 @@ python -B -m unittest discover -s distribution/tests -v
 SANMU_TEST_HOSTS=1 python tests/harnesses/test_marketplace_hosts.py
 node --test tests/mcp/*.mjs
 node --test tests/harnesses/*.mjs
-node --test tests/zcode-paper-search/test_mcp_server.mjs tests/zcode-paper-search/test_panel.mjs
+node --test tests/workbench/test_mcp_server.mjs tests/workbench/test_panel.mjs
 
 # 4. 技能级 Python 离线测试
 python -m unittest discover -s tests/sanmu-paper-search -v
 python -m unittest discover -s tests/sanmu-paper-reader -v
 python -B tests/sanmu-doc2md/_selftest.py
+python -B tests/harnesses/test_standalone_skills.py
 
 # 5. 页面变更额外运行浏览器布局与视觉回归检查
-python tests/zcode-paper-search/check_design.py
-python tests/zcode-paper-search/check_layout.py
-python tests/zcode-paper-search/check_visual_regression.py --metrics dist/layout/metrics.json
-python tests/zcode-paper-search/check_reader.py --out dist/layout/reader
-python tests/zcode-paper-search/check_workbench.py
+python tests/workbench/check_design.py
+python tests/workbench/check_layout.py
+python tests/workbench/check_visual_regression.py --metrics dist/layout/metrics.json
+python tests/workbench/check_reader.py --out dist/layout/reader
+python tests/workbench/check_workbench.py
 ```
 
 ### 4. 正式构建打包
@@ -153,13 +150,14 @@ python tests/zcode-paper-search/check_workbench.py
 ```bash
 python distribution/build.py build --flat --out dist/release-<version>-<date>
 ```
-发布目录只包含 5 个 ZIP、2 个内容相同的 TGZ 和按文件名校验的 `SHA256SUMS`。必须保留固定文件名 `sanmu-skills.tgz` 供 dshmarket 跟踪。需要独立渠道目录时在另一新目录省略 `--flat`，见[归档用途](../../distribution/README.md#构建产物)。
+通用单技能 ZIP 直接使用 `skills/` 原始文件，禁止注入 SkillHub 专有顶层字段。平台上传用非平铺构建的 `skillhub/<技能名>/` 目录。
 
-验证归档时，`--runtime` 指向已经准备好 Python 和 KaTeX 的隔离数据目录。在临时工作区从两个 ZIP 的 ZCode 清单启动 MCP，读取工作台，运行本地合成 PDF 解析、独立校验与阅读清单检查。
+发布目录只包含 4 个 ZIP、2 个内容相同的 TGZ 和按文件名校验的 `SHA256SUMS`。必须保留固定文件名 `sanmu-skills.tgz` 供 dshmarket 跟踪。需要独立渠道目录时在另一新目录省略 `--flat`，见[归档用途](../../distribution/README.md#构建产物)。
+
+验证归档时，`--runtime` 指向已经准备好 Python 和 KaTeX 的隔离数据目录。在临时工作区从合集 ZIP 的 `mcp.json`启动 MCP，读取工作台，运行本地合成 PDF 解析、独立校验与阅读清单检查。
 
 ```sh
 python tests/harnesses/artifact_smoke.py <合集ZIP> --runtime <隔离数据目录>
-python tests/harnesses/artifact_smoke.py <ZCode独立ZIP> --runtime <隔离数据目录>
 ```
 
 ### 5. 源码提交与 DeepSeek 市场索引两阶段固定
@@ -187,7 +185,7 @@ git tag -a v<version> -m "sanmu-skills v<version> release"
 # 先 fetch 并确认 origin/main 是当前 HEAD 的祖先，从通过检查的工作树原子推送
 git push --atomic origin HEAD:refs/heads/main refs/tags/v<version>
 
-# 平铺上传全部 8 项发布资产至 GitHub Release
+# 平铺上传全部 7 项发布资产至 GitHub Release
 gh release create v<version> <平铺资产目录>/* \
   --repo luffysolution-svg/sanmu-skills \
   --verify-tag \
@@ -197,7 +195,7 @@ gh release create v<version> <平铺资产目录>/* \
 
 ### 7. 发布后验证与 DeepSeek Harness 全生态多平台联动清单
 每次发布新版本（尤其涉及 DeepSeek Harness 插件更新）必须按以下清单逐一核对全部渠道，不得只看 GitHub Release 而遗漏国内镜像或社区插件市场：
-1. **重新下载远端资产校验**：使用 `gh release download` 将 GitHub 上的 8 项资产下载到临时目录，逐一比对 SHA-256，确保 CDN 传输无损且与 `SHA256SUMS` 100% 一致，且固定文件名 `sanmu-skills.tgz` 已更新。
+1. **重新下载远端资产校验**：使用 `gh release download` 将 GitHub 上的 7 项资产下载到临时目录，逐一比对 SHA-256，确保 CDN 传输无损且与 `SHA256SUMS` 100% 一致，且固定文件名 `sanmu-skills.tgz` 已更新。
 2. **npm 官方源 Trusted Publishing（OIDC 自动发布与 README 呈现）**：
    - 绑定关系（已在 npmjs.com 验证为 `Status: Valid`）：仓库 `luffysolution-svg/sanmu-skills`、工作流 `.github/workflows/publish-npm.yml`、权限 `Allow npm publish`；账号策略保持 `Require two-factor authentication and disallow bypass 2fa tokens`。
    - 触发与机制：创建 GitHub Release（`release: [published]`）或手动 `workflow_dispatch` 时，工作流以最小权限（`contents: read` + `id-token: write`）、Node 24（npm ≥ 11.5.1，且 `actions/setup-node` **不设置 `registry-url`**，避免生成空的 `_authToken` 干扰 OIDC）自动执行 `build.py check`、`check_npm.py`、`check_architecture.py` 及标签/版本一致性核对。
@@ -236,7 +234,7 @@ gh release create v<version> <平铺资产目录>/* \
    - 严禁在 `F:\个人知识库\` 根目录下创建 `plugins/` 或 `dist/` 目录。
    - 临时构建、测试夹具和诊断日志放在当前仓库的 `dist/`。本地私有资料放在已排除的 `.local/`。
 2. **严禁破坏用户现有可用环境**：
-   - 用户已有的 ZCode 本地插件配置、凭证和运行数据属于受保护财产，任何调试或更新不得无故清空或破坏。
+   - 用户已有的各客户端本地插件配置、凭证和运行数据属于受保护财产，任何调试或更新不得无故清空或破坏。
    - 不随意修改已保存的 API Key（SciVerse、AI4Scholar、MinerU 等），凭证脱敏展示与传输。
 3. **绝不冒称未发生的发布状态**：
    - 生成了 npm `.tgz` 不等于在 npm 公共 Registry 上发布了包（npm 需独立账号发布）。

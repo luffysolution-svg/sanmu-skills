@@ -1,6 +1,6 @@
 # 首次配置
 
-第一次使用、或者 `doctor` 显示某个来源未配置时读这份文件。本技能**不配置任何 key 也能用**：OpenAlex、Semantic Scholar、Crossref 和 Europe PMC 都支持匿名访问，只是更容易被限流。所以先帮用户把检索跑起来，等真正遇到限流、或者需要 Google Scholar 这类付费来源时，再引导配置，不要一上来就要求用户注册一堆账号。
+只在需要某个来源或排查连接时查阅。可从 Crossref 或 Europe PMC 开始，匿名来源可能限流。按实际响应说明可用范围。
 
 ## 目录
 
@@ -16,7 +16,7 @@
 python scripts/paper_search.py doctor
 ```
 
-`configuration` 里每项是 `true` / `false`，只说明有没有配置，不显示值。把结果翻译成用户听得懂的话，例如“OpenAlex 和 Semantic Scholar 目前是匿名访问，查几篇没问题，批量检索可能会被限流”。
+`configuration` 里每项是 `true` / `false`，只说明有没有配置，不显示值。把结果翻译成用户听得懂的话，例如“未配置 OpenAlex 和 Semantic Scholar 密钥，匿名请求可能受限”。
 
 ## 哪些值得配
 
@@ -53,24 +53,21 @@ key 等同于密码，最好不要出现在聊天记录里。推荐让用户**�
 
 把下面命令里的 `OPENALEX_API_KEY` 换成要配置的变量名，每个 key 运行一次。
 
-**Windows（PowerShell）**：保存到当前用户的环境变量，以后一直有效：
+优先使用客户端的凭证设置。也可以在自己的交互终端临时设置，随后在同一终端运行脚本或启动 Agent。单独打开的桌面应用不一定继承这些值。不要把密钥贴进聊天、启动脚本或项目文件。
+
+PowerShell
 
 ```powershell
-$t = [System.Net.NetworkCredential]::new('', (Read-Host 'API key' -AsSecureString)).Password
-[Environment]::SetEnvironmentVariable('OPENALEX_API_KEY', $t, 'User'); Remove-Variable t
+$env:OPENALEX_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Token' -AsSecureString)).Password
 ```
 
-**macOS / Linux**：写入 shell 配置文件（zsh 用 `~/.zshrc`，bash 用 `~/.bashrc`）：
+Bash 或 zsh
 
-```bash
-read -r -s -p 'API key: ' t && echo "export OPENALEX_API_KEY='$t'" >> ~/.zshrc && unset t
+```sh
+export OPENALEX_API_KEY="$(python -c 'import getpass; print(getpass.getpass("Token: "))')"
 ```
 
-邮箱不是机密，可以直接设置，例如 PowerShell：`[Environment]::SetEnvironmentVariable('POLITE_EMAIL', 'name@example.com', 'User')`。
-
-配置完成后，**重启 AI 助手**（或者在新终端里重新启动它）。已经在运行的进程读不到新设置的环境变量。重启后再运行 `doctor` 确认。
-
-如果用户已经把 key 直接贴进了聊天，可以用它帮忙完成配置，但不要在回复里复述 key；同时提醒用户 key 已经留在聊天记录里，介意的话可以到对应控制台作废后重新生成。不要把 key 写进 `.env`、脚本、命令行参数或运行记录。
+检查配置时只看是否已设置，不回显值。误公开的密钥请在对应服务中撤销并重新生成。
 
 ## 常见问题
 

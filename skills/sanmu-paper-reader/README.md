@@ -80,7 +80,7 @@ https://github.com/luffysolution-svg/sanmu-skills
 npx skills add luffysolution-svg/sanmu-skills --skill sanmu-paper-reader -g
 ```
 
-核心解读与证据、主题、基准工具使用Python 3.10+标准库。`si_probe.py`、`extract_si_figures.py`需要PyMuPDF，`crop_subfigures.py`需要Pillow；使用这些功能时，从技能目录在独立虚拟环境安装：
+助手可直接解读能读取的材料。证据、主题、基准工具使用 Python 3.10+ 标准库。`si_probe.py`、`extract_si_figures.py`需要PyMuPDF，`crop_subfigures.py`需要Pillow；使用这些功能时，从技能目录在独立虚拟环境安装：
 
 ```bash
 python -m pip install -r requirements.txt
@@ -112,22 +112,22 @@ python -m pip install -r requirements.txt
 
 ## 离线证据与科研辅助工具
 
-从技能目录运行：
+从个人工作区运行，替换技能目录，输出使用新路径。证据清单只枚举 Markdown。
 
 ```bash
 # 1. 证据核验与清单生成
-python scripts/evidence_tools.py inventory ./sources --out ./work/sources.json
-python scripts/evidence_tools.py check ./work/evidence.json --root ./sources --out ./work/check.json
+python "<技能目录>/scripts/evidence_tools.py" inventory ./sources --out ./work/sources.json
+python "<技能目录>/scripts/evidence_tools.py" check ./work/evidence.json --root ./sources --out ./work/check.json
 
 # 2. 有文字层的 SI 定向检索与附图/整页预览
-python scripts/si_probe.py ./sources/paper-SI.pdf --search "TEOA,xenon,Hubbard"
-python scripts/extract_si_figures.py ./sources/paper-SI.pdf --out-dir ./images/SI
+python "<技能目录>/scripts/si_probe.py" ./sources/paper-SI.pdf --search "TEOA,xenon,Hubbard"
+python "<技能目录>/scripts/extract_si_figures.py" ./sources/paper-SI.pdf --out-dir ./images/SI
 
 # 3. 大图子面板精准切片 (Sub-figure Crop)
-python scripts/crop_subfigures.py ./images/master_fig.png --out-dir ./images/subfigures --spec-json ./crops.json
+python "<技能目录>/scripts/crop_subfigures.py" ./images/master_fig.png --out-dir ./images/subfigures --spec-json ./crops.json
 
 # 4. 性能 Benchmark 结构化横向入库
-python scripts/benchmark_collector.py add ./benchmarks.csv --json-entry '{"doi":"10.1002/adma.202313513","condition_id":"420nm","activity_rate":"10.71","activity_unit":"mmol g-1 h-1","source":"SI p.4 Table S1"}'
+python "<技能目录>/scripts/benchmark_collector.py" add ./benchmarks.csv --json-entry '{"doi":"10.1002/adma.202313513","condition_id":"420nm","activity_rate":"10.71","activity_unit":"mmol g-1 h-1","source":"SI p.4 Table S1"}'
 
 ```
 
@@ -144,9 +144,9 @@ python scripts/benchmark_collector.py add ./benchmarks.csv --json-entry '{"doi":
 已有教材、课件、论文或 SI 解析稿需要反复问答时，可用标准库工具建立主题入口，保留源文件哈希与原文行号：
 
 ```bash
-python scripts/topic_tools.py build --root ./sources --files textbook.md paper.md --out ./work/topics
-python scripts/topic_tools.py query ./work/topics --root ./sources --query "一级反应半衰期与初始浓度有关吗" --limit 5
-python scripts/topic_tools.py read ./work/topics --root ./sources --id "<返回的块 ID>"
+python "<技能目录>/scripts/topic_tools.py" build --root ./sources --files textbook.md paper.md --out ./work/topics
+python "<技能目录>/scripts/topic_tools.py" query ./work/topics --root ./sources --query "一级反应半衰期与初始浓度有关吗" --limit 5
+python "<技能目录>/scripts/topic_tools.py" read ./work/topics --root ./sources --id "<返回的块 ID>"
 ```
 
 有 doc2md `agent/` 索引时增加 `--agent-index ./sources/agent` 复用分块与页码；没有页码映射时只给行号。中文同义表达可用 `--terms` 补充原文关键词。工具生成章节路由和候选片段，不自动生成摘要或科学结论；来源变化会拒绝查询，需重建并复核证据。助手按“主题入口、可选摘要、原文证据”升级阅读，数值、公式、条件和分歧回源核对。详见 [读取与实际问答验证规范](references/topic-reading.md)。

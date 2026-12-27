@@ -27,5 +27,4 @@ jobs:
             dist/*.zip
             dist/npm/*.tgz
             dist/SHA256SUMS
-            dist/skillhub/*.zip
-            dist/zcode/*.zip
+            dist/skills/*.zip

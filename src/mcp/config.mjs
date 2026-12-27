@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter as pathDelimiter, join, resolve } from "node:path";
-import { CONFIG_PATH, DOC2MD_JOBS_DIR, EASYSCHOLAR_CACHE_PATH, OFFICIAL_ZOTERO_KEYS_PATH, RUNS_DIR, ZOTERO_KEYS_PATH, readUserConfigFromEnv, requestScope, resolveDoc2mdScriptsDir, resolveEnvPath, resolveKatexNodeModules, resolvePythonRuntime, workspaceRoot } from "./runtime-context.mjs";
+import { CONFIG_PATH, DOC2MD_JOBS_DIR, EASYSCHOLAR_CACHE_PATH, RUNS_DIR, ZOTERO_KEYS_PATH, readUserConfigFromEnv, requestScope, resolveDoc2mdScriptsDir, resolveEnvPath, resolveKatexNodeModules, resolvePythonRuntime, workspaceRoot } from "./runtime-context.mjs";
 import { readJsonSafe, readStoredObject, resolveOutputDir, withFileLockSync, writeJsonSafe } from "./storage.mjs";
 import { API_PORTAL_URLS, CHANNELS, CHANNEL_BY_FIELD, DEFAULT_SETTINGS, SECRET_ENV_NAMES, cleanSecretInput, maskCredentialValue } from "../shared/contracts.mjs";
 
@@ -90,10 +90,8 @@ function redactSecrets(value) {
       secrets.add(trimmed.replace(/\s+/g, ""));
     }
   }
-  for (const keyFile of [ZOTERO_KEYS_PATH, OFFICIAL_ZOTERO_KEYS_PATH]) {
-    for (const key of Object.values(readJsonSafe(keyFile, {}) || {})) {
-      if (typeof key === "string" && key) secrets.add(key);
-    }
+  for (const key of Object.values(readJsonSafe(ZOTERO_KEYS_PATH, {}) || {})) {
+    if (typeof key === "string" && key) secrets.add(key);
   }
   const ordered = [...secrets].filter(Boolean).sort((a, b) => b.length - a.length);
   const visit = (item) => {

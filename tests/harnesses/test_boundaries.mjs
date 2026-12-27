@@ -30,7 +30,7 @@ test("CLI and MCP can load runtime modules without reverse or host imports", asy
     [url("scripts/runtime.mjs"), []],
     [url("scripts/panel-server.mjs"), []],
     [url("scripts/zotero-tools.mjs"), []],
-    [url("distribution/zcode/sanmu-paper-search/scripts/dsh-plugin.mjs"), []],
+    [url("scripts/dsh-plugin.mjs"), []],
   ]);
   const hooks = registerHooks({
     resolve(specifier, context, next) {

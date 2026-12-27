@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from 'node:child_process';
 import { after, test } from "node:test";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -11,7 +11,7 @@ import { makePanel } from "./panel-harness.mjs";
 import { resolveConfigEnvironment } from "../../scripts/runtime.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const serverPath = resolve(here, "../../distribution/zcode/sanmu-paper-search/scripts/mcp-server.mjs");
+const serverPath = resolve(here, "../../scripts/mcp-server.mjs");
 const root = mkdtempSync(join(tmpdir(), "sanmu-mcp-unit-"));
 const plugin = join(root, "plugin");
 const data = join(root, "data");
@@ -23,7 +23,7 @@ copyFileSync(join(here, "mcp-python-fixture.py"), join(plugin, "scripts/paper_se
 copyFileSync(join(here, "mcp-python-fixture.py"), join(plugin, "scripts/fetch_pdf.py"));
 writeFileSync(join(plugin, "assets/panel.html"), "<!doctype html><title>Fixture panel</title>");
 const env = {
-  SANMU_PLUGIN_ROOT: plugin, ZCODE_PLUGIN_DATA: data, ZCODE_WORKSPACE_ROOT: workspace,
+  SANMU_PLUGIN_ROOT: plugin, SANMU_DATA_DIR: data, SANMU_WORKSPACE_ROOT: workspace,
   USER_CONFIG_ZOTERO_URL: "http://127.0.0.1:1", USER_CONFIG_EXPORT_SUBDIR: "inherited-export",
   USER_CONFIG_EXA_API_KEY: "FAKE_UNIT_USER_KEY", EXA_API_KEY: "FAKE_UNIT_SYSTEM_KEY",
   OPENALEX_EMAIL: "system@example.test", USER_CONFIG_POLITE_EMAIL: "user@example.test"
@@ -401,6 +401,9 @@ test("MCP offline regressions", async (t) => {
     writeFileSync(join(workspace, "note.txt"), "readable external note FAKE_UNIT_PANEL_KEY");
     expectError(await call("read_run_file", { runId: "fixture-run", relativePath: "../../config.json" }));
     expectError(await call("read_run_file", { relativePath: join(data, "config.json") }));
+    const credentialFile = join(workspace, "local-api-keys.json");
+    json(credentialFile, { server: "FAKE_PRIVATE_KEY" });
+    expectError(await call("read_run_file", { relativePath: credentialFile }), /密钥/);
     const normal = await call("read_run_file", { relativePath: join(workspace, "note.txt") });
     assert.equal(normal.structuredContent.content, "readable external note [REDACTED]");
     const report = await call("read_run_file", { runId: "fixture-run", relativePath: "papers.json" });
@@ -766,26 +769,26 @@ test("MCP offline regressions", async (t) => {
     assert.equal(JSON.parse(readFileSync(join(data, "state.json"), "utf8")).zoteroImports.ABCD2345, undefined);
   });
 
-  await t.test("v1.7.0 Req 0: cross-harness env resolution ignores unexpanded ${...} templates and falls back across ZCode/DSH/Claude", async () => {
+  await t.test("v1.7.0 Req 0: cross-harness env resolution ignores unexpanded ${...} templates and falls back across DSH/Claude", async () => {
     assert.equal(resolveEnvPath(""), "");
     assert.equal(resolveEnvPath("  "), "");
-    assert.equal(resolveEnvPath("${ZCODE_PROJECT_DIR}"), "");
+    assert.equal(resolveEnvPath("${SANMU_WORKSPACE_ROOT}"), "");
     assert.equal(resolveEnvPath("prefix/${user_config.politeEmail}"), "");
     assert.equal(resolveEnvPath("F:\\knowledge-base"), "F:\\knowledge-base");
     assert.equal(readUserConfigFromEnv("USER_CONFIG_POLITE_EMAIL", { USER_CONFIG_POLITE_EMAIL: "${user_config.politeEmail}" }), "");
     assert.equal(readUserConfigFromEnv("USER_CONFIG_POLITE_EMAIL", { USER_CONFIG_POLITE_EMAIL: "real@scau.edu.cn" }), "real@scau.edu.cn");
 
     const dshPaths = resolveHostPaths({
-      ZCODE_WORKSPACE_ROOT: "${ZCODE_PROJECT_DIR}",
+      SANMU_WORKSPACE_ROOT: "${SANMU_WORKSPACE_ROOT}",
       DSH_WORKSPACE_ROOT: "/tmp/dsh-workspace",
-      ZCODE_PLUGIN_DATA: "${ZCODE_PLUGIN_DATA}",
+      SANMU_DATA_DIR: "${SANMU_DATA_DIR}",
       DSH_HOME: "/tmp/dsh-home"
     });
     assert.equal(dshPaths.workspaceRoot, "/tmp/dsh-workspace");
     assert.equal(dshPaths.pluginData, join("/tmp/dsh-home", "plugin-data", "sanmu-paper-search"));
 
     const claudePaths = resolveHostPaths({
-      ZCODE_PROJECT_DIR: "${ZCODE_PROJECT_DIR}",
+      SANMU_WORKSPACE_ROOT: "${SANMU_WORKSPACE_ROOT}",
       CLAUDE_PROJECT_DIR: "/tmp/claude-proj",
       CLAUDE_PLUGIN_DATA: "/tmp/claude-data"
     });
@@ -794,22 +797,22 @@ test("MCP offline regressions", async (t) => {
   });
 
   await t.test('DSH bundle starts outside its package and explicitly passes credentials through the host environment scrub', async () => {
-    const patch = resolve(here, '../../distribution/zcode/sanmu-paper-search/cordis.patch.yml');
+    const patch = resolve(here, '../../cordis.patch.yml');
     const patchText = readFileSync(patch, 'utf8');
     const idMatch = patchText.match(/-\s*id:\s*([^\r\n#]+)/);
     const nameMatch = patchText.match(/name:\s*["']?([^"'\r\n#]+)["']?/);
     const row = { id: idMatch?.[1]?.trim(), name: nameMatch?.[1]?.trim() };
     const hostEnv = { DSH_HOME: join(root, 'dsh-home'), DSH_WORKSPACE_ROOT: workspace,
       USER_CONFIG_EXA_API_KEY: 'FAKE_DSH_EXA_KEY', USER_CONFIG_SCIVERSE_API_KEY: 'FAKE_DSH_SCIVERSE_KEY', USER_CONFIG_POLITE_EMAIL: 'dsh@example.test' };
-    assert.equal(row.name, 'sanmu-paper-search');
-    const shell = resolve(here, '../../distribution/zcode/sanmu-paper-search');
+    assert.equal(row.name, 'sanmu-skills');
+    const shell = resolve(here, '../..');
     const adapter = resolve(shell, JSON.parse(readFileSync(join(shell, 'package.json'), 'utf8')).main);
     const localAdapter = join(plugin, 'scripts/dsh-plugin.mjs');
     copyFileSync(adapter, localAdapter);
     copyFileSync(serverPath, join(plugin, 'scripts/mcp-server.mjs'));
     const module = await import(pathToFileURL(localAdapter).href);
     const config = module.createMcpConfig(hostEnv);
-    const childEnv = Object.fromEntries(Object.keys(process.env).filter(k => /API_KEY|USER_CONFIG|ZCODE_|CLAUDE_|DSH_/.test(k)).map(k => [k, '']));
+    const childEnv = Object.fromEntries(Object.keys(process.env).filter(k => /API_KEY|USER_CONFIG|SANMU_|CLAUDE_|DSH_/.test(k)).map(k => [k, '']));
     const client = startMcpServer(config.args[0], { env: { ...childEnv, ...config.env }, cwd: config.cwd || workspace });
     try {
       await client.request('initialize');
@@ -1144,6 +1147,9 @@ sys.exit("fixture assembly stopped")
   await t.test("v1.9.0 doc2md: pick_system_path, list_zotero_pdf_items, run_doc2md research+SI & preview server", async () => {
     reset();
     process.env.SANMU_TEST_NO_BROWSER = "1";
+    cpSync(resolve(here, "../../skills/sanmu-doc2md"), join(plugin, "skills/sanmu-doc2md"), {
+      recursive: true, filter: name => !/(?:__pycache__|\.venv)$/.test(name)
+    });
     await call("save_config", {
       mineruApiToken: "mineru_secret_token_999",
       doc2mdSubdir: "custom-kb-out"

@@ -14,6 +14,7 @@ from pathlib import Path, PureWindowsPath
 from markdown_it import MarkdownIt
 
 from build_support import contained, relative_name
+from markdown_metadata import mask_frontmatter, split_frontmatter
 from markdown_resources import scan_math
 
 
@@ -197,7 +198,7 @@ def _layout(text):
                   bisect_right(offsets, span.stop - 1)) for span in spans if span.display]
     # Preserve an unfinished formula as one block; validation reports the error.
     protected.extend((bisect_right(offsets, issue['offset']) - 1, len(lines)) for issue in issues)
-    tokens = MarkdownIt('commonmark', {'html': True}).enable('table').parse(text)
+    tokens = MarkdownIt('commonmark', {'html': True}).enable('table').parse(mask_frontmatter(text))
     intervals = [tuple(token.map) for token in tokens if token.map and token.level == 0]
     intervals.extend(protected)
     # Merge overlapping ranges, but retain boundaries between adjacent blocks.
@@ -414,13 +415,23 @@ def validate_agent_index(root):
             for entry in entries:
                 if entry.get('start_line') is not None:
                     mapped.update(range(entry['start_line'], entry['end_line'] + 1))
-            # The generated chapter H1 precedes the first source page.
+            # Generated metadata, the SI backlink and the chapter H1 have no PDF page.
+            body = mask_frontmatter(text)
             exempt = set()
-            for token in MarkdownIt('commonmark').parse(text):
+            if body != text and '> [!info] 关联主文' in body:
+                from research_metadata import clean_document_link, supplement_banner
+                metadata, content = split_frontmatter(text)
+                if metadata.get('supplement_to'):
+                    banner = supplement_banner(clean_document_link(metadata['supplement_to']))
+                    if content.lstrip().replace('\r\n', '\n').startswith(banner):
+                        start = body[:body.index('> [!info] 关联主文')].count('\n') + 1
+                        exempt.update(range(start, start + banner.count('\n')))
+            for token in MarkdownIt('commonmark').parse(body):
                 if token.type == 'heading_open' and token.tag == 'h1' and token.map:
                     exempt.update(range(token.map[0] + 1, token.map[1] + 1))
                     break
-            missing = [i for i, line in enumerate(lines, 1) if line.strip() and i not in mapped and i not in exempt]
+            missing = [i for i, line in enumerate(body.splitlines(), 1)
+                       if line.strip() and i not in mapped and i not in exempt]
             if missing:
                 errors.append(f'{file}: page-map does not cover content lines {missing[:10]}')
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:

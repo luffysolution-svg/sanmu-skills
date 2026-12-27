@@ -9,8 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const canonical = join(root, 'distribution/zcode/sanmu-paper-search');
-const adapterPath = join(canonical, 'scripts/dsh-plugin.mjs');
+const adapterPath = join(root, 'scripts/dsh-plugin.mjs');
 const expectedSkills = ['sanmu-doc2md', 'sanmu-paper-reader', 'sanmu-paper-search'];
 const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
 const prefix = 'mcp__sanmu-paper-search__';
@@ -37,14 +36,13 @@ async function fixturePeers(directory) {
   }
 }
 
-async function fixturePackage(directory, { shell = false, peers = true } = {}) {
-  const adapter = shell ? join(directory, 'scripts/dsh-plugin.mjs')
-    : join(directory, 'distribution/zcode/sanmu-paper-search/scripts/dsh-plugin.mjs');
+async function fixturePackage(directory, { directServer = false, peers = true } = {}) {
+  const adapter = join(directory, 'scripts/dsh-plugin.mjs');
   await mkdir(dirname(adapter), { recursive: true });
   await cp(adapterPath, adapter);
   await writeFile(join(dirname(adapter), 'mcp-server.mjs'), '// fixture path; fake peer owns startup\n');
   await writeFile(join(directory, 'package.json'), JSON.stringify({ name: 'sanmu-skills', type: 'module', version: manifest.version }));
-  if (!shell) {
+  if (!directServer) {
     await mkdir(join(directory, 'scripts'), { recursive: true });
     await writeFile(join(directory, 'scripts/sanmu.mjs'), '// shared CLI fixture\n');
   }
@@ -228,45 +226,43 @@ async function runNode(source, directory, environment = {}) {
 }
 
 test('DSH bundle manifests use package exports, installable patches, and optional host peers', async () => {
-  for (const directory of [root, canonical]) {
-    const pkg = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
-    assert.equal(pkg.version, manifest.version);
-    assert.equal(pkg.dsh.manifestVersion, 1);
-    assert.equal(pkg.engines.dsh, manifest.engines.dsh);
-    const patch = await readFile(join(directory, pkg.dsh.bundle.patch), 'utf8');
-    assert.match(patch, /id: sanmu-skills/);
-    const request = patch.match(/name:\s*["']([^"']+)["']/)?.[1];
-    assert.equal(request, pkg.name);
-    assert.ok(existsSync(resolve(directory, pkg.exports['.'])));
-    for (const peer of ['@deepseek-ai/dsh-mcp-client', '@deepseek-ai/dsh-skill-filesystem']) {
-      assert.equal(pkg.peerDependenciesMeta[peer].optional, true);
-      assert.equal(pkg.peerDependencies[peer], pkg.engines.dsh);
-    }
+  const directory = root;
+  const pkg = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'));
+  assert.equal(pkg.version, manifest.version);
+  assert.equal(pkg.dsh.manifestVersion, 1);
+  assert.equal(pkg.engines.dsh, manifest.engines.dsh);
+  const patch = await readFile(join(directory, pkg.dsh.bundle.patch), 'utf8');
+  assert.match(patch, /id: sanmu-skills/);
+  const request = patch.match(/name:\s*["']([^"']+)["']/)?.[1];
+  assert.equal(request, pkg.name);
+  assert.ok(existsSync(resolve(directory, pkg.exports['.'])));
+  for (const peer of ['@deepseek-ai/dsh-mcp-client', '@deepseek-ai/dsh-skill-filesystem']) {
+    assert.equal(pkg.peerDependenciesMeta[peer].optional, true);
+    assert.equal(pkg.peerDependencies[peer], pkg.engines.dsh);
   }
 });
 
 // Exercise the official reader when the isolated runtime supplies it.
 if (runtimeDir && existsSync(join(runtimeDir, 'node_modules/@deepseek-ai/dsh-plugin-detail/package.json'))) {
-  test('official DSH reader loads both localized README files from each package root', async () => {
+  test('official DSH reader loads both localized README files from the package root', async () => {
     const { localFiles, languageChain, readPackageDocument } = runtimeRequire('@deepseek-ai/dsh-plugin-detail');
-    for (const directory of [root, canonical]) {
-      for (const [language, path] of [['zh-CN', 'README.md'], ['en-US', 'README.en.md']]) {
-        const document = await readPackageDocument(localFiles(directory, manifest.version), '',
-          languageChain(language), 1024 * 1024, new AbortController().signal);
-        assert.equal(document?.origin, 'locale');
-        assert.equal(document.path, path);
-        assert.equal(document.markdown.trim(), (await readFile(join(directory, path), 'utf8')).trim());
-      }
+    const directory = root;
+    for (const [language, path] of [['zh-CN', 'README.md'], ['en-US', 'README.en.md']]) {
+      const document = await readPackageDocument(localFiles(directory, manifest.version), '',
+        languageChain(language), 1024 * 1024, new AbortController().signal);
+      assert.equal(document?.origin, 'locale');
+      assert.equal(document.path, path);
+      assert.equal(document.markdown.trim(), (await readFile(join(directory, path), 'utf8')).trim());
     }
   });
 }
 
-test('apply mounts packaged skills and awaits MCP in root and expanded-shell layouts', async t => {
-  for (const shell of [false, true]) await t.test(shell ? 'expanded plugin cache' : 'repository/npm package', async t => {
+test('apply mounts packaged skills and awaits MCP in root and direct server layouts', async t => {
+  for (const directServer of [false, true]) await t.test(directServer ? 'direct MCP server' : 'repository/npm package', async t => {
     const directory = await temporary(t);
     const workspace = join(directory, 'different workspace');
     await mkdir(workspace);
-    const adapter = await fixturePackage(directory, { shell });
+    const adapter = await fixturePackage(directory, { directServer });
     const ctx = fixtureContext();
     t.after(() => ctx.unload());
     ctx.session = { request: { cwd: workspace } };
@@ -284,7 +280,7 @@ test('apply mounts packaged skills and awaits MCP in root and expanded-shell lay
     assert.equal(mcpConfig.env.SANMU_SKILLS_ROOT, join(directory, 'skills'));
     assert.equal(mcpConfig.env.USER_CONFIG_EXA_API_KEY, 'fixture-key');
     assert.equal(mcpConfig.failOnStartupError, false);
-    assert.deepEqual(mcpConfig.args, shell ? [join(directory, 'scripts/mcp-server.mjs')] : [join(directory, 'scripts/sanmu.mjs'), 'mcp']);
+    assert.deepEqual(mcpConfig.args, directServer ? [join(directory, 'scripts/mcp-server.mjs')] : [join(directory, 'scripts/sanmu.mjs'), 'mcp']);
     assert.equal(ctx.commandDefinition().recordInput, false);
     assert.deepEqual(ctx.disposed, []);
   });
@@ -377,11 +373,11 @@ test('incomplete bundles and missing peers are visible through the retained comm
 });
 
 test('packaged panel is returned unchanged in both layouts even when MCP startup fails', async t => {
-  for (const shell of [false, true]) await t.test(shell ? 'expanded plugin cache' : 'repository package fallback', async t => {
+  for (const directServer of [false, true]) await t.test(directServer ? 'direct MCP server' : 'package CLI', async t => {
     const directory = await temporary(t);
-    const adapter = await fixturePackage(directory, { shell });
+    const adapter = await fixturePackage(directory, { directServer });
     await assert.rejects(adapter.readPackagedPanel({}, { pluginRoot: directory }), /missing assets\/panel\.html/);
-    const panelDirectory = shell ? join(directory, 'assets') : join(directory, 'distribution/zcode/sanmu-paper-search/assets');
+    const panelDirectory = join(directory, 'assets');
     await mkdir(panelDirectory, { recursive: true });
     const html = '<!doctype html>\n<html lang="zh"><body>完整三木面板<script>window.fixture = true;</script></body></html>\n';
     await writeFile(join(panelDirectory, 'panel.html'), html);

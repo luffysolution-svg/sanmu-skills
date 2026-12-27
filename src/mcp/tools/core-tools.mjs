@@ -31,7 +31,7 @@ const CORE_TOOLS = [
     execute: async (input) => {
       const panelState = await getFullPanelState(input?.runId);
       const nativeHarness = process.env.SANMU_HOST === "dsh";
-      const portableHost = resolveEnvPath(process.env.SANMU_HOST) && !["zcode", "dsh"].includes(process.env.SANMU_HOST);
+      const portableHost = resolveEnvPath(process.env.SANMU_HOST) && process.env.SANMU_HOST !== "dsh";
       const panel = portableHost && process.env.SANMU_PANEL_WORKER !== "1" ? await ensureBrowserPanel() : null;
       return {
         text: panel

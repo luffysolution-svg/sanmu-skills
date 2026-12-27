@@ -27,15 +27,11 @@ ROOT_ASSET_FILES = (
 ROOT_HOST_FILES = (
     "plugin.json", "mcp.json", ".mcp.json", ".claude-plugin/plugin.json",
     ".claude-plugin/marketplace.json", ".codex-plugin/plugin.json", ".codex-plugin/mcp-env.json",
-    ".agents/plugins/marketplace.json", ".zcode-plugin/plugin.json", "marketplace.json", "package.json", "cordis.patch.yml",
-    *ROOT_RUNTIME_FILES, "scripts/mcp-server.mjs", "scripts/dsh-client.js", "locale/en.json", "locale/zh.json",
+    ".agents/plugins/marketplace.json", "marketplace.json", "package.json", "cordis.patch.yml",
+    *ROOT_RUNTIME_FILES, "scripts/dsh-plugin.mjs", "scripts/mcp-server.mjs", "scripts/dsh-client.js", "locale/en.json", "locale/zh.json",
     *ROOT_ASSET_FILES, "extensions/pi.ts",
 )
-ZCODE_SHELL_DIR = "distribution/zcode/sanmu-paper-search"
-BUNDLE_SHELL_FILES = tuple(f"{ZCODE_SHELL_DIR}/{path}" for path in (
-    "scripts/mcp-server.mjs", "assets/panel.html", "scripts/dsh-plugin.mjs",
-))
-PLUGIN_FILES = (*ROOT_HOST_FILES, *BUNDLE_SHELL_FILES, "README.md", "README.en.md", "LICENSE")
+PLUGIN_FILES = (*ROOT_HOST_FILES, "README.md", "README.en.md", "LICENSE")
 BLOCKED_PARTS = {
     ".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache",
     ".mypy_cache", ".ruff_cache", "cache", ".cache", ".search-work", "runs",
@@ -47,21 +43,6 @@ SKILL_ROOT_FILES = {"SKILL.md", "LICENSE", "README.md", "README.en.md", "require
 SKILLHUB_EXCLUDED_FILES = {"LICENSE"}
 SKILLHUB_LIMITS = {"maxFiles": 200, "maxBytes": 10 * 1024 * 1024}
 ARCHIVE_MTIME = 1767225600  # 2026-01-01T00:00:00Z, independent of source mtimes and time zones.
-# Source checkouts are also loadable. These copies must match the root even
-# when no version was bumped. Only the DSH loader identity is package-specific.
-SHELL_MIRRORS = (*ROOT_ASSET_FILES, "scripts/mcp-server.mjs", "scripts/dsh-client.js",
-                 "locale/en.json", "locale/zh.json")
-ZCODE_SHELL_FILES = (
-    *SHELL_MIRRORS,
-    ".zcode-plugin/plugin.json",
-    ".claude-plugin/plugin.json",
-    "package.json",
-    "cordis.patch.yml",
-    "commands/help.md",
-    "scripts/dsh-plugin.mjs",
-    "README.md",
-    "README.en.md",
-)
 FRONTMATTER_FIELDS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
 
 
@@ -93,7 +74,10 @@ def validate_standard_header(text, name):
         raise ValueError(f"Nonstandard Agent Skills frontmatter fields in {name}: {sorted(unknown)}")
     # Portable sources use plain or quoted single-line required values.
     values = {}
-    for key in ("name", "description"):
+    keys = ["name", "description"]
+    if "compatibility" in fields:
+        keys.append("compatibility")
+    for key in keys:
         value = fields.get(key, "")
         if value.startswith('"'):
             try:
@@ -107,6 +91,8 @@ def validate_standard_header(text, name):
         values[key] = value
     if values["name"] != name or len(values["description"]) > 1024 or re.search(r"[<>]", values["description"]):
         raise ValueError(f"Invalid Agent Skills metadata: {name}")
+    if len(values.get("compatibility", "")) > 500:
+        raise ValueError(f"Agent Skills compatibility exceeds 500 characters: {name}")
     return fields, match
 
 
@@ -123,6 +109,11 @@ def validate_runtime_references(root, selected, names):
         documents = [directory / "SKILL.md", *sorted((directory / "references").rglob("*.md"))]
         for document in documents:
             text = document.read_text(encoding="utf-8")
+            if document.name == "SKILL.md":
+                # Entry commands in examples must resolve inside this standalone package.
+                for script in re.findall(r"\bscripts/([\w.-]+\.(?:py|cjs))\b", text):
+                    if f"skills/{name}/scripts/{script}" not in packaged:
+                        raise ValueError(f"Missing standalone skill script: {name}/scripts/{script}")
             # Ignore examples in fenced code; check actual Markdown links and inline reference paths.
             text = re.sub(r"(?ms)^[ \t]*(?:```|~~~)[^\n]*\n.*?^[ \t]*(?:```|~~~)[^\n]*(?:\n|$)", "", text)
             targets = re.findall(r"`((?:\./|\.\./)*references/[^`\s]+\.md(?:#[^`\s]*)?)`", text)
@@ -209,20 +200,6 @@ def validate_mcp(config, files, label, variable, entrypoint, cli=False):
     require_path(entrypoint, files, label)
 
 
-def validate_sidebar(plugin, files, label, *, standalone):
-    if require_path(plugin.get("skills"), files, label, directory=True) != "skills":
-        raise ValueError(f"ZCode plugin must expose all three skills: {label}")
-    if standalone:
-        require_path(plugin.get("commands"), files, label, directory=True)
-    entry = "scripts/mcp-server.mjs" if standalone else "scripts/sanmu.mjs"
-    validate_mcp(plugin, files, label, "CLAUDE_PLUGIN_ROOT", entry, cli=not standalone)
-    surfaces = plugin.get("ui", {}).get("surfaces", [])
-    if (len(surfaces) != 1 or surfaces[0].get("server") != "sanmu"
-            or surfaces[0].get("resourceUri") != "ui://sanmu-paper-search/panel.html"
-            or surfaces[0].get("id") != "sanmu-paper-search"):
-        raise ValueError(f"Invalid ZCode workbench binding: {label}")
-
-
 def validate_patch(root, path, files):
     text = (root / path).read_text(encoding="utf-8")
     entries = re.findall(r'(?m)^\s*(?:-\s*)?name:\s*[\"\']?([^\s\"\']+)[\"\']?\s*$', text)
@@ -267,12 +244,11 @@ def validate_client(root, package, files, label):
             raise ValueError(f"DeepSeek meta.detail must point to packaged {document}: {label}: {language}")
 
 
-# The shell and offline files must work without reading the root manifest at
+# The offline files must work without reading the root manifest at
 # runtime. Rewrite only the published version markers, preserving original EOLs.
 SEMVER = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?"
 HOST_MANIFESTS = ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json",
-                  ".zcode-plugin/plugin.json", "package.json")
-SHELL_MANIFESTS = (".zcode-plugin/plugin.json", "package.json")
+                  "package.json")
 MARKETPLACES = (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json", "marketplace.json")
 RUNTIME_MARKERS = {
     "skills/sanmu-doc2md/scripts/package.json": (r'"version"\s*:\s*"', 1),
@@ -334,7 +310,7 @@ def sync_versions(root=ROOT):
     contracts = root / "src/shared/contracts.mjs"
     if contracts.is_file():
         markers["src/shared/contracts.mjs"] = (r'export const SANMU_VERSION = "', 1)
-    manifests = [*HOST_MANIFESTS, *(f"{ZCODE_SHELL_DIR}/{name}" for name in SHELL_MANIFESTS)]
+    manifests = list(HOST_MANIFESTS)
     for path in MARKETPLACES:
         if "version" in read_json(root / path)["plugins"][0]:
             manifests.append(path)
@@ -344,60 +320,7 @@ def sync_versions(root=ROOT):
     for path, data in changes.items():
         (root / path).write_bytes(data)
     bundled = sync_bundles(root)
-    mirrored = [f"{ZCODE_SHELL_DIR}/{path}" for path in sync_shell(root)]
-    return list(dict.fromkeys([*changes, *bundled, *mirrored]))
-
-
-def shell_client(data):
-    # Only package identities vary. Keep the workbench kind and unrelated text intact.
-    for registration in (rb"window\.__ModuleLoader__\.load\(\s*\{\s*id",
-                         rb"ctx\.sidebarRightTabs\.register\(\s*\{\s*id",
-                         rb"""ctx\.slots\.register\(\s*\{\s*name:\s*["']sidebar\.right\.pane\.tab["'],\s*key"""):
-        pattern = rb"""(""" + registration + rb"""\s*:\s*)(['"])sanmu-skills\2"""
-        data, count = re.subn(pattern, rb"\1\2sanmu-paper-search\2", data)
-        if count != 1:
-            raise ValueError(f"Expected one DeepSeek package registration for {registration!r}")
-    return data
-
-
-def sync_shell(root=ROOT, *, check=False):
-    """Refresh tracked shell copies, or reject drift without touching the checkout."""
-    changed = []
-    sources = {path: root / path for path in SHELL_MIRRORS}
-    # Standalone ZCode ships both manifest paths with the same contract.
-    sources[".claude-plugin/plugin.json"] = root / ZCODE_SHELL_DIR / ".zcode-plugin/plugin.json"
-    for path, source in sources.items():
-        target = root / ZCODE_SHELL_DIR / path
-        for file in (source, target):
-            if file.is_symlink() or file.resolve() != root.resolve() / file.relative_to(root):
-                raise ValueError(f"Refusing linked shell input or output: {file}")
-        data = source.read_bytes()
-        if path == "scripts/dsh-client.js":
-            data = shell_client(data)
-        if target.is_file() and target.read_bytes() == data:
-            continue
-        changed.append(path)
-        if not check:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-    if check and changed:
-        raise ValueError(f"Stale shell files: {', '.join(changed)}. Run python distribution/build.py sync-shell")
-    return changed
-
-
-def zcode_sources(files):
-    sources = {path: f"{ZCODE_SHELL_DIR}/{path}" for path in ZCODE_SHELL_FILES}
-    sources["LICENSE"] = "LICENSE"
-    sources.update({path: path for path in files if path.startswith("skills/") or path in ROOT_RUNTIME_FILES})
-    # Older ZCode hosts and MCP engines also discover search tools at scripts/.
-    prefix = "skills/sanmu-paper-search/scripts/"
-    for path in files:
-        if path.startswith(prefix):
-            target = "scripts/" + path[len(prefix):]
-            if target in sources:
-                raise ValueError(f"Conflicting ZCode runtime path: {target}")
-            sources[target] = path
-    return sources
+    return list(dict.fromkeys([*changes, *bundled]))
 
 
 def validate_hosts(root, release, files):
@@ -417,8 +340,6 @@ def validate_hosts(root, release, files):
             raise ValueError(f"Plugin must expose all three skills: {path}")
         if require_path(plugin.get("mcpServers"), files, path) != mcp:
             raise ValueError(f"Unexpected MCP manifest path: {path}")
-    sidebar = ".zcode-plugin/plugin.json"
-    validate_sidebar(read_json(root / sidebar), files, sidebar, standalone=False)
     for path, variable in (("mcp.json", "PLUGIN_ROOT"), (".mcp.json", "CLAUDE_PLUGIN_ROOT"),
                            (".codex-plugin/mcp-env.json", None)):
         config = read_json(root / path)
@@ -507,40 +428,16 @@ def validate(root=ROOT):
     validate_runtime_references(root, selected, names)
     validate_hosts(root, release, selected)
     for skill in release["skills"]:
-        entries = skill_entries(root, selected, skill, release)
+        entries = skillhub_entries(root, selected, skill, release)
         validate_skillhub_budget(entries, skill["name"])
-    zcode_shell_root = root / ZCODE_SHELL_DIR
-    for rel in ZCODE_SHELL_FILES:
-        shell_file = zcode_shell_root / rel
-        if shell_file.is_symlink() or not shell_file.is_file():
-            raise ValueError(f"Missing or invalid ZCode plugin shell file: {ZCODE_SHELL_DIR}/{rel}")
-        if f"{ZCODE_SHELL_DIR}/{rel}" not in files:
-            raise ValueError(f"ZCode plugin shell file must be tracked in Git: {rel}")
-    for rel_manifest in (*SHELL_MANIFESTS, ".claude-plugin/plugin.json"):
-        zcode_plugin = read_json(zcode_shell_root / rel_manifest)
-        if zcode_plugin.get("name") != "sanmu-paper-search" or zcode_plugin.get("version") != version:
-            raise ValueError(f"ZCode plugin name/version differs from release manifest: {rel_manifest}")
-    zcode_files = zcode_sources(selected)
-    sidebar = ".zcode-plugin/plugin.json"
-    validate_sidebar(read_json(zcode_shell_root / sidebar), zcode_files, sidebar, standalone=True)
-    package = read_json(zcode_shell_root / "package.json")
-    require_path(package.get("main"), zcode_files, "ZCode package.json main")
-    validate_client(zcode_shell_root, package, zcode_files, "ZCode package.json")
-    patch = package.get("dsh", {}).get("bundle", {}).get("patch")
-    if require_path(patch, zcode_files, "ZCode package.json dsh.bundle.patch") != "cordis.patch.yml":
-        raise ValueError("Unexpected DeepSeek patch path: ZCode package.json")
-    validate_patch(zcode_shell_root, "cordis.patch.yml", zcode_files)
-    main_package = read_json(root / "package.json")
-    engine = main_package.get("engines", {}).get("dsh")
-    for spec in (main_package, package):
-        peers = spec.get("peerDependencies", {})
-        if (not engine or spec.get("engines", {}).get("dsh") != engine
-                or any(peers.get("@deepseek-ai/" + name) != engine for name in ("dsh-mcp-client", "dsh-skill-filesystem"))):
-            raise ValueError("DeepSeek version differs between root engine, shell and peers")
+    package = read_json(root / "package.json")
+    engine = package.get("engines", {}).get("dsh")
+    peers = package.get("peerDependencies", {})
+    if not engine or any(peers.get("@deepseek-ai/" + name) != engine for name in ("dsh-mcp-client", "dsh-skill-filesystem")):
+        raise ValueError("DeepSeek version differs between host engine and peers")
     stale = version_changes(root, version, markers)
     if stale:
         raise ValueError(f"Runtime version differs from release manifest: {', '.join(stale)}. Run sync-versions")
-    sync_shell(root, check=True)
     sync_bundles(root, check=True)
     budget = release.get("packageBudget", {"maxFiles": 200, "maxBytes": 5 * 1024 * 1024})
     for key in ("maxFiles", "maxBytes"):
@@ -570,7 +467,7 @@ def platform_document(text, extra):
     return "---\n" + header + "\n---\n" + text[match.end():]
 
 
-def skill_entries(root, files, skill, release):
+def skillhub_entries(root, files, skill, release):
     prefix = f"skills/{skill['name']}/"
     entries = {path[len(prefix):]: (root / path).read_bytes() for path in files
                if path.startswith(prefix) and path[len(prefix):] not in SKILLHUB_EXCLUDED_FILES}
@@ -623,31 +520,25 @@ def build(output, root=ROOT, *, flat=False):
         directory.mkdir()
         return directory
 
-    def unpack(directory, entries):
-        if flat:
-            return
-        for name, data in entries.items():
-            destination = directory / name
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_bytes(data)
-
+    standalone = channel("skills")
     skillhub = channel("skillhub")
     bundle = {path: (root / path).read_bytes() for path in files}
     bundle_path = output / f"{release['name']}-{release['version']}.zip"
     write_zip(bundle_path, bundle)
     archives = [bundle_path]
     for skill in release["skills"]:
-        entries = skill_entries(root, files, skill, release)
-        unpack(skillhub / skill["name"], entries)
-        archive = skillhub / f"{skill['name']}-{release['version']}.zip"
+        # Platform-only frontmatter belongs in the SkillHub publishing directory.
+        # Portable ZIPs are exact copies of each tracked skill, including LICENSE.
+        prefix = f"skills/{skill['name']}/"
+        entries = {path[len(prefix):]: data for path, data in bundle.items() if path.startswith(prefix)}
+        if not flat:
+            for name, data in skillhub_entries(root, files, skill, release).items():
+                destination = skillhub / skill["name"] / name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(data)
+        archive = standalone / f"{skill['name']}-{release['version']}.zip"
         write_zip(archive, entries)
         archives.append(archive)
-    zcode = channel("zcode")
-    zcode_entries = {path: (root / source).read_bytes() for path, source in zcode_sources(files).items()}
-    unpack(zcode / "sanmu-paper-search", zcode_entries)
-    zcode_archive = zcode / f"sanmu-paper-search-zcode-plugin-{release['version']}.zip"
-    write_zip(zcode_archive, zcode_entries)
-    archives.append(zcode_archive)
     npm_directory = channel("npm")
     npm_archive = npm_directory / f"{release['name']}-{release['version']}.tgz"
     write_npm_tgz(npm_archive, {path: bundle[path] for path in npm_files(root, files)})
@@ -665,7 +556,7 @@ def build(output, root=ROOT, *, flat=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("check", "build", "sync-bundles", "sync-shell", "sync-versions"))
+    parser.add_argument("command", choices=("check", "build", "sync-bundles", "sync-versions"))
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     parser.add_argument("--flat", action="store_true", help="Build only GitHub Release files with flat checksums")
     args = parser.parse_args()
@@ -677,11 +568,6 @@ def main():
     elif args.command == "sync-bundles":
         for path in sync_bundles():
             print(f"Assembled {path}")
-        for path in sync_shell():
-            print(f"Updated {ZCODE_SHELL_DIR}/{path}")
-    elif args.command == "sync-shell":
-        for path in sync_shell():
-            print(f"Updated {ZCODE_SHELL_DIR}/{path}")
     elif args.command == "check":
         release, files = validate()
         size = sum((ROOT / path).stat().st_size for path in files)

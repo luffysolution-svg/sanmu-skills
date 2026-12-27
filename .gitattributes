@@ -1,5 +1,3 @@
 # Regenerate both copies after source merges. Do not hide conflicting edits with a merge driver.
 assets/panel.html linguist-generated=true whitespace=cr-at-eol
 scripts/mcp-server.mjs linguist-generated=true whitespace=cr-at-eol
-distribution/zcode/sanmu-paper-search/assets/panel.html linguist-generated=true whitespace=cr-at-eol
-distribution/zcode/sanmu-paper-search/scripts/mcp-server.mjs linguist-generated=true whitespace=cr-at-eol

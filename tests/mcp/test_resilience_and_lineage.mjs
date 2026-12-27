@@ -6,12 +6,12 @@ import { hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { startMcpServer } from "../zcode-paper-search/mcp-driver.mjs";
+import { startMcpServer } from "../workbench/mcp-driver.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(here, "../..");
 const serverPath = join(rootDir, "scripts/mcp-server.mjs");
-const fixturePy = join(rootDir, "tests/zcode-paper-search/mcp-python-fixture.py");
+const fixturePy = join(rootDir, "tests/workbench/mcp-python-fixture.py");
 
 function createIsolatedEnv(t) {
   const base = mkdtempSync(join(tmpdir(), "sanmu-resilience-"));

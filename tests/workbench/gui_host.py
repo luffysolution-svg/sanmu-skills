@@ -21,7 +21,7 @@ class RpcClient:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.workspace.mkdir(parents=True, exist_ok=True)
         env = dict(os.environ, SANMU_PLUGIN_ROOT=str(self.plugin_root),
-                   ZCODE_PLUGIN_DATA=str(self.data_dir), ZCODE_WORKSPACE_ROOT=str(self.workspace),
+                   SANMU_DATA_DIR=str(self.data_dir), SANMU_WORKSPACE_ROOT=str(self.workspace),
                    PYTHONIOENCODING="utf-8", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
         self.process = subprocess.Popen(
             ["node", str(self.plugin_root / "scripts/mcp-server.mjs")],

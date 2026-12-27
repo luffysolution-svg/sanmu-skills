@@ -1,5 +1,7 @@
 # 架构治理进度与任务池
 
+**1.13.0 更新**　原分发镜像决策已取消。DSH 主机适配器和工作台直接从根包加载。以下为历史记录，当前操作以[发布手册](PROJECT_MEMORY.md)为准。
+
 基线为 51efa09（本地 origin/main，含 dshmarket 固定文件名）。工作区与未提交的主树相互隔离。按[架构地图](ARCHITECTURE.md)定位修改入口。此处记录工作顺序、证据和待决项。宿主约束以 [项目记忆](PROJECT_MEMORY.md) 为准。
 
 | 批次 | 基线现象和实际调用方 | 验收条件 | 状态 |
@@ -33,7 +35,6 @@
 ## 待确认
 
 - 如需更改安装器或迁移旧数据，先确定兼容策略。
-- 取消 Git 内的外壳镜像会改变源码直接加载和 npm 文件清单，在有替代交付契约前保留已跟踪镜像。
 
 ## 决策 01 · 分发镜像
 
@@ -85,9 +86,9 @@
 | --- | --- | --- |
 | 批次 1 · MCP 分层 | 将巨石 `mcp-server.mjs` 拆为 `src/shared/`（统一契约与结构化错误）与 `src/mcp/`（25 个无环 ESM 模块，严格 `infra → domain → tools → runtime` 分层），通过 `distribution/assemble.py` 与 `python distribution/build.py sync-bundles` 确定性装配为单文件 `scripts/mcp-server.mjs` 并同步外壳镜像 | `tests/mcp/test_shared_and_modules.mjs` + 既有 MCP 回归全通过 |
 | 批次 2 · 韧性与谱系 | 引入跨进程 doc2md 任务租约（`.job-lease.json`）、预览服务表（`.preview-servers.json`）、批次双文件原子 WAL 事务恢复（`.tx-journal.json` + `.bak` 自动前滚/回滚）及检索路径持久化 `state.runLineage` | `tests/mcp/test_resilience_and_lineage.mjs` 覆盖死进程接管、崩溃恢复与谱系持久化 |
-| 批次 3 · 面板模块化与局部渲染 | 将巨石 `panel.html` 拆为 `src/panel/template.html`、`styles/00..06-*.css`、`js/01..17-*.js` 并共享 `src/shared/contracts.mjs`；以签名驱动的切片局部渲染取代整页重绘，勾选文献原地复用 DOM 节点，接入 `state.runLineage` 水合并移除 `Node.prototype.appendChild` 补丁 | `tests/zcode-paper-search/test_panel.mjs` 与设计/布局门禁全通过 |
+| 批次 3 · 面板模块化与局部渲染 | 将巨石 `panel.html` 拆为 `src/panel/template.html`、`styles/00..06-*.css`、`js/01..17-*.js` 并共享 `src/shared/contracts.mjs`；以签名驱动的切片局部渲染取代整页重绘，勾选文献原地复用 DOM 节点，接入 `state.runLineage` 水合并移除 `Node.prototype.appendChild` 补丁 | `tests/workbench/test_panel.mjs` 与设计/布局门禁全通过 |
 | 批次 4 · Python 热点拆分 | 拆分 `_sciverse.py`、`_ai4scholar.py`、`paper_search.py`、`build_markdown.py` 中的超长函数，保持各外部来源独立语义、计费与错误边界，全仓库 3 项技能的 Python 函数均收敛至 ≤ 238 行 | 检索 103 项、阅读 59 项、文档转换 321 项全通过 |
-| 批次 5 · 架构与视觉门禁 | 新增 `tests/architecture/check_architecture.py`（包/镜像漂移、ESM/Python DAG 无环、层级越界、文件/函数体积上限、前后端契约对齐、禁用模式拦截、构建归档禁含 `src/`）与 `tests/zcode-paper-search/check_visual_regression.py`（13 视口黄金基线 + 可选截图像素差分），同步接入 `.github/workflows/tests.yml`；稳定化 `check_layout.py` 视口切换后的双帧 rAF 等待 | 架构单元测试与视觉基线严格校验通过 |
+| 批次 5 · 架构与视觉门禁 | 新增 `tests/architecture/check_architecture.py`（包/镜像漂移、ESM/Python DAG 无环、层级越界、文件/函数体积上限、前后端契约对齐、禁用模式拦截、构建归档禁含 `src/`）与 `tests/workbench/check_visual_regression.py`（13 视口黄金基线 + 可选截图像素差分），同步接入 `.github/workflows/tests.yml`；稳定化 `check_layout.py` 视口切换后的双帧 rAF 等待 | 架构单元测试与视觉基线严格校验通过 |
 | 批次 6 · 工作台 UI/UX 与美学重构 | 消除“大灰框/悬浮药丸/刺眼钴蓝粗框”等模板感：建立 **暖纸松烟** 主色系（浅 `#FAF9F5 / #35614E`、深 `#1F1E1C / #8DC0A6`）与设置内 4 套低饱和护眼色板（`暖纸 / 石墨 / 月白 / 松烟`）；桌面左栏与阅读目录去框化为透明开放栏与单条发丝分隔线（含 `prefers-reduced-transparency`）；悬浮导航/模式浮层/提示条/批处理条采用克制液态玻璃；统一四级按钮、精修 `<select>` SVG 箭头与自定义 `<input type="checkbox">`；修复 `#confirmActionDialog` 透字、历史无时间行缩进错位及 doc2md 任务卡片标题/进度回退 | `check_design.py`、`test_panel.mjs`（44 项）、13 视口 `check_layout.py`、5 视口 `check_reader.py` 与更新后的 `layout-baseline-metrics.json` 严格基线全通过，全部关键截图实机目检无瑕 |
 | 批次 7 · 规范与文档收敛 | 统一更新 `AGENTS.md`、`DESIGN.md`、`ARCHITECTURE.md`、`NODE_BOUNDARIES.md`、`PYTHON_BOUNDARIES.md`、`PROJECT_MEMORY.md`、`GOVERNANCE.md` 与测试说明，消除历史架构描述与旧视觉数值漂移 | 全套测试矩阵 + `build --flat` 11 文件归档零 `src/` 干跑验证通过 |
 | 批次 8 · v1.12.0 全栈体验、性能与 DSH 0.4 升级 | 消除 `paper-identity.mjs` 明文 `http://arxiv.org/` 字面量以通过 `dsh-market` 安全扫描；`engines.dsh` 与可选 peer 放宽至 `<0.5.0-0` 并补齐 `package.json` `icon`/`bugs`/`dsh` 元数据与 `locale` `meta.detail`；客户端样式改为 `document.head` 单例防重注；`pickSystemPath` 全面异步化、`listZoteroPdfItems` 并发化、本地 PDF 首屏校验限流降阻；新增 `src/mcp/export-utils.mjs` 支撑 RIS/BibTeX/CSV/Markdown/SVG 导出、脱敏备份恢复、单通道 API 连通测试与旧历史清理，补齐本地 PDF 手动导入、批量多选解析、任务中途停止与长 Markdown 分段续读；`state.json` 消除双份 `evidence` 冗余写盘（向下兼容迁移旧文件），公开市场默认路径通用化为 `sanmu-library/*` 并对已有旧收件箱目录自动兼容，自检清单显示脱敏网络代理状态，全工作台支持中英文双向切换，清理全部后端与清单残留 Emoji | 全部离线架构/设计/TypeScript/MCP/面板/技能/DSH 套件及 Chromium 视觉回归通过 |

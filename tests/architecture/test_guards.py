@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests/architecture"))
-sys.path.insert(0, str(ROOT / "tests/zcode-paper-search"))
+sys.path.insert(0, str(ROOT / "tests/workbench"))
 
 import check_architecture  # noqa: E402
 import check_visual_regression  # noqa: E402
@@ -16,7 +16,7 @@ import check_visual_regression  # noqa: E402
 class ArchitectureAndVisualGuardTests(unittest.TestCase):
     def test_architecture_guard_passes_current_repo(self):
         errors = []
-        check_architecture.check_bundles_and_mirrors(errors)
+        check_architecture.check_bundles(errors)
         check_architecture.check_esm_dag_and_layers(errors)
         check_architecture.check_python_skills(errors)
         check_architecture.check_module_size_budgets(errors)
@@ -26,7 +26,7 @@ class ArchitectureAndVisualGuardTests(unittest.TestCase):
 
     def test_visual_regression_passes_golden_baseline_and_catches_drift(self):
         baseline = json.loads(
-            (ROOT / "tests/zcode-paper-search/layout-baseline-metrics.json").read_text(encoding="utf-8")
+            (ROOT / "tests/workbench/layout-baseline-metrics.json").read_text(encoding="utf-8")
         )
         self.assertEqual(
             check_visual_regression.compare_metrics(baseline, baseline, strict_geometry=True),
