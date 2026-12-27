@@ -3,7 +3,7 @@ name: sanmu-paper-search
 description: 查找和核验学术文献。用于按课题找论文、开题检索、查 DOI、作者或期刊分区、追踪参考文献和后续引用、查撤稿勘误、找开放 PDF 或下载补充材料 SI、匹配 Zotero 题录、离线校验检索批次完整性、对比或更新已有检索。Literature search, citation chasing, full text and SI retrieval. 只解释已给论文或转换文件时无需检索。
 compatibility: 独立检索用 Python 3.10+ 标准库和可写工作目录。查外部来源需联网，部分服务需密钥。已有记录可离线复核。无需插件或 MCP。
 metadata:
-  version: "1.13.0"
+  version: "1.13.1"
 ---
 
 # 文献检索

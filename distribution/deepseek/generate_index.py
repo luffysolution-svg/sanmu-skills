@@ -21,7 +21,7 @@ def main():
     package = json.loads(committed)
     for path in ("scripts/sanmu.mjs", "scripts/runtime.mjs", "scripts/panel-server.mjs", "scripts/zotero-tools.mjs",
                  "scripts/dsh-client.js", "assets/panel.html", "assets/icon.svg", "locale/en.json", "locale/zh.json", "cordis.patch.yml",
-                 "scripts/dsh-plugin.mjs",
+                 "scripts/dsh-plugin.mjs", "locale/detail.zh.md", "locale/detail.en.md", "assets/icon-64.png",
                  "skills/sanmu-doc2md/SKILL.md", "skills/sanmu-paper-reader/SKILL.md", "skills/sanmu-paper-search/SKILL.md"):
         subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", args.commit + ":" + path], check=True)
     document = {
@@ -34,6 +34,11 @@ def main():
             "description": {"en": package["description"], "zh": "三技能、24 个 MCP 工具与完整科研工作台；含原生侧栏、检索、OA/SI、力导向图谱与时间轴、Zotero 和 Markdown 文档解析。"},
             "author": "Sanmu (Wu Sen)",
             "homepage": package["homepage"],
+            "icon": f"https://raw.githubusercontent.com/luffysolution-svg/sanmu-skills/{args.commit}/assets/icon-64.png",
+            "metadata": {
+                "keywords": [*package["keywords"], "三木科研工作台", "文献检索", "引文图谱", "文献精读", "课件转换"],
+                "labels": ["Zotero", "PDF", "Markdown"],
+            },
             "repository": {"url": "https://github.com/luffysolution-svg/sanmu-skills"},
             "versions": [{
                 "version": package["version"],

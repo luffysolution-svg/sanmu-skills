@@ -110,3 +110,7 @@
 1. 先查本文件及所改组件的现有实现。共同尺寸只在 `:root` 或主题与断点覆盖处定义。新增用途说明单位、组件和例外。断点按媒体或容器查询，图谱坐标、描边宽度、焦点外沿、阴影与动画位移单独处理。
 2. 运行[变量检查](tests/workbench/check_design.py)、[跨视口检查](tests/workbench/check_layout.py)、[视觉回归基线检查](tests/workbench/check_visual_regression.py)和[真实组件的合成数据检查](tests/workbench/check_reader.py)。全部进入 CI，尺寸检查覆盖样式表和模板内联样式中固定 px、rem 的常见尺寸属性。相对列宽和运行时几何还要目检。
 3. 按[项目 Skill](.agents/skills/workbench-design/SKILL.md)渲染同宽前后图。检查首屏、换行、文字对比、键盘、异常恢复、移动适配与横向溢出。失败时修正、同条件复测。记录宿主、版本、未验证的平台与外部服务。
+
+## 产品文档网站
+
+[Fluent 2 Layout 的 Reflow](https://fluent2.microsoft.design/layout) 用于文档目录和阅读区。窄屏下先收起右侧目录，再将左导航换行置于文章之前。首页的暖纸 #faf9f5、松绿 #35614e 和朱印 #b65a3e 沿用工作台，站点变量见 [style.css](website/static/style.css)。山水沿用工作台确定性笔触，输出静态 WebP。检索、演示和复制使用原生控件。演示动图只在主动播放时加载。测试 320、390、685、768、1023、1024 和 1440 宽度。

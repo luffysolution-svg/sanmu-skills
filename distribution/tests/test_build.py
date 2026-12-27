@@ -215,9 +215,12 @@ class DistributionTests(unittest.TestCase):
                         metadata = json.loads(entries[name])["meta"]
                         self.assertTrue(metadata["title"].strip())
                         self.assertTrue(metadata["description"].strip())
-                        expected = "README.en.md" if language == "en" else "README.md"
+                        expected = f"locale/detail.{language}.md"
                         self.assertEqual(metadata["detail"], expected)
-                        self.assertTrue(entries[expected].decode("utf-8").strip())
+                        detail = entries[expected].decode("utf-8").strip()
+                        self.assertIn("https://luffysolution-svg.github.io/sanmu-skills/", detail)
+                        self.assertNotIn("<details", detail)
+                        self.assertLess(len(detail), 1600)
                     self.assertIn(b"<svg", entries["assets/icon.svg"])
 
     def test_complete_workbench_panels_remain_byte_identical_in_archives(self):
@@ -241,7 +244,7 @@ class DistributionTests(unittest.TestCase):
             path = root / "locale/zh.json"
             original = path.read_bytes()
             data = build.read_json(path)
-            for detail in ("A plugin description", "README.en.md", "../README.md"):
+            for detail in ("A plugin description", "locale/detail.en.md", "README.md", "../README.md"):
                 with self.subTest(detail=detail):
                     data["meta"]["detail"] = detail
                     path.write_text(json.dumps(data), encoding="utf-8")

@@ -1,0 +1,113 @@
+{% set alt = 'zh' if en else 'en' %}
+{% set label = 'Documentation' if en else '使用文档' %}
+{% set search = 'Search docs' if en else '搜索文档' %}
+{% set full_title = title ~ (' · ' ~ home if slug else (' · Literature search, PDF to Markdown & paper reading' if en else ' · 文献检索、PDF 转 Markdown 与论文精读')) %}
+<!doctype html>
+<html lang="{{ 'en' if en else 'zh-CN' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ full_title }}</title>
+<meta name="description" content="{{ intro }}">
+<link rel="canonical" href="{{ canonical }}">
+<link rel="alternate" hreflang="zh-CN" href="{{ alternates.zh }}">
+<link rel="alternate" hreflang="en" href="{{ alternates.en }}">
+<link rel="alternate" hreflang="x-default" href="{{ alternates.zh }}">
+<meta property="og:type" content="{{ 'article' if slug else 'website' }}">
+<meta property="og:url" content="{{ canonical }}">
+<meta property="og:locale" content="{{ 'en_US' if en else 'zh_CN' }}">
+<meta property="og:site_name" content="{{ home }}">
+<meta property="og:title" content="{{ full_title }}">
+<meta property="og:description" content="{{ intro }}">
+<meta property="og:image" content="{{ site }}media/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{{ schema|tojson }}</script>
+<link rel="icon" href="{{ media }}mark.svg" type="image/svg+xml">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('sanmu-docs-theme')||''}catch{}</script>
+<link rel="stylesheet" href="{{ media }}style.css">
+<script defer src="{{ media }}site.js"></script>
+
+</head>
+<body data-root="{{ root }}">
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-{{ name }}"/></svg>
+{%- endmacro %}
+{% include 'icons.html' %}
+<a class="skip" href="#main">{{ 'Skip to content' if en else '跳到正文' }}</a>
+<header><div class="wrap bar">
+<a class="brand" href="{{ root }}"><img src="{{ media }}mark.svg" width="36" height="36" alt="">{{ 'Sanmu' if en else '三木科研' }}</a>
+<nav id="nav" aria-label="{{ label }}">
+<a href="{{ root }}" {% if not slug %}aria-current="page"{% endif %}>{{ 'Home' if en else '首页' }}</a>
+<a href="{{ root }}install/" {% if slug %}aria-current="page"{% endif %}>{{ label }}</a>
+<a href="{{ root }}#tour">{{ 'Tour' if en else '操作演示' }}</a>
+<a href="{{ github }}/releases">{{ 'Releases' if en else '更新记录' }}{{ icon('out') }}</a>
+</nav>
+<div class="tools">
+<button id="search" aria-label="{{ search }}">{{ icon('search') }}<span>{{ search }}</span><kbd>/</kbd></button>
+<a class="language" href="{{ alternates[alt].replace(site, base) }}" hreflang="{{ alt }}">{{ icon('globe') }}{{ '中文' if en else 'EN' }}</a>
+<button id="theme" aria-label="{{ 'Switch color scheme' if en else '切换明暗主题' }}">{{ icon('moon') }}{{ icon('sun') }}</button>
+<a href="{{ github }}" aria-label="GitHub">{{ icon('git') }}</a>
+<button id="menu" aria-label="{{ 'Menu' if en else '导航菜单' }}" aria-expanded="false" aria-controls="nav">{{ icon('menu') }}</button>
+</div></div></header>
+<main id="main">
+{% if not slug %}
+<section class="hero">
+<div class="wrap">
+<img width="1600" height="860" id="landscape" src="{{ media }}landscape.webp" fetchpriority="high" alt="">
+<div class="intro">
+<div class="eyebrow">{{ 'Research tools for AI agents' if en else 'Sanmu Research Workbench' }}</div>
+<h1>{{ title }}</h1>
+<p>{{ 'Find papers, trace citations and turn PDFs into Markdown. Read figures alongside the evidence in the original paper.' if en else '从文献检索、引文追踪到 PDF 转 Markdown，' }}{% if not en %}<br>让每一条精读笔记都能回到原文。{% endif %}</p>
+<div class="actions"><a class="primary" href="{{ root }}install/">{{ 'Get started' if en else '快速开始' }}{{ icon('arrow') }}</a><a class="secondary" href="#tour">{{ icon('play') }}{{ 'See the tour' if en else '观看演示' }}</a></div>
+</div>
+</div>
+</section>
+<section class="wrap guides">
+<h2>{{ 'Choose a research task' if en else '从研究任务开始' }}</h2>
+<div class="cards">
+{% for key, symbol, zh, eng in [
+('search','network','从主题或 DOI 出发，沿着参考文献和施引文献探索研究脉络。','Start with a topic or DOI. Follow references and later papers through a citation network.'),
+('convert','file','将论文、教材和 PPTX 整理为 Markdown，核对公式、插图与页码。','Turn papers, textbooks and slides into Markdown. Check equations, figures and page references.'),
+('read','book','对照正文与补充材料，逐图核验实验条件，区分观察与推断。','Check the paper against its supplement. Separate observed results from interpretations.') ] %}
+<a class="task" href="{{ root }}{{ key }}/"><span class="symbol">{{ icon(symbol) }}</span><h3>{{ pages[key] }}{{ icon('arrow') }}</h3><p>{{ eng if en else zh }}</p></a>
+{% endfor %}
+</div>
+</section>
+<section class="tour" id="tour"><div class="wrap showcase">
+<div><div class="eyebrow">{{ 'Product tour' if en else 'Workbench tour' }}</div>
+<h2>{{ 'Follow a paper' if en else '跟着一篇论文走' }}</h2>
+<p>{{ 'The live interface is shown in Chinese with simulated records. Select a step to inspect it.' if en else '用一组模拟题录，在真实工作台里演示一条检索路径。选择步骤，查看对应界面。' }}</p>
+<div class="steps">
+{% for file,zh,eng in [('search','选择文献源与年份','Choose sources and years'),('results','筛选检索结果','Filter results'),('read','打开题名与摘要','Read the abstract'),('network','展开引文网络','Explore the citation network'),('timeline','切换到时间轴','Switch to the timeline')] %}
+<a href="{{ media }}{{ file }}.png" {% if loop.first %}aria-current="step"{% endif %}><small>0{{ loop.index }}</small>{{ eng if en else zh }}{{ icon('arrow') }}</a>
+{% endfor %}</div>
+<a href="{{ media }}tour.gif" id="play">{{ icon('play') }}{{ 'Play the 15-second tour' if en else '播放完整演示 · 15 秒' }}</a>
+</div>
+<figure><a id="zoom" href="{{ media }}search.png"><img loading="lazy" width="685" height="690" src="{{ media }}search.png" id="screen" alt="{{ 'Choose sources and years' if en else '选择文献源与年份' }}"></a></figure>
+</div></section>
+<section class="wrap clients">
+<h2>{{ 'Use Sanmu in your client' if en else '在常用的客户端里安装' }}</h2>
+<p>{{ 'The plugin includes three Agent Skills, 24 MCP tools and Zotero integration. You can also install each skill separately.' if en else '完整插件提供三项 Agent Skills、24 个 MCP 工具和 Zotero 联动。只需要一种能力时，可以单独安装技能。' }}</p>
+<div>{% for id,host in [('deepseek','DeepSeek Harness'),('codex','Codex'),('claude','Claude Code'),('skills','Agent Skills')] %}<a href="{{ root }}install/#{{ id }}">{{ host }}{{ icon('arrow') }}</a>{% endfor %}<a href="{{ root }}zotero/">{{ pages.zotero }}{{ icon('arrow') }}</a></div>
+</section>
+{% else %}
+<div class="wrap document">
+<aside><a href="{{ root }}">{{ icon('back') }}{{ 'Home' if en else '回到首页' }}</a><strong>{{ label }}</strong>
+{% for key, name in pages.items() %}<a href="{{ root }}{{ key }}/" {% if slug==key %}aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
+</aside>
+<article>
+<p class="eyebrow">{{ pages[slug] }}</p>
+<h1>{{ title }}</h1><p class="lead">{{ intro }}</p>
+{% for section in sections %}<section id="{{ section.id }}"><h2><a href="#{{ section.id }}">{{ section.title }}</a></h2>{{ section.html|safe }}</section>{% endfor %}
+<div class="pager">{% for key,name in pages.items() if key != slug %}<a href="{{ root }}{{ key }}/">{{ name }}{{ icon('arrow') }}</a>{% endfor %}</div>
+</article>
+<nav class="toc" aria-label="{{ 'On this page' if en else '本页目录' }}"><strong>{{ 'On this page' if en else '本页目录' }}</strong>
+{% for section in sections %}<a href="#{{ section.id }}">{{ section.title }}</a>{% endfor %}
+</nav>
+</div>
+{% endif %}
+</main>
+<footer><div class="wrap"><span>{{ home }} · v{{ version }} · MIT</span><a href="{{ github }}/issues">{{ 'Feedback' if en else '问题反馈' }}</a><a href="{{ media }}qq-group.jpg">{{ 'QQ group' if en else 'QQ 交流群' }} 1139471080</a><a href="{{ base }}sitemap.xml">{{ 'Sitemap' if en else '站点地图' }}</a><a href="{{ github }}/releases/latest">{{ 'Download' if en else '下载插件' }}{{ icon('out') }}</a></div></footer>
+<dialog id="finder" aria-label="{{ search }}"><div class="query">{{ icon('search') }}<input type="search" id="q" placeholder="{{ search }}" aria-label="{{ search }}" autofocus><button data-close aria-label="{{ 'Close' if en else '关闭' }}">{{ icon('close') }}</button></div><div id="hits" aria-live="polite"></div></dialog>
+{% if not slug %}<dialog id="viewer" aria-label="{{ 'Product tour' if en else '操作演示' }}"><button data-close aria-label="{{ 'Close' if en else '关闭' }}">{{ icon('close') }}</button><img alt="{{ 'Sanmu workbench' if en else '三木科研工作台' }}"></dialog>{% endif %}
+</body></html>

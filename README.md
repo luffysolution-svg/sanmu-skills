@@ -1,14 +1,16 @@
-# 三木科研工作台 · sanmu-skills
+# 三木科研工作台 · Sanmu Research Workbench
 
 [![Release](https://img.shields.io/github/v/release/luffysolution-svg/sanmu-skills?label=release)](https://github.com/luffysolution-svg/sanmu-skills/releases/latest)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[English](https://github.com/luffysolution-svg/sanmu-skills/blob/main/README.en.md) · [安装](#安装) · [操作演示](#操作演示) · [使用指南](https://github.com/luffysolution-svg/sanmu-skills/blob/main/docs/guide.md) · [更新记录](https://github.com/luffysolution-svg/sanmu-skills/blob/main/CHANGELOG.md) · [QQ 交流群](#交流与反馈)
+[English](https://github.com/luffysolution-svg/sanmu-skills/blob/main/README.en.md) · [产品文档](https://luffysolution-svg.github.io/sanmu-skills/) · [安装](#安装) · [操作演示](#操作演示) · [更新记录](https://github.com/luffysolution-svg/sanmu-skills/blob/main/CHANGELOG.md) · [QQ 交流群](#交流与反馈)
 
-用一个工作台查论文、追引文、整理 PDF 和补充材料（SI），再让助手把结论写成能回到原文核对的笔记。已有 PDF 或 Markdown 时，可以直接从转换或精读开始。
+**三木科研工作台（`sanmu-skills`）** 让你在 DeepSeek Harness、Codex 和 Claude Code 里检索论文、追踪引文，把 PDF 和 PPTX 转为 Markdown，再对照正文和补充材料精读图表。完整插件包括三项 Agent Skills、24 个 MCP 工具和 Zotero 联动。每项技能也能单独安装。
 
-**DeepSeek Harness 快速开始**　桌面端打开「插件 → 添加插件」，输入 `sanmu-skills` 并启用。在对话标题栏或右侧栏打开「三木文献检索」。第一次可以试试这句。
+**在 DeepSeek Harness 开始**　打开「插件 → 添加插件」，输入 `sanmu-skills` 并启用。进入会话，从右侧栏打开「三木文献检索」。可以直接问助手：
 
-> 找近三年有关光催化产氢的论文，先用免密钥来源。挑出三篇值得读的，列出 DOI、入选理由和可获取的全文。先不要下载或写入 Zotero。
+> 找三篇关于光催化产氢的论文，只用免密钥来源。列出 DOI、入选理由和开放全文链接，先不要下载或写入 Zotero。
+
+[按 DOI 追踪引文](https://luffysolution-svg.github.io/sanmu-skills/search/) · [本地转换 PDF 与课件](https://luffysolution-svg.github.io/sanmu-skills/convert/) · [对照 SI 精读图表](https://luffysolution-svg.github.io/sanmu-skills/read/) · [整理 Zotero](https://luffysolution-svg.github.io/sanmu-skills/zotero/) · [安装与排错](https://luffysolution-svg.github.io/sanmu-skills/install/)
 
 ## 操作演示
 

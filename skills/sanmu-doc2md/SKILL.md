@@ -3,7 +3,7 @@ name: sanmu-doc2md
 description: 将论文 PDF、扫描件、教材、PPTX 课件或已有 MinerU 结果转成带页码、图表与公式的 Markdown 或 Obsidian 笔记。用于 OCR、按章拆书、论文与 SI 双链、修复转换后的乱码公式或缺图。PDF to Markdown, slide extraction and OCR repair. 只读论文或解释图表时无需转换。
 compatibility: 独立使用需文件和终端权限、Python 3.10+ 以及所需的 requirements.txt 依赖。论文完整校验需 Node.js 22.20+ 和 KaTeX。云端 OCR 另需联网和 MinerU Token。无需 MCP。
 metadata:
-  version: "1.13.0"
+  version: "1.13.1"
 ---
 
 # 学术文档转 Markdown

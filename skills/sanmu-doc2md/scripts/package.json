@@ -1,6 +1,6 @@
 {
   "name": "sanmu-doc2md-scripts",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "private": true,
   "description": "KaTeX validation and preview support for the sanmu-doc2md skill",
   "dependencies": {

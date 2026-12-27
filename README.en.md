@@ -1,14 +1,16 @@
-# Sanmu research workbench · sanmu-skills
+# Sanmu Research Workbench · 三木科研工作台
 
 [![Release](https://img.shields.io/github/v/release/luffysolution-svg/sanmu-skills?label=release)](https://github.com/luffysolution-svg/sanmu-skills/releases/latest)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[简体中文](https://github.com/luffysolution-svg/sanmu-skills/blob/main/README.md) · [Installation](#installation) · [Tour](#tour) · [Changes](https://github.com/luffysolution-svg/sanmu-skills/releases) · [Community](#community)
+[简体中文](https://github.com/luffysolution-svg/sanmu-skills/blob/main/README.md) · [Documentation](https://luffysolution-svg.github.io/sanmu-skills/en/) · [Installation](#installation) · [Tour](#tour) · [Changes](https://github.com/luffysolution-svg/sanmu-skills/releases) · [Community](#community)
 
-Find papers, trace citations, convert PDFs and supplementary information (SI) to Markdown, and write notes that point back to figures, pages and experimental conditions. Start with any step if you already have the files.
+**Sanmu Research Workbench (`sanmu-skills`)** lets you find papers, trace citations, convert PDFs and PowerPoint slides to Markdown, and check figures against the paper and its supplementary information (SI). Use it in DeepSeek Harness, Codex or Claude Code. The plugin includes three Agent Skills, 24 MCP tools and Zotero integration. Each skill also works on its own.
 
-**DeepSeek Harness** — Open **Plugins → Add Plugin**, enter `sanmu-skills` and enable it. Open the workbench from the conversation header or right sidebar. Try this request.
+**Start in DeepSeek Harness** by opening **Plugins → Add Plugin**. Enter `sanmu-skills`, enable it and open Sanmu Paper Search from the right sidebar in a conversation. Try this request.
 
-> Find three papers from the past three years on photocatalytic hydrogen evolution using sources that work without keys. Give the DOI, a reason to read each paper and any open full text. Leave downloads and Zotero unchanged.
+> Find three papers on photocatalytic hydrogen evolution using sources that work without keys. Give the DOI, a reason to read each paper and any open full text. Leave downloads and Zotero unchanged.
+
+[Trace a DOI](https://luffysolution-svg.github.io/sanmu-skills/en/search/) · [Convert a PDF locally](https://luffysolution-svg.github.io/sanmu-skills/en/convert/) · [Check a figure against the SI](https://luffysolution-svg.github.io/sanmu-skills/en/read/) · [Use Zotero](https://luffysolution-svg.github.io/sanmu-skills/en/zotero/) · [Setup and troubleshooting](https://luffysolution-svg.github.io/sanmu-skills/en/install/)
 
 ## Tour
 

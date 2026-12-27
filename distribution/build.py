@@ -29,7 +29,7 @@ ROOT_HOST_FILES = (
     ".claude-plugin/marketplace.json", ".codex-plugin/plugin.json", ".codex-plugin/mcp-env.json",
     ".agents/plugins/marketplace.json", "marketplace.json", "package.json", "cordis.patch.yml",
     *ROOT_RUNTIME_FILES, "scripts/dsh-plugin.mjs", "scripts/mcp-server.mjs", "scripts/dsh-client.js", "locale/en.json", "locale/zh.json",
-    *ROOT_ASSET_FILES, "extensions/pi.ts",
+    *ROOT_ASSET_FILES, "extensions/pi.ts", "locale/detail.zh.md", "locale/detail.en.md",
 )
 PLUGIN_FILES = (*ROOT_HOST_FILES, "README.md", "README.en.md", "LICENSE")
 BLOCKED_PARTS = {
@@ -239,7 +239,7 @@ def validate_client(root, package, files, label):
         if any(not isinstance(metadata.get(key), str) or not metadata[key].strip() for key in ("title", "description")):
             raise ValueError(f"Missing localized DeepSeek display metadata: {label}: {language}")
         # In DSH an invalid detail path blocks automatic README fallback.
-        document = "README.en.md" if language == "en" else "README.md"
+        document = f"locale/detail.{language}.md"
         if metadata.get("detail") != document or document not in files or not (root / document).is_file():
             raise ValueError(f"DeepSeek meta.detail must point to packaged {document}: {label}: {language}")
 

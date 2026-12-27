@@ -2,6 +2,12 @@
 
 [使用指南](docs/guide.md) · [已发布版本和下载](https://github.com/luffysolution-svg/sanmu-skills/releases)
 
+## [1.13.1](https://github.com/luffysolution-svg/sanmu-skills/releases/tag/v1.13.1) · 2026-12-27
+
+- DeepSeek Harness 的「概述」改为中英文单栏快速指南，保留侧栏入口、示例和隐私提醒。动图、双栏截图和二维码仍可在 GitHub 查看。
+- 新增[中英文产品文档](https://luffysolution-svg.github.io/sanmu-skills/)，可按任务搜索安装、引文追踪、PDF 和课件转换、论文精读与 Zotero 操作。
+- 自建插件索引增加图标、中英文检索词和标签。插件、三项技能、CLI 和 MCP 版本对齐，工具名与参数不变。
+
 ## [1.13.0](https://github.com/luffysolution-svg/sanmu-skills/releases/tag/v1.13.0) · 2026-12-27
 
 - 修复 DeepSeek Harness 0.3 和 0.4 打开插件详情时无法加载 README 的问题。中文和英文界面分别读取对应的说明文件。

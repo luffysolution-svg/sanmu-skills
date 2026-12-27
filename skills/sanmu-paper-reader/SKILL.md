@@ -3,7 +3,7 @@ name: sanmu-paper-reader
 description: 精读用户已有的论文、补充材料 SI、图表、Markdown 或文献库。用于解释 Fig. 4、准备组会、核对实验或计算条件、比较多篇论文的性能和机理、基于原文做证据问答。Paper reading, figure interpretation and evidence comparison. 找新文献或下载尚未取得的 SI 属于检索。
 compatibility: 可直接分析宿主能读取的材料。可选脚本需 Python 3.10+。读取 PDF 文字和提图用 PyMuPDF，裁图用 Pillow。无需 MCP、网络或其他技能。
 metadata:
-  version: "1.13.0"
+  version: "1.13.1"
 ---
 
 # 文献精读

@@ -72,7 +72,7 @@
   - `ui/insert-draft`（支持草稿接口的 DSH 0.4.x）：通过 `SessionInputResolver.requestDraftInitialization(..., { whenDraftExists: 'append' })` 将分析/对比/精读草稿追加写入会话输入框并聚焦，完整保护用户已有草稿、绝不自动发送；旧版或繁忙时优雅降级剪贴板。`ui/message` 保留兼容。
   - **受控文件导出与异步交互**：系统文件/目录选择器（`pick_system_path`）全平台异步非阻塞执行，支持本地 PDF 手动导入、批量多选解析与中途停止任务、RIS/BibTeX/CSV/Markdown/SVG 导出、脱敏备份恢复、单通道 API 连通测试与旧历史存储清理。
   - **上下文消费防串染原则**：会话交接（sendToChat）在 dispatch 时立即消费当前 `modelContext` snapshot 并清空，失败不恢复全局缓存，防止前一篇论文的元数据残留至下一条无关消息。
-  - **详情页**：`locale/{zh,en}.json` 的 `meta.detail` 指向包根 `README.md` 和 `README.en.md`。写入正文字符串会导致 0.3.0-rc.5 和 0.4.0-rc.1 的读取器拒绝详情。用含 `@deepseek-ai/dsh-plugin-detail` 的官方运行时复测，见 [DSH](DSH.md)。
+  - **详情页**：`locale/{zh,en}.json` 的 `meta.detail` 自 1.13.1 起指向 `locale/detail.zh.md` 和 `locale/detail.en.md`，用简短单栏 Markdown。网站由 [Pages 工作流](../../.github/workflows/pages.yml) 单独部署，源码位于 [website](../../website/README.md)，不进入插件。写入正文字符串会导致 0.3.0-rc.5 和 0.4.0-rc.1 的读取器拒绝详情。用含 `@deepseek-ai/dsh-plugin-detail` 的官方运行时复测，见 [DSH](DSH.md)。
   - **主题与字体同步**：从宿主 `document.body` 的计算样式获取主题及正文字体、代码字体，兼容新旧变量名，在动画帧后同步到 iframe。详见 [DSH 适配记录](DSH.md)。
 - **避坑红线**：
   - 曾安装的单文件旧插件 `dsh-plugin-sanmu-sidebar`（硬编码 55497 端口）必须在 profile 中保持禁用，严禁重复启用。

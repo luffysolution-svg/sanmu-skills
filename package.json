@@ -1,6 +1,6 @@
 {
   "name": "sanmu-skills",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "displayName": "三木文献检索",
   "description": "Search literature, convert papers to Markdown and check evidence with three skills, 24 MCP tools and a workbench for DeepSeek Harness, Claude Code, Codex and Pi.",
   "type": "module",
@@ -10,7 +10,7 @@
     "type": "git",
     "url": "https://github.com/luffysolution-svg/sanmu-skills.git"
   },
-  "homepage": "https://github.com/luffysolution-svg/sanmu-skills",
+  "homepage": "https://luffysolution-svg.github.io/sanmu-skills/",
   "bugs": {
     "url": "https://github.com/luffysolution-svg/sanmu-skills/issues"
   },
@@ -24,7 +24,12 @@
     "dsh-plugin",
     "dsh-bundle",
     "deepseek-harness",
-    "literature"
+    "literature",
+    "literature-search",
+    "citation-graph",
+    "pdf-to-markdown",
+    "zotero",
+    "mcp-server"
   ],
   "engines": {
     "node": ">=22.20.0",
@@ -49,6 +54,8 @@
     ".codex-plugin/plugin.json",
     ".mcp.json",
     "LICENSE",
+    "locale/detail.zh.md",
+    "locale/detail.en.md",
     "README.en.md",
     "README.md",
     "assets/favicon.ico",

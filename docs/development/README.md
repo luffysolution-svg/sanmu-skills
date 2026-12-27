@@ -14,6 +14,6 @@
 
 ## 文档归属
 
-- `README.md` 和 `README.en.md` 面向首次使用者。两个文件也作为 DSH 的中英文详情正文。图片使用公开仓库的绝对地址，发布前在工作树中检查对应路径，推送后核验远端。单独技能的 README 保留本技能的使用方法，`SKILL.md` 供助手执行。
+- `README.md` 和 `README.en.md` 面向首次使用者。DSH 单栏详情分别维护在 [中文](../../locale/detail.zh.md) 和 [英文](../../locale/detail.en.md)，官网维护见[网站说明](../../website/README.md)。图片使用公开仓库的绝对地址，发布前在工作树中检查对应路径，推送后核验远端。单独技能的 README 保留本技能的使用方法，`SKILL.md` 供助手执行。
 - `docs/showcases/` 放面向用户的素材，`screenshots.json` 只列市场使用的 PNG。新截图用当前单文件工作台和合成题录，排除测试断言、错误提示和真实凭证。录制条件见[验收记录](workbench/README.md)。
 - `docs/development/` 的历史记录按当时的版本理解。新版本的构建清单以发布手册为准。核验第三方目录时记录日期、链接、可见版本和验证范围。

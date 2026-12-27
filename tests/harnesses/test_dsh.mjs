@@ -244,10 +244,10 @@ test('DSH bundle manifests use package exports, installable patches, and optiona
 
 // Exercise the official reader when the isolated runtime supplies it.
 if (runtimeDir && existsSync(join(runtimeDir, 'node_modules/@deepseek-ai/dsh-plugin-detail/package.json'))) {
-  test('official DSH reader loads both localized README files from the package root', async () => {
+  test('official DSH reader loads both compact localized plugin guides', async () => {
     const { localFiles, languageChain, readPackageDocument } = runtimeRequire('@deepseek-ai/dsh-plugin-detail');
     const directory = root;
-    for (const [language, path] of [['zh-CN', 'README.md'], ['en-US', 'README.en.md']]) {
+    for (const [language, path] of [['zh-CN', 'locale/detail.zh.md'], ['en-US', 'locale/detail.en.md']]) {
       const document = await readPackageDocument(localFiles(directory, manifest.version), '',
         languageChain(language), 1024 * 1024, new AbortController().signal);
       assert.equal(document?.origin, 'locale');

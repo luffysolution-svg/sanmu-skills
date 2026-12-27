@@ -485,7 +485,7 @@ export async function startPanelServer({
     if (!isObject(params)) throw rpcError(-32602, "RPC params must be an object");
     if (method === "ui/initialize") return {
       protocolVersion: "2026-01-26",
-      hostInfo: { name: "sanmu-browser", version: "1.13.0" },
+      hostInfo: { name: "sanmu-browser", version: "1.13.1" },
       hostCapabilities: { serverTools: {}, openLinks: {}, draft: {} },
       hostContext: { theme: "light", locale: "zh-CN", displayMode: "standalone" }
     };
@@ -603,7 +603,7 @@ export async function startPanelServer({
   server.once("close", () => { if (!closed) void close(); });
   try {
     const initialization = await client.request("initialize", {
-      protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "sanmu-browser", version: "1.13.0" }
+      protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "sanmu-browser", version: "1.13.1" }
     }, Math.min(rpcTimeoutMs, 30000));
     client.notify("notifications/initialized");
     toolsResult = { tools: [] };
