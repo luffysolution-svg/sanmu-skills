@@ -1,0 +1,96 @@
+name: Publish npm package (OIDC)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Optional Git tag or ref to publish (defaults to current ref)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-npm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Verify npm CLI supports OIDC Trusted Publishing (>= 11.5.1)
+        run: |
+          npm --version
+          node -e '
+            const [maj, min, pat] = require("child_process")
+              .execSync("npm --version", { encoding: "utf8" }).trim().split(".").map(Number);
+            if (maj < 11 || (maj === 11 && (min < 5 || (min === 5 && pat < 1)))) {
+              throw new Error(`npm >= 11.5.1 required for OIDC Trusted Publishing, got ${maj}.${min}.${pat}`);
+            }
+          '
+
+      - name: Verify manifests, bundles, architecture and npm allowlist
+        run: |
+          python distribution/build.py check
+          python distribution/check_npm.py
+          python tests/architecture/check_architecture.py
+
+      - name: Verify release tag matches package version
+        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const manifest = JSON.parse(fs.readFileSync("distribution/manifest.json", "utf8"));
+            const tag = process.env.RELEASE_TAG || "";
+            if (pkg.version !== manifest.version) {
+              throw new Error(`package.json (${pkg.version}) != manifest.json (${manifest.version})`);
+            }
+            if (tag !== `v${pkg.version}`) {
+              throw new Error(`Release tag (${tag}) != package version (v${pkg.version})`);
+            }
+            console.log(`Verified release tag ${tag} matches package version ${pkg.version}`);
+          '
+
+      - name: Build verified tarball and stage clean package directory (embeds README.md)
+        run: |
+          python distribution/build.py build --flat --out dist/npm-release
+          VERSION=$(node -p 'require("./package.json").version')
+          mkdir -p dist/npm-stage
+          tar -xzf "dist/npm-release/sanmu-skills-${VERSION}.tgz" -C dist/npm-stage
+          test -f dist/npm-stage/package/README.md
+          test -f dist/npm-stage/package/package.json
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const root = "dist/npm-stage/package";
+            if (fs.existsSync(path.join(root, "src")) || fs.existsSync(path.join(root, "tests"))) {
+              throw new Error("Refusing to publish: non-runtime src/ or tests/ detected");
+            }
+            const count = (dir) => fs.readdirSync(dir, { withFileTypes: true })
+              .reduce((n, e) => n + (e.isDirectory() ? count(path.join(dir, e.name)) : 1), 0);
+            console.log(`Staged clean npm package directory (${count} files, README.md present)`);
+          '
+
+      - name: Publish to npm via OIDC Trusted Publishing with Provenance
+        run: |
+          npm publish dist/npm-stage/package --access public --provenance --registry https://registry.npmjs.org/

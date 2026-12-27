@@ -746,7 +746,7 @@ const __mod_src_shared_contracts = (() => {
   const HTML_MIME = "text/html;profile=mcp-app";
 
   // @browser-shared-start
-  const SANMU_VERSION = "1.12.0";
+  const SANMU_VERSION = "1.12.1";
 
   const STAGE_LABELS = {
     discovered: "待初筛",
@@ -10922,7 +10922,7 @@ const __mod_src_mcp_protocol = (() => {
           },
           serverInfo: {
             name: "sanmu-paper-search",
-            version: "1.12.0"
+            version: "1.12.1"
           }
         }
       };

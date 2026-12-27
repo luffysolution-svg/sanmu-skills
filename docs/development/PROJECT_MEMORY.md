@@ -191,10 +191,11 @@ gh release create v<version> <平铺资产目录>/* \
   --notes-file <发布说明.md>
 ```
 
-### 7. 发布后验证
+### 7. 发布后验证与 npm OIDC 自动发布
 1. **重新下载远端资产校验**：使用 `gh release download` 将 GitHub 上的资产下载到临时目录，逐一比对 SHA-256，确保 CDN 传输无损且与 `SHA256SUMS` 100% 一致。
-2. **远端 CI 检查**：核验 GitHub Actions（Ubuntu / Windows 离线测试与构建工作流）全部成功。
-3. **本地维护记录**：在当前维护仓库记录资产校验与平台审核结果。
+2. **npm Trusted Publishing（OIDC 自动发布）**：创建 GitHub Release 后，`.github/workflows/publish-npm.yml` 会通过 GitHub Actions OIDC（无需 npm Token 与手动 2FA）自动校验产物、从已验 `.tgz` 解压干净目录（确保 npmjs.com 完整渲染 `README.md`）并携 Sigstore Provenance 自动发布至官方 npm Registry。发布后核验 `Publish npm package (OIDC)` 工作流绿灯及线上 `dist-tags.latest`。
+3. **远端 CI 检查**：核验 GitHub Actions（Ubuntu / Windows 离线测试与构建工作流）全部成功。
+4. **本地维护记录**：在当前维护仓库记录资产校验与平台审核结果。
 
 ### 8. 国内分发与社区收录历史
 
@@ -204,7 +205,7 @@ gh release create v<version> <平铺资产目录>/* \
 | --- | --- | --- |
 | DeepSeek 社区 | [社区目录 PR #11139](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/11139) 已合并。在线目录已有条目，本机查询的 `dsh-plugin-catalog@2026.1101.13517` 仍未包含 | 记录用户实际加载的目录来源与版本，区分目录收录、搜索可见和安装成功 |
 | 广州 COS | `v1.10.3` 的 `sanmu-skills-1.10.3.tgz` 原包共 833509 字节。匿名下载返回 200，SHA-256 为 `b7a169d464e4f148a7fc0cea71a1f3a171a876d148da0349edb58517119b54cc`，与当时的 GitHub 原包一致 | 当时采用公开读、独立版本路径和不可变缓存，未开启 CDN 或全球加速。新版本另建对象，先确认流量预算与告警。原始地址和操作记录保留在本机私有备份 |
-| npm | 上传当时返回 `E403`，公开 Registry 查询返回 404 | 发布前重新核对包版本和账户状态。GitHub TGZ 下载成功不能证明 npm 发布成功 |
+| npm | `2026-12-27` 已通过 Web Auth 2FA 首次发布 `sanmu-skills@1.12.0`（119 文件，SHA-256 与 GitHub Release `sanmu-skills-1.12.0.tgz` 一致），并在 npmjs.com 绑定 GitHub Actions Trusted Publisher（`luffysolution-svg/sanmu-skills` · `publish-npm.yml` · `Allow npm publish`） | 后续版本在发布 GitHub Release 时由 `.github/workflows/publish-npm.yml` 自动 OIDC 无感发布并附带 Provenance 与网页端 README，发版后回查 `https://registry.npmjs.org/sanmu-skills` |
 
 ---
 
