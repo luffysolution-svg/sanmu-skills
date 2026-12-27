@@ -191,15 +191,26 @@ gh release create v<version> <平铺资产目录>/* \
   --notes-file <发布说明.md>
 ```
 
-### 7. 发布后验证与 npm OIDC 自动发布
-1. **重新下载远端资产校验**：使用 `gh release download` 将 GitHub 上的资产下载到临时目录，逐一比对 SHA-256，确保 CDN 传输无损且与 `SHA256SUMS` 100% 一致。
-2. **npm Trusted Publishing（OIDC 自动发布与 README 呈现）**：
+### 7. 发布后验证与 DeepSeek Harness 全生态多平台联动清单
+每次发布新版本（尤其涉及 DeepSeek Harness 插件更新）必须按以下清单逐一核对全部渠道，不得只看 GitHub Release 而遗漏国内镜像或社区插件市场：
+1. **重新下载远端资产校验**：使用 `gh release download` 将 GitHub 上的 11 项资产下载到临时目录，逐一比对 SHA-256，确保 CDN 传输无损且与 `SHA256SUMS` 100% 一致，且固定文件名 `sanmu-skills.tgz` 已更新。
+2. **npm 官方源 Trusted Publishing（OIDC 自动发布与 README 呈现）**：
    - 绑定关系（已在 npmjs.com 验证为 `Status: Valid`）：仓库 `luffysolution-svg/sanmu-skills`、工作流 `.github/workflows/publish-npm.yml`、权限 `Allow npm publish`；账号策略保持 `Require two-factor authentication and disallow bypass 2fa tokens`。
    - 触发与机制：创建 GitHub Release（`release: [published]`）或手动 `workflow_dispatch` 时，工作流以最小权限（`contents: read` + `id-token: write`）、Node 24（npm ≥ 11.5.1，且 `actions/setup-node` **不设置 `registry-url`**，避免生成空的 `_authToken` 干扰 OIDC）自动执行 `build.py check`、`check_npm.py`、`check_architecture.py` 及标签/版本一致性核对。
    - **README 嵌入机制**：直接 `npm publish <file>.tgz` 不会执行 `pkg.prepare()`，导致 npm Packument 缺失 `readme` 字段。工作流先构建经校验的 `sanmu-skills-<version>.tgz`，再将其解压到隔离洁净目录 `dist/npm-stage/package`（核对存在 `README.md` 且零 `src/`/`tests/` 泄漏）并执行 `npm publish dist/npm-stage/package --access public --provenance`，从而同时写入完整 `README.md`、保留 `bin.sanmu` 并生成 **SLSA v1 Sigstore Provenance** 认证。
    - **异步扫描与核验节奏**：npm Registry 2026 异步安全扫描会先返回 `Your package is being processed`（首次建包还会短暂出现 `0.0.0-stage` 占位），约 3–4 分钟后自动将 `dist-tags.latest` 切换至新版本。发版后须核验 `Publish npm package (OIDC)` 绿灯，并查询 `https://registry.npmjs.org/sanmu-skills` 确认 `dist-tags.latest`、`readmeFilename: "README.md"`、`dist.fileCount`（119）与 `dist.attestations.provenance`；`www.npmjs.com` 前端 Readme 渲染缓存可能略晚于 Registry 刷新。
-3. **远端 CI 检查**：核验 GitHub Actions（`Distribution packages`、`Offline regression tests`、`Publish npm package (OIDC)`）全部成功。
-4. **本地维护记录**：在当前维护仓库记录资产校验与平台审核结果。
+3. **中国大陆 npm 镜像源（`registry.npmmirror.com`）与首次依赖回退**：
+   - DSH 桌面端国内用户默认选「中国大陆镜像源（`registry.npmmirror.com`）」。npm 官方源生效后，必须检查 `https://registry.npmmirror.com/sanmu-skills` 的 `dist-tags.latest` 与对应 `.tgz` 能否正常下载（避免停留在旧版或 `0.0.0-stage`）；若未同步，执行 `curl -X PUT https://registry.npmmirror.com/sanmu-skills/sync` 触发刷新后复查。
+   - 注意 DSH 内置 pnpm 11 的 **24 小时新版本冷却期**（`minimumReleaseAge`）：发版未满 24 小时时，`dsh plugin add sanmu-skills` 可能跳过新版，验证或引导用户即时升级时应提示精确版本号 `sanmu-skills@<version>`。
+   - 运行时首次装依赖（[scripts/runtime.mjs](../../scripts/runtime.mjs)）须维持国内 HTTPS 镜像自动回退（PyPI 清华/阿里源、`registry.npmmirror.com`）及 `SANMU_PIP_INDEX_URL` / `SANMU_NPM_REGISTRY` 显式覆盖。
+4. **`awesome-dsh-plugin` / `dshmarket.com` / `dsh-plugin-catalog` 核验**：
+   - 版本与下载量由其 `scripts/probe-npm.mjs` 每日定时探测 `package.json` + npm Registry 自动刷新（无需改 YAML 提 PR）；确认 `package.json` 的 `repository` 反链、`engines.dsh`、`dsh` 字段与产物零明文 `http://` 链接均保持合规。
+   - 详情页截图由其 `scripts/probe-screenshots.mjs` 自动读取仓库根目录 [`screenshots.json`](../../screenshots.json)（1–8 张相对路径，无前导 `/` 与 `..`）；若重命名或增删工作台截图，须同步更新 `screenshots.json` 并验证全部图片返回 HTTP 200。
+5. **`dsh-market.com` 创意工坊（`zhu1090093659/dsh-community-plugins`）版本同步**：
+   - 该平台数据源为 `community.json`（已提交收录 [PR #343](https://github.com/zhu1090093659/dsh-community-plugins/pull/343)，`id: "sanmu-skills"`，分类 `knowledge / reading`），其官方 Discover 索引按精确 `<npm>@<version>` 安装，**不会自动抓取 npm 新版本**。
+   - 收录合并后，**每次对外发布新版本均须向 `zhu1090093659/dsh-community-plugins` 提交单条目版本更新 PR**（将 `version` 更新为新 SemVer），并严格遵守其规范：仅改该条目、保持按 `id` 升序、UTF-8 + LF、Conventional Commit 无 emoji，且本地通过 `node scripts/community-index.cjs` 与 `node --test scripts/community-index.test.mjs`。
+6. **仓库自带 DeepSeek 市场索引**：确认 `distribution/deepseek/index.json`（Format 1）已通过两阶段提交锁定到本次源码 40 位 SHA。
+7. **远端 CI 与本地维护记录**：核验 GitHub Actions（`Distribution packages`、`Offline regression tests`、`Publish npm package (OIDC)`）全部绿灯，并在本仓库记录资产校验与各市场同步状态。
 
 ### 8. 国内分发与社区收录历史
 
@@ -207,9 +218,11 @@ gh release create v<version> <平铺资产目录>/* \
 
 | 渠道 | 实测记录 | 后续核验 |
 | --- | --- | --- |
-| DeepSeek 社区 (`dsh-market` / `dsh-plugin-catalog`) | [社区目录 PR #11139](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/11139) 已合并（`data/plugins/luffysolution-svg__sanmu-skills.yml`）。`v1.12.0` 起已消除产物明文 `http://arxiv.org/` 告警并将 `engines.dsh` 放宽至 `<0.5.0-0` | `awesome-dsh-plugin/scripts/probe-npm.mjs` 会按 `package.json` 的包名与仓库反链自动发现 npm 版本与下载量，并将包纳入 `dsh-plugin-catalog`（无需额外改 YAML） |
+| DeepSeek 社区目录 (`awesome-dsh-plugin` / `dshmarket.com` / `dsh-plugin-catalog`) | [社区目录 PR #11139](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/11139) 已合并（`data/plugins/luffysolution-svg__sanmu-skills.yml`）。`v1.12.0` 起已消除产物明文 `http://arxiv.org/` 告警并将 `engines.dsh` 放宽至 `<0.5.0-0`；commit `c1adac7` 已在仓库根新增 `screenshots.json`（6 张工作台截图，实测均 200） | `scripts/probe-npm.mjs` 与 `scripts/probe-screenshots.mjs` 会按 `package.json` 仓库反链及 `screenshots.json` 自动同步版本、下载量与截图（无需额外改 YAML）；发版后核查 `dsh-plugin-catalog` 与 `awesome-dsh-plugin.com/index.json` 刷新 |
+| DSH 创意工坊 (`dsh-market.com` / `zhu1090093659/dsh-community-plugins`) | `2026-12-27 UTC` 已提交收录 [PR #343](https://github.com/zhu1090093659/dsh-community-plugins/pull/343)（`community.json` 新增 `sanmu-skills`，绑定 `npm: "sanmu-skills"`、`version: "1.12.1"`，分类 `knowledge / reading`，本地 21/21 门禁测试通过，当前待维护者审核与批准 CI） | 合并上架后，每次发新版本须同步提单条目 PR 更新 `community.json` 中的精确 `version`（该市场不自动拉取 npm 新版） |
+| 中国大陆 npm 镜像 (`registry.npmmirror.com`) | `2026-12-27 UTC` 实测 `https://registry.npmmirror.com/sanmu-skills` 已同步 `dist-tags.latest: "1.12.1"`，`cdn.npmmirror.com` 627ms 下载完成（1,082,821 字节），本机 DSH 桌面端经镜像源 4.6s 安装成功；commit `c1adac7` 已为 `scripts/runtime.mjs` 补齐 PyPI（清华/阿里源）与 npmmirror 自动回退 | 每次发版后与 `registry.npmjs.org` 一并核验 `dist-tags.latest` 与 tarball；若滞后或卡占位版则 `PUT /sanmu-skills/sync` 触发刷新 |
 | 广州 COS | `v1.10.3` 的 `sanmu-skills-1.10.3.tgz` 原包共 833509 字节。匿名下载返回 200，SHA-256 为 `b7a169d464e4f148a7fc0cea71a1f3a171a876d148da0349edb58517119b54cc`，与当时的 GitHub 原包一致 | 当时采用公开读、独立版本路径和不可变缓存，未开启 CDN 或全球加速。新版本另建对象，先确认流量预算与告警。原始地址和操作记录保留在本机私有备份 |
-| npm (`sanmu-skills`) | `2026-12-27 UTC` 经 Web Auth 2FA 首次发布 `1.12.0`（119 文件，SHA-256 `a4892fd8b901507c677f1043c8c7b4ff19722e783db47880fe891bd65bf150d5` 与 GitHub Release 一致），并完成 GitHub Actions Trusted Publisher 绑定；同日 `v1.12.1`（源码 `5c776cf`，索引 `140fc93`）经 GitHub Release 自动触发 [OIDC Run #52059651700](https://github.com/luffysolution-svg/sanmu-skills/actions/runs/52059651700) 22 秒零手动 2FA 发布成功，Trusted Publisher 转为 `Status: Valid`，SLSA v1 Provenance 透明日志 `logIndex=4595526358`，Registry Packument 已写入完整 `README.md`（186 行 / 7,753 字符，119 文件） | 后续发版无需手动 `npm publish` 或创建 Bypass-2FA Token；创建 GitHub Release 后核验 `Publish npm package (OIDC)` 绿灯及 `https://registry.npmjs.org/sanmu-skills` 的 `dist-tags.latest`、`readmeFilename` 与 `attestations` |
+| npm 官方源 (`sanmu-skills`) | `2026-12-27 UTC` 经 Web Auth 2FA 首次发布 `1.12.0`（119 文件，SHA-256 `a4892fd8b901507c677f1043c8c7b4ff19722e783db47880fe891bd65bf150d5` 与 GitHub Release 一致），并完成 GitHub Actions Trusted Publisher 绑定；同日 `v1.12.1`（源码 `5c776cf`，索引 `140fc93`）经 GitHub Release 自动触发 [OIDC Run #52059651700](https://github.com/luffysolution-svg/sanmu-skills/actions/runs/52059651700) 22 秒零手动 2FA 发布成功，Trusted Publisher 转为 `Status: Valid`，SLSA v1 Provenance 透明日志 `logIndex=4595526358`，Registry Packument 已写入完整 `README.md`（186 行 / 7,753 字符，119 文件） | 后续发版无需手动 `npm publish` 或创建 Bypass-2FA Token；创建 GitHub Release 后核验 `Publish npm package (OIDC)` 绿灯及 `https://registry.npmjs.org/sanmu-skills` 的 `dist-tags.latest`、`readmeFilename` 与 `attestations` |
 
 ---
 
