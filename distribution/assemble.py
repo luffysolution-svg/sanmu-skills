@@ -261,6 +261,7 @@ def _browser_contracts_snippet(root: Path) -> str:
 PANEL_MODULES = (
     ("PaperModel", "src/shared/panel-model.mjs"),
     ("PaperView", "src/panel/modules/paper-view.mjs"),
+    ("MarkdownView", "src/panel/modules/markdown-view.mjs"),
     ("Workbench", "src/panel/modules/workbench.mjs"),
 )
 

@@ -1,13 +1,14 @@
 import { existsSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
-import { basename, extname, join, resolve } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { ensureSaveDir, savePanelConfig } from "../config.mjs";
+import { inspectRunsStorage, pruneOldRuns, testSingleChannelConnectivity } from "../export-utils.mjs";
 import { searchHistory } from "../history-index.mjs";
 import { completeRun, getFullPanelState } from "../panel-state.mjs";
 import { makeRunId, pythonFailure, runPython, runSearchBundle } from "../python-runner.mjs";
 import { summarizeRunForModel } from "../runs.mjs";
-import { PAPER_SEARCH_PY, RUNS_DIR, ensureBrowserPanel, resolveEnvPath, workspaceRoot } from "../runtime-context.mjs";
+import { PAPER_SEARCH_PY, RUNS_DIR, ensureBrowserPanel, prepareDocumentRuntime, resolveEnvPath, workspaceRoot } from "../runtime-context.mjs";
 import { loadState, pruneRunLineage, recordMainRunNavigation, updateStateTransaction } from "../state.mjs";
-import { assertReadablePath, copyTextToSystemClipboard, isAbsolutePath, isWithin, openFileInSystem, resolveRunDir, resolveWorkspacePath } from "../storage.mjs";
+import { assertReadablePath, copyTextToSystemClipboard, isAbsolutePath, isWithin, openFileInSystem, readJsonSafe, readSafeImageDataUri, resolveInlineMarkdownImages, resolveRunDir, resolveWorkspacePath, revealFileInSystem } from "../storage.mjs";
 import { invalidateZoteroProbeCache, probeLocalZotero } from "../zotero.mjs";
 import { CHANNEL_BY_FIELD } from "../../shared/contracts.mjs";
 
@@ -46,23 +47,51 @@ const CORE_TOOLS = [
   {
     name: "doctor_status",
     description:
-      "运行三木文献检索环境与 API 凭证自检（doctor），检查 OpenAlex、Semantic Scholar、Crossref、Europe PMC、Exa、Serper 及本机 Zotero 状态，仅返回布尔配置状态与来源通道，不泄露密钥值。",
+      "运行三木文献检索环境与 API 凭证自检（doctor），支持检查全部通道、按 testChannel 实测单个 API 连通性，或通过 runSetup 自动准备本地文档解析运行环境，不泄露密钥值。",
     visibility: ["model", "app"],
     inputSchema: {
       $schema: "http://json-schema.org/draft-07/schema#",
       type: "object",
-      properties: {}
+      properties: {
+        testChannel: {
+          type: "string",
+          description: "可选。实测单个 API 通道连通性（如 openalex_api_key / sciverse_api_key / ai4scholar_api_key / easyscholar_secret_key / exa_api_key / serper_api_key / mineru_api_token / polite_email / semantic_scholar_api_key / zotero）"
+        },
+        runSetup: {
+          type: "boolean",
+          description: "可选。设为 true 时尝试自动准备本地文档解析 Python/KaTeX 运行环境并返回更新后的自检状态"
+        }
+      }
     },
-    execute: async () => {
+    execute: async (input = {}) => {
+      if (input?.testChannel) {
+        const testResult = await testSingleChannelConnectivity(input.testChannel);
+        return {
+          text: `${testResult.channel} 连通测试${testResult.ok ? "通过" : "失败"}（${testResult.latencyMs}ms）：${testResult.detail}`,
+          structured: { channelTest: testResult }
+        };
+      }
+      let setupResult = null;
+      if (input?.runSetup) {
+        try {
+          await prepareDocumentRuntime();
+          setupResult = { ok: true, detail: "本地文档解析运行环境已就绪。" };
+        } catch (err) {
+          setupResult = { ok: false, detail: err?.message || String(err) };
+        }
+      }
       const pyRes = await runPython(PAPER_SEARCH_PY, ["doctor"]);
       if (pyRes.exitCode !== 0 || pyRes.parsed?.status === "failed") throw new Error(pythonFailure(pyRes, "Python 环境自检失败"));
       const zoteroProbe = await probeLocalZotero([]);
       const panelState = await getFullPanelState();
+      const storage = inspectRunsStorage();
       const summary = {
         doctor: pyRes.parsed,
         channels: panelState.configStatus,
         zoteroOnline: zoteroProbe.zoteroOnline,
-        settings: panelState.settings
+        settings: panelState.settings,
+        storage,
+        ...(setupResult ? { setupResult } : {})
       };
       return {
         text: `环境自检完成：Python 支持=${Boolean(pyRes.parsed?.python_supported)}，Zotero 本地在线=${zoteroProbe.zoteroOnline}。\n凭证通道状态：${JSON.stringify(panelState.configStatus, null, 2)}`,
@@ -137,7 +166,7 @@ const CORE_TOOLS = [
       properties: {
         operation: {
           type: "string",
-          enum: ["search", "load", "delete", "clear_all", "merge", "diff"],
+          enum: ["search", "load", "delete", "clear_all", "merge", "diff", "storage_info", "prune"],
           default: "load"
         },
         query: { type: "string", description: "search 时必填，空格分隔多个关键词" },
@@ -150,12 +179,36 @@ const CORE_TOOLS = [
         },
         beforeRunId: { type: "string", description: "当 operation=diff 时的旧批次 ID" },
         afterRunId: { type: "string", description: "当 operation=diff 时的新批次 ID" },
-        zoteroJsonPath: { type: "string", description: "可选。merge 时附带的本地 Zotero 导出 JSON 路径" }
+        zoteroJsonPath: { type: "string", description: "可选。merge 时附带的本地 Zotero 导出 JSON 路径" },
+        keepCount: {
+          type: "integer",
+          minimum: 0,
+          maximum: 500,
+          default: 35,
+          description: "当 operation=prune 时保留最近多少条历史批次（默认 35，收藏篮与本地导出文件不受影响）"
+        }
       },
       required: ["operation"]
     },
     execute: async (input) => {
       const op = input.operation || "load";
+      if (op === "storage_info") {
+        const storage = inspectRunsStorage();
+        const mb = (storage.totalBytes / (1024 * 1024)).toFixed(2);
+        return {
+          text: `本地缓存占用：共 ${storage.runsCount} 条检索批次 + ${storage.doc2mdJobsCount} 条解析任务，总计约 ${mb} MB。`,
+          structured: { storage }
+        };
+      }
+      if (op === "prune") {
+        const result = pruneOldRuns(input.keepCount);
+        const panelState = await getFullPanelState();
+        const freedMb = (result.freedBytes / (1024 * 1024)).toFixed(2);
+        return {
+          text: `已清理 ${result.deletedCount} 条较早的检索历史（释放约 ${freedMb} MB，保留最近 ${result.remainingRuns} 条；收藏篮与导出文件不受影响）。`,
+          structured: { ...panelState, pruneResult: result }
+        };
+      }
       if (op === "search") {
         const history = searchHistory(input.query, input.offset);
         return { text: "本地历史匹配 " + history.total + " 篇。", structured: { history } };
@@ -192,6 +245,9 @@ const CORE_TOOLS = [
         updateStateTransaction((state) => {
           state.runNavHistory = (state.runNavHistory || []).filter((id) => !targets.includes(id));
           pruneRunLineage(state, targets);
+          if (state.runExports && typeof state.runExports === "object") {
+            for (const id of targets) delete state.runExports[id];
+          }
           if (state.lastRunId && targets.includes(state.lastRunId)) {
             state.lastRunId = state.runNavHistory.at(-1) ?? null;
           }
@@ -216,6 +272,7 @@ const CORE_TOOLS = [
           state.lastRunId = null;
           state.runNavHistory = [];
           state.runLineage = {};
+          state.runExports = {};
         });
         const panelState = await getFullPanelState();
         return {
@@ -268,6 +325,10 @@ const CORE_TOOLS = [
         openInSystem: {
           type: "boolean",
           description: "是否直接用本机系统默认阅读器/资源管理器打开该文件或目录"
+        },
+        revealInFolder: {
+          type: "boolean",
+          description: "是否在本机文件管理器中打开所在文件夹并选中该文件"
         }
       },
       required: ["relativePath"]
@@ -293,6 +354,18 @@ const CORE_TOOLS = [
       assertReadablePath(target);
       if (!existsSync(target)) {
         throw new Error(`未找到目标文件或目录: ${target}`);
+      }
+      if (input.revealInFolder) {
+        const revealed = revealFileInSystem(target);
+        return {
+          text: revealed ? `已在文件管理器中定位：\`${target}\`` : `无法自动打开文件夹，路径：\`${target}\``,
+          structured: {
+            runId: input.runId,
+            relativePath: input.relativePath,
+            fullPath: target,
+            revealedInFolder: revealed
+          }
+        };
       }
       if (input.openInSystem) {
         const opened = openFileInSystem(target);
@@ -323,19 +396,56 @@ const CORE_TOOLS = [
       }
       const ext = extname(target).toLowerCase();
       const isText = [".json", ".md", ".xml", ".txt", ".csv", ".html", ".bib", ".ris"].includes(ext);
+      const isMarkdown = ext === ".md";
+      const isImage = [".png", ".jpg", ".jpeg", ".gif", ".webp"].includes(ext);
       let content = "";
       let truncated = false;
       const offset = input.offset ?? 0;
       let totalChars = 0;
       let nextOffset = null;
+      let inlineImages = null;
+      let imageDataUri = null;
       if (isText) {
         const raw = readFileSync(target, "utf8");
         totalChars = raw.length;
         content = raw.slice(offset, offset + (input.maxChars ?? 12000));
         truncated = offset + content.length < totalChars;
         if (truncated) nextOffset = offset + content.length;
+        if (isMarkdown) {
+          const baseDir = dirname(target);
+          const aliasMap = {};
+          const runMeta = readJsonSafe(join(baseDir, "run.json"), null);
+          const svFigs = runMeta?.sciverse_content?.downloaded_figures;
+          if (Array.isArray(svFigs)) {
+            for (const df of svFigs) {
+              const p = df.saved_path && existsSync(df.saved_path) ? df.saved_path : df.local_path ? resolve(baseDir, df.local_path) : null;
+              if (p) {
+                if (df.file_name) aliasMap[df.file_name] = p;
+                if (df.local_path) aliasMap[df.local_path] = p;
+              }
+            }
+          }
+          const figDir = join(baseDir, "figures");
+          if (existsSync(figDir) && statSync(figDir).isDirectory()) {
+            try {
+              const figFiles = readdirSync(figDir).filter((f) => /\.(?:png|jpe?g|gif|webp)$/i.test(f));
+              for (const m of content.matchAll(/!\[[^\]\n]*\]\(([^)\n]+)\)/g)) {
+                const ref = m[1].trim();
+                if (aliasMap[ref] || /^(?:https?:|data:)/i.test(ref)) continue;
+                const refStem = basename(ref, extname(ref)).replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 48);
+                const hit = refStem ? figFiles.find((fn) => fn.includes(refStem)) : null;
+                if (hit) aliasMap[ref] = join(figDir, hit);
+              }
+            } catch {}
+          }
+          const resolvedImgs = resolveInlineMarkdownImages(content, baseDir, { allowedRoots: [baseDir], aliasMap });
+          if (Object.keys(resolvedImgs).length > 0) inlineImages = resolvedImgs;
+        }
+      } else if (isImage) {
+        imageDataUri = readSafeImageDataUri(target, [dirname(target)], 4 * 1024 * 1024);
+        content = `[图片: ${basename(target)}, 大小=${st.size.toLocaleString()} 字节]\n本地保存路径: ${target}`;
       } else {
-        content = `[文件: ${basename(target)}, 大小=${st.size.toLocaleString()} 字节]\n本地保存路径: ${target}\n可点击上方「🖥 用本机默认程序打开」直接查看此文件。`;
+        content = `[文件: ${basename(target)}, 大小=${st.size.toLocaleString()} 字节]\n本地保存路径: ${target}\n可点击上方「打开文件位置」在文件夹中查看此文件。`;
       }
       return {
         text: (truncated || offset > 0 ? `文本范围 ${Math.min(offset, totalChars)}–${Math.min(offset + content.length, totalChars)} / ${totalChars} 字符；${truncated ? `续读请传 offset=${nextOffset}` : "已读至末尾"}。\n\n` : "") + content,
@@ -345,11 +455,14 @@ const CORE_TOOLS = [
           fullPath: target,
           size: st.size,
           isText,
+          isMarkdown,
           truncated,
           offset,
           totalChars,
           nextOffset,
-          content
+          content,
+          ...(inlineImages ? { inlineImages } : {}),
+          ...(imageDataUri ? { imageDataUri } : {})
         }
       };
     }

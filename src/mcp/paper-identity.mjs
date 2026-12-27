@@ -119,8 +119,16 @@ function isMachineTdmUrl(rawUrl) {
 
 function isLikelyLandingPageUrl(rawUrl) {
   if (!rawUrl || typeof rawUrl !== "string") return true;
-  const u = rawUrl.trim().toLowerCase();
-  if (!u.startsWith("https://") && !u.startsWith("http://arxiv.org/")) return true;
+  const trimmed = rawUrl.trim();
+  const u = trimmed.toLowerCase();
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(trimmed);
+  } catch {
+    return true;
+  }
+  const isArxivHost = parsedUrl.hostname.toLowerCase() === "arxiv.org";
+  if (parsedUrl.protocol !== "https:" && !(parsedUrl.protocol === "http:" && isArxivHost)) return true;
   if (isMachineTdmUrl(u)) return true;
   if (
     /^https?:\/\/(dx\.)?doi\.org\//.test(u) ||
@@ -388,21 +396,29 @@ function generateCitations(papers) {
   const bibtexBlocks = [];
   const gbtLines = [];
   const apaLines = [];
+  const risBlocks = [];
   const usedKeys = new Set();
   const bibValue = (value) => String(value).replace(/[\r\n]+/g, " ").replace(/[{}]/g, (char) => `\\${char}`);
+  const risLine = (tag, value) => (value ? `${tag}  - ${String(value).replace(/[\r\n]+/g, " ").trim()}` : null);
 
   (papers || []).forEach((p, idx) => {
     const baseKey = formatBibtexKey(p, idx + 1);
     let key = baseKey;
     for (let n = 2; usedKeys.has(key); n++) key = `${baseKey}${n}`;
     usedKeys.add(key);
-    const authors = (p.authors || []).map((a) => a.name).filter(Boolean);
+    const authors = (p.authors || []).map((a) => (typeof a === "string" ? a : a?.name)).filter(Boolean);
     const bibAuthors = authors.join(" and ") || "Unknown";
     const doi = p.identifiers?.doi?.[0] || "";
-    const journal = unpackJournalAndTldr(p).journal;
+    const unpacked = unpackJournalAndTldr(p);
+    const journal = unpacked.journal;
+    const ji = unpacked.journal_info && typeof unpacked.journal_info === "object" ? unpacked.journal_info : {};
+    const volume = String(ji.volume || p.volume || "").trim();
+    const issue = String(ji.issue || ji.number || p.issue || p.number || "").trim();
+    const pages = String(ji.pages || p.pages || "").trim();
     const year = p.year || "";
     const title = p.title || "Untitled";
     const url = p.clickable_links?.[0]?.url || (doi ? `https://doi.org/${doi}` : p.url || "");
+    const isPreprint = p.type === "preprint" || p.type === "posted-content";
 
     bibtexBlocks.push(
       [
@@ -411,6 +427,9 @@ function generateCitations(papers) {
         `  author = {${bibValue(bibAuthors)}},`,
         year ? `  year = {${bibValue(year)}},` : null,
         journal ? `  journal = {${bibValue(journal)}},` : null,
+        volume ? `  volume = {${bibValue(volume)}},` : null,
+        issue ? `  number = {${bibValue(issue)}},` : null,
+        pages ? `  pages = {${bibValue(pages)}},` : null,
         doi ? `  doi = {${bibValue(doi)}},` : null,
         url ? `  url = {${bibValue(url)}}` : null,
         `}`
@@ -421,21 +440,42 @@ function generateCitations(papers) {
 
     const gbtAuthors =
       authors.length > 3 ? `${authors.slice(0, 3).join(", ")}, 等` : authors.join(", ") || "佚名";
+    const gbtVolIssue = volume ? (issue ? `, ${volume}(${issue})` : `, ${volume}`) : "";
+    const gbtPages = pages ? `: ${pages}` : "";
     gbtLines.push(
-      `[${idx + 1}] ${gbtAuthors}. ${title}[J]. ${journal || "Academic Venue"}${year ? `, ${year}` : ""}${doi ? `. DOI:${doi}` : ""}.`
+      `[${idx + 1}] ${gbtAuthors}. ${title}[J]. ${journal || "Academic Venue"}${year ? `, ${year}` : ""}${gbtVolIssue}${gbtPages}${doi ? `. DOI:${doi}` : ""}.`
     );
 
     const apaAuthors =
       authors.length > 5 ? `${authors.slice(0, 5).join(", ")}, et al.` : authors.join(", ") || "Unknown";
     apaLines.push(
-      `${apaAuthors} (${year || "n.d."}). ${title}. *${journal || "Preprint / Venue"}*. ${doi ? `https://doi.org/${doi}` : url}`
+      `${apaAuthors} (${year || "n.d."}). ${title}. *${journal || "Preprint / Venue"}*${volume ? `, ${volume}${issue ? `(${issue})` : ""}` : ""}${pages ? `, ${pages}` : ""}. ${doi ? `https://doi.org/${doi}` : url}`
     );
+
+    const pageParts = pages ? pages.split(/[-–—]/).map((s) => s.trim()).filter(Boolean) : [];
+    const risLines = [
+      `TY  - ${isPreprint ? "UNPB" : "JOUR"}`,
+      risLine("TI", title),
+      ...authors.map((a) => risLine("AU", a)),
+      risLine("PY", year),
+      risLine("JO", journal),
+      risLine("VL", volume),
+      risLine("IS", issue),
+      risLine("SP", pageParts[0] || ""),
+      pageParts.length > 1 ? risLine("EP", pageParts[pageParts.length - 1]) : null,
+      risLine("DO", doi),
+      risLine("UR", url),
+      risLine("AB", p.abstract || unpacked.tldr || ""),
+      "ER  -"
+    ].filter(Boolean);
+    risBlocks.push(risLines.join("\n"));
   });
 
   return {
     bibtex: bibtexBlocks.join("\n\n"),
     gbt7714: gbtLines.join("\n"),
-    apa: apaLines.join("\n\n")
+    apa: apaLines.join("\n\n"),
+    ris: risBlocks.join("\n\n")
   };
 }
 

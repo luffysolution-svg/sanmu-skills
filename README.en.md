@@ -112,7 +112,7 @@ Pi ≥1.4 uses its native `registerMcpServer` API. No third-party MCP bridge is 
 
 ### DeepSeek Harness (DSH)
 
-See `engines.dsh` in [package.json](package.json) for supported versions and [the runtime matrix](https://github.com/luffysolution-svg/sanmu-skills/blob/main/docs/development/DSH.md) for tested builds. Leave the older `dsh-plugin-sanmu-sidebar` disabled.
+Verified on **DSH 0.2.1-rc.3, 0.2.2-rc.5, 0.3.0-rc.5, and 0.4.0-rc.1**; see `engines.dsh` in [package.json](package.json) (supporting `0.4.x`) and [the runtime matrix](https://github.com/luffysolution-svg/sanmu-skills/blob/main/docs/development/DSH.md) for tested builds. Supports non-destructive composer draft insertion, offline Markdown/MathML/table/image preview, and folder reveal. Leave the older `dsh-plugin-sanmu-sidebar` disabled.
 
 #### Desktop installation
 

@@ -254,22 +254,36 @@ def _error(exc, fetched=0):
 
 
 def collect(adapter, names, method, *args):
-    papers, statuses = [], {}
-    for source in names:
+    def run_one(source):
         try:
             found, status = getattr(adapter, method)(source, *args)
-            papers.extend(found)
-            statuses[source] = status
+            return found, status
         except SourceError as exc:
             partial = getattr(exc, "papers", [])
-            papers.extend(partial)
-            statuses[source] = _error(exc, len(partial))
+            status = _error(exc, len(partial))
             if getattr(exc, "pages", None) is not None:
-                statuses[source]["pages"] = exc.pages
+                status["pages"] = exc.pages
             if exc.status == 404 and method == "lookup":
-                statuses[source].update(status="not_found", truncated=False)
+                status.update(status="not_found", truncated=False)
+            return partial, status
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
-            statuses[source] = _error(SourceError("Malformed source response: " + str(exc)))
+            return [], _error(SourceError("Malformed source response: " + str(exc)))
+
+    papers, statuses = [], {}
+    parallel = len(names) > 1 and bool(getattr(adapter.client, "allow_parallel", False))
+    if parallel:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(len(names), 4)) as pool:
+            futures = {source: pool.submit(run_one, source) for source in names}
+            for source in names:
+                found, status = futures[source].result()
+                papers.extend(found)
+                statuses[source] = status
+    else:
+        for source in names:
+            found, status = run_one(source)
+            papers.extend(found)
+            statuses[source] = status
     return papers, statuses
 
 
@@ -501,17 +515,39 @@ def _exec_oa_command(args, client, adapter, loaded, extra):
         papers, statuses = collect(adapter, args.sources, "lookup", args.input)
     if args.unpaywall != "never":
         if client.contact_email("unpaywall"):
-            for paper in papers:
+            doi_tasks = []
+            for p_idx, paper in enumerate(papers):
                 for identifier in paper["identifiers"].get("doi", []):
-                    name = "unpaywall:" + identifier
-                    try:
-                        locations = adapter.unpaywall(identifier)
-                        paper["oa_locations"] = unique(paper.get("oa_locations", []) + locations)
-                        statuses[name] = {"status": "ok", "fetched": len(locations), "truncated": False}
-                    except SourceError as exc:
-                        statuses[name] = _error(exc)
-                    except (ValueError, TypeError, KeyError, AttributeError) as exc:
-                        statuses[name] = _error(SourceError("Malformed Unpaywall response: " + str(exc)))
+                    doi_tasks.append((p_idx, identifier))
+
+            def fetch_one_upw(identifier):
+                try:
+                    return adapter.unpaywall(identifier), None
+                except SourceError as exc:
+                    return None, _error(exc)
+                except (ValueError, TypeError, KeyError, AttributeError) as exc:
+                    return None, _error(SourceError("Malformed Unpaywall response: " + str(exc)))
+
+            unique_dois = list(dict.fromkeys(identifier for _, identifier in doi_tasks))
+            upw_results = {}
+            if len(unique_dois) > 1 and bool(getattr(client, "allow_parallel", False)):
+                from concurrent.futures import ThreadPoolExecutor
+                with ThreadPoolExecutor(max_workers=min(len(unique_dois), 6)) as pool:
+                    futures = {d: pool.submit(fetch_one_upw, d) for d in unique_dois}
+                    for d in unique_dois:
+                        upw_results[d] = futures[d].result()
+            else:
+                for d in unique_dois:
+                    upw_results[d] = fetch_one_upw(d)
+
+            for p_idx, identifier in doi_tasks:
+                name = "unpaywall:" + identifier
+                locations, err_status = upw_results[identifier]
+                if err_status is not None:
+                    statuses[name] = err_status
+                else:
+                    papers[p_idx]["oa_locations"] = unique(papers[p_idx].get("oa_locations", []) + locations)
+                    statuses[name] = {"status": "ok", "fetched": len(locations), "truncated": False}
         elif args.unpaywall == "required":
             statuses["unpaywall"] = _error(SourceError("UNPAYWALL_EMAIL or a fallback contact email is not configured"))
         else:

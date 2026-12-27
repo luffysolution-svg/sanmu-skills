@@ -51,6 +51,127 @@
         });
       });
 
+      document.querySelectorAll(".api-test-btn").forEach((btn) => {
+        onAction(btn, "click", async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const ch = btn.dataset.channel;
+          if (!ch) return;
+          const res = await callTool("doctor_status", { testChannel: ch }, "正在测试接口连通性...", btn);
+          const ct = res?.channelTest;
+          if (ct) {
+            showBanner(`${ct.detail} (${ct.latencyMs}ms)`, ct.ok ? "success" : "error");
+          }
+        });
+      });
+
+      document.querySelectorAll(".api-clear-one-btn").forEach((btn) => {
+        onAction(btn, "click", async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const field = btn.dataset.field;
+          const targetId = btn.dataset.target;
+          const label = btn.dataset.label || field;
+          if (!field || !await confirmAction(`清除 ${label} 密钥？`, `将移除面板中保存的 ${label} 密钥，环境变量与宿主配置不受影响。`, "清除密钥")) return;
+          await callTool("save_config", { clearKeys: [field] }, `正在清除 ${label} 密钥...`, btn);
+          const entry = configFields.find((f) => f.field === field);
+          if (entry) {
+            entry.saved = "";
+            entry.input.value = "";
+          }
+          if (targetId) {
+            setApiInputVisibility(document.getElementById(targetId), document.querySelector(`.api-vis-btn[data-target="${targetId}"]`), false);
+          }
+          syncConfigEdits();
+          showBanner(`已清除 ${label} 面板密钥`, "success");
+        });
+      });
+
+      onAction(document.getElementById("btnTestZoteroConn"), "click", async (e) => {
+        const res = await callTool("doctor_status", { testChannel: "zotero" }, "正在检测本机 Zotero 服务...", e.currentTarget);
+        const ct = res?.channelTest;
+        if (ct) showBanner(`${ct.detail} (${ct.latencyMs}ms)`, ct.ok ? "success" : "warn");
+      });
+
+      onAction(document.getElementById("btnPickGlobalSaveDir"), "click", async (e) => {
+        const res = await callTool("pick_system_path", { mode: "folder", title: "选择 PDF 与补充材料默认保存目录", initialDir: getChosenSaveDir() }, "正在打开文件夹选择窗口...", e.currentTarget);
+        if (res && !res.canceled && res.path) {
+          const inp = document.getElementById("globalSaveDirInput");
+          if (inp) { inp.value = res.path; syncConfigEdits(); }
+        }
+      });
+
+      onAction(document.getElementById("btnPickDoc2mdSubdir"), "click", async (e) => {
+        const res = await callTool("pick_system_path", { mode: "folder", title: "选择解析文档默认存放目录", initialDir: getChosenDoc2mdSaveDir() }, "正在打开文件夹选择窗口...", e.currentTarget);
+        if (res && !res.canceled && res.path) {
+          const inp = document.getElementById("cfgDoc2mdSubdirInput");
+          if (inp) { inp.value = res.path; syncConfigEdits(); }
+        }
+      });
+
+      onAction(document.getElementById("btnSaveDefaultSearchPrefs"), "click", async (e) => {
+        const defaultSources = [...document.querySelectorAll(".cfg-default-src:checked")].map((c) => c.value);
+        if (!defaultSources.length) return showBanner("请至少保留一个默认检索源。", "error");
+        const defaultLimit = readIntegerInput("cfgDefaultLimit", "每源默认条数", 10, 1, 20);
+        await callTool("save_config", { defaultSources, defaultLimit }, "正在保存默认检索偏好...", e.currentTarget);
+        document.querySelectorAll(".src-chk").forEach((chk) => { chk.checked = defaultSources.includes(chk.value); });
+        const qLim = document.getElementById("qSearchLimit");
+        if (qLim) qLim.value = String(defaultLimit);
+        showBanner("已保存默认检索偏好并同步到检索栏。", "success");
+      });
+
+      onAction(document.getElementById("btnExportBackup"), "click", async (e) => {
+        const res = await callTool("manage_basket", { action: "export_backup", saveDir: getChosenSaveDir() }, "正在导出脱敏数据备份...", e.currentTarget);
+        const bk = res?.backupResult;
+        if (bk?.exportedPath) {
+          showBanner(`已导出脱敏备份（收藏 ${bk.basketCount} 篇，阅读记录 ${bk.evidenceCount} 条，不含 API 密钥）`, "success", bk.exportedPath, "打开文件位置");
+        }
+      });
+
+      onAction(document.getElementById("btnImportBackup"), "click", async (e) => {
+        const pick = await callTool("pick_system_path", { mode: "file", filter: "json", title: "选择要恢复的脱敏备份 JSON 文件" }, "正在打开文件选择窗口...", e.currentTarget);
+        if (!pick || pick.canceled || !pick.path) return;
+        const res = await callTool("manage_basket", { action: "import_backup", backupPath: pick.path }, "正在合并恢复备份数据...", e.currentTarget);
+        const rr = res?.restoreResult;
+        if (rr) {
+          showBanner(`备份恢复完成：新增收藏 ${rr.basketAdded} 篇，合并阅读记录 ${rr.evidenceMerged} 条。`, "success");
+        }
+      });
+
+      const renderStorageSummary = (st) => {
+        if (!st) return;
+        const mb = (st.totalBytes / (1024 * 1024)).toFixed(2);
+        const runsMb = (st.runsBytes / (1024 * 1024)).toFixed(2);
+        const jobsMb = (st.doc2mdJobsBytes / (1024 * 1024)).toFixed(2);
+        const el = document.getElementById("storageInfoSummary");
+        if (el) el.textContent = `检索批次 ${st.runsCount} 条（${runsMb} MB） · 解析记录 ${st.doc2mdJobsCount} 条（${jobsMb} MB） · 总计约 ${mb} MB`;
+        const lbl = document.getElementById("storageStateLabel");
+        if (lbl) { lbl.dataset.source = `${mb} MB`; lbl.textContent = `${mb} MB`; }
+      };
+
+      onAction(document.getElementById("btnCheckStorage"), "click", async (e) => {
+        const res = await callTool("manage_runs", { operation: "storage_info" }, "正在统计本地缓存占用...", e.currentTarget);
+        renderStorageSummary(res?.storage);
+      });
+
+      onAction(document.getElementById("btnPruneRuns"), "click", async (e) => {
+        if (!await confirmAction("清理较早的检索历史？", "将仅保留最近 35 条检索历史并删除更早的缓存目录，收藏篮与本地导出的 PDF/Markdown 文件完全不受影响。", "开始清理")) return;
+        const res = await callTool("manage_runs", { operation: "prune", keepCount: 35 }, "正在清理旧历史缓存...", e.currentTarget);
+        const pr = res?.pruneResult;
+        if (pr) {
+          renderStorageSummary(pr.storage);
+          showBanner(`已清理 ${pr.deletedCount} 条旧历史，释放约 ${(pr.freedBytes / (1024 * 1024)).toFixed(2)} MB。`, "success");
+        }
+      });
+
+      onAction(document.getElementById("btnPickStudioRefImage"), "click", async (e) => {
+        const res = await callTool("pick_system_path", { mode: "file", filter: "image", title: "选择参考图片 (PNG / JPG / WEBP / SVG)" }, "正在打开图片选择窗口...", e.currentTarget);
+        if (res && !res.canceled && res.path) {
+          const inp = document.getElementById("qStudioRefImage");
+          if (inp) inp.value = inp.value.trim() ? `${inp.value.trim()}, ${res.path}` : res.path;
+        }
+      });
+
       document.querySelectorAll(".api-vis-btn").forEach((btn) => {
         btn.addEventListener("click", (e) => {
           e.preventDefault();
@@ -138,18 +259,39 @@
         }
       });
 
+      const renderConfigDoctor = (data) => {
+        const report = document.getElementById("configDoctorReport");
+        if (!report || !data) return;
+        const ch = data.channels || {};
+        const configuredApis = API_FIELDS.filter((it) => ch[it.key]?.configured).length;
+        const st = data.storage;
+        const rows = [
+          ["Python 运行环境", Boolean(data.doctor?.python_supported), data.doctor?.python_version || "未检测到 Python 3.10+"],
+          ["KaTeX 公式校验", Boolean(ch.katex_validator?.configured), ch.katex_validator?.configured ? "已就绪" : "未安装（可一键准备）"],
+          ["Zotero 本地服务", Boolean(data.zoteroOnline), data.zoteroOnline ? "在线" : "未检测到桌面端"],
+          ["网络代理", true, ch.network_proxy?.configured ? ch.network_proxy.source : "直连（未配置系统代理）"],
+          ["API 密钥通道", configuredApis > 0, `已配置 ${configuredApis} / ${API_FIELDS.length} 项`],
+          ...(st ? [["本地缓存占用", true, `${st.runsCount} 条检索 · ${st.doc2mdJobsCount} 条解析 · ${(st.totalBytes / (1024 * 1024)).toFixed(2)} MB`]] : [])
+        ];
+        const needsSetup = !ch.katex_validator?.configured || !data.doctor?.python_supported;
+        report.innerHTML = renderDoctorChecklistHtml(rows, data, needsSetup);
+        onAction(report.querySelector("#btnSetupDocRuntime"), "click", async (ev) => {
+          const setupRes = await callTool("doctor_status", { runSetup: true }, "正在自动准备本地文档解析运行环境...", ev.currentTarget);
+          if (setupRes?.doctorReport) {
+            renderConfigDoctor(setupRes.doctorReport);
+            const sr = setupRes.doctorReport.setupResult;
+            showBanner(sr?.detail || "环境准备完成", sr?.ok ? "success" : "warn");
+          }
+        });
+      };
+
       onAction(document.getElementById("btnRunDoctorInCfg"), "click", async ({ currentTarget }) => {
         const report = document.getElementById("configDoctorReport");
         report.textContent = "";
         const result = await callTool("doctor_status", {}, "正在检查运行环境…", currentTarget);
         const data = result?.doctorReport;
         if (!data) return;
-        const python = data.doctor?.python_supported ? "Python 可用" : "请检查 Python";
-        const zotero = data.zoteroOnline ? "Zotero 已连接" : "Zotero 未连接";
-        report.innerHTML = `<details>
-          <summary>${python}，${zotero}。查看自检报告</summary>
-          <pre class="pre-viewer">${esc(JSON.stringify(data, null, 2))}</pre>
-        </details>`;
+        renderConfigDoctor(data);
         if (!configPanel.classList.contains("hidden")) report.scrollIntoView?.({ block: "nearest" });
       });
 
@@ -170,8 +312,10 @@
         const yearFrom = readYearInput("qSearchYearFrom");
         const yearTo = readYearInput("qSearchYearTo");
         const limit = readLimitInput("qSearchLimit");
-        const prompt = `我想检索关于「${raw}」的学术文献。请将该中文检索需求转写为精准的英文学术检索式（保留化学分子式、催化剂/材料术语与核心反应名），并直接调用 sanmu-paper-search 的 search_papers 工具为我执行检索（sources: ${JSON.stringify(sources.length ? sources : ["openalex", "semantic-scholar", "crossref"])}${yearFrom ? `, yearFrom: ${yearFrom}` : ""}${yearTo ? `, yearTo: ${yearTo}` : ""}, limit: ${limit}）。`;
-        await sendToChat(prompt, { chineseQuery: raw, sources, yearFrom, yearTo, limit });
+        const srcList = (sources.length ? sources : ["openalex", "semantic-scholar", "crossref"]).join(", ");
+        const years = [yearFrom && `起始年份 ${yearFrom}`, yearTo && `截止年份 ${yearTo}`].filter(Boolean).join("、");
+        const prompt = `请将中文检索主题「${raw}」转写为精准的英文学术检索式（保留化学式与核心术语），并调用 \`search_papers\` 执行检索（数据源：${srcList}${years ? `；${years}` : ""}；每源 ${limit} 篇）。`;
+        await sendToChat(prompt);
       });
 
       onAction(document.getElementById("btnSwitchExaForZh"), "click", async (e) => {
@@ -268,7 +412,8 @@
         if (yearFrom !== undefined && yearTo !== undefined && yearFrom > yearTo) {
           return showBanner("起始年份不能晚于结束年份。", "error");
         }
-        const limit = readLimitInput("qExtLimit");
+        const isExaOrSerper = channel.startsWith("exa:") || channel.startsWith("serper:");
+        const limit = readIntegerInput("qExtLimit", "返回条数", 10, 1, isExaOrSerper ? 20 : 50);
 
         if (channel.startsWith("sciverse:")) {
           const svMode = channel.slice("sciverse:".length) || "semantic-search";
@@ -508,36 +653,50 @@
       });
 
       onAction(document.getElementById("btnBatchSaveBasketToZotero"), "click", async (e) => {
-        const basket = state.panelData?.basket || [];
-        if (!basket.length) return showBanner("收藏篮为空，请先在检索结果中点击「收藏」添加文献", "warn");
+        const { papers: targets, tag } = getEffectiveBasketScope();
+        if (!targets.length) return showBanner("当前范围内暂无收藏文献", "warn");
         const colKey = getChosenZoteroCol();
-        let savedCnt = 0;
-        let existCnt = 0;
-        for (let i = 0; i < basket.length; i++) {
-          const p = basket[i];
-          const res = await callTool(
-            "manage_basket",
-            { action: "save_to_zotero", paper: p, collectionKey: colKey },
-            `正在批量存入本机 Zotero (${i + 1}/${basket.length})：《${(p.title || "").slice(0, 24)}...》`,
-            e.currentTarget
+        const res = await callTool(
+          "manage_basket",
+          { action: "batch_save_to_zotero", ...(tag ? { tag } : {}), collectionKey: colKey },
+          `正在批量存入 ${targets.length} 篇文献到本机 Zotero...`,
+          e.currentTarget
+        );
+        const bz = res?.batchZoteroResult;
+        if (bz) {
+          showBanner(
+            `收藏篮批量存入 Zotero 完成：新增 ${bz.savedCount} 篇${bz.existingCount ? `，已存在跳过 ${bz.existingCount} 篇` : ""}${bz.failedCount ? `，失败 ${bz.failedCount} 篇` : ""}。`,
+            bz.failedCount ? "warn" : "success"
           );
-          if (res?.zoteroSaveResult?.alreadyExists) existCnt++;
-          else if (res?.zoteroSaveResult?.itemKey) savedCnt++;
         }
-        showBanner(`收藏篮批量存入 Zotero 完成：新建 ${savedCnt} 篇${existCnt ? `，已存在跳过 ${existCnt} 篇` : ""}。`, "success");
       });
 
       onAction(document.getElementById("btnSendBasketToChat"), "click", async () => {
-        const basket = state.panelData?.basket || [];
-        if (!basket.length) return showBanner("收藏篮为空", "error");
-        const listStr = basket
-          .map((p, i) => `${i + 1}. ${p.title} (${p.year || "n.d."}) [${p.paper_key}] - 进度:${p.handoff_stage_label || p.handoff_stage}`)
-          .join("\n");
-        await sendToChat(
-          `我在三木文献检索中收藏了以下 ${basket.length} 篇文献，请帮我做横向对比并规划精读与实验核对优先级：\n${listStr}`,
-          basket
-        );
+        const { papers: targets } = getEffectiveBasketScope();
+        if (!targets.length) return showBanner("当前范围内暂无收藏文献", "error");
+        await sendToChat(buildBasketComparisonDraft(targets));
       });
+
+      for (const [btnId, format] of [
+        ["btnExportBasketBib", "bibtex"],
+        ["btnExportBasketRis", "ris"],
+        ["btnExportBasketCsv", "csv"],
+        ["btnExportBasketMd", "markdown"]
+      ]) {
+        onAction(document.getElementById(btnId), "click", async (e) => {
+          const { papers: targets, tag } = getEffectiveBasketScope();
+          if (!targets.length) return showBanner("当前范围内暂无可导出的收藏文献", "warn");
+          const res = await callTool(
+            "manage_basket",
+            { action: "export_files", format, ...(tag ? { tag } : {}), saveDir: getChosenSaveDir() },
+            `正在导出 ${targets.length} 篇文献为 ${format.toUpperCase()}...`,
+            e.currentTarget
+          );
+          if (res?.exportResult?.exportedPath) {
+            showBanner(`已导出 ${res.exportResult.count} 篇文献至：${res.exportResult.exportedPath}`, "success", res.exportResult.exportedPath, "打开文件位置");
+          }
+        });
+      }
 
       onAction(document.getElementById("btnClearBasket"), "click", async ({ currentTarget }) => {
         const count = state.panelData?.basket?.length || 0;

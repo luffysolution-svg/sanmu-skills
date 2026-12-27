@@ -8,18 +8,36 @@
       let currentLanguage;
       let historyGeneration = 0;
 
+      function setElementLabelText(el, nextText, isEn) {
+        if (!el) return;
+        if (!isEn && el.dataset.zhText === undefined) return;
+        const nodes = [...(el.childNodes || el.children || [])];
+        const textNode = nodes.find(n => (n.nodeType === 3 || n.tagName === "#TEXT") && n.textContent.trim());
+        const hasElementChildren = nodes.some(n => (n.nodeType ? n.nodeType === 1 : Boolean(n.tagName && n.tagName !== "#TEXT")));
+        if (textNode) {
+          if (el.dataset.zhText === undefined) el.dataset.zhText = textNode.textContent;
+          textNode.textContent = isEn ? nextText : el.dataset.zhText;
+        } else if (!hasElementChildren) {
+          if (el.dataset.zhText === undefined) el.dataset.zhText = el.textContent;
+          el.textContent = isEn ? nextText : el.dataset.zhText;
+        }
+      }
+
       function applyLanguage(value) {
         const language = value === "en" ? "en" : "zh";
         if (language === currentLanguage) return;
         currentLanguage = language;
+        const isEn = language === "en";
+        if (document.documentElement) document.documentElement.lang = isEn ? "en" : "zh-CN";
         languagePicker.value = language;
         const labels = Workbench.languages[language];
+        const enLabels = Workbench.languages.en;
         document.querySelectorAll(".tabs button").forEach((btn, i) => {
-          const text = [...(btn.childNodes || [])].find(n => n.nodeType === 3 && n.textContent.trim());
+          const text = [...(btn.childNodes || btn.children || [])].find(n => (n.nodeType === 3 || n.tagName === "#TEXT") && n.textContent.trim());
           if (!text || !labels.nav[i]) return;
           btn.dataset.zhLabel ||= btn.getAttribute("aria-label");
           text.textContent = labels.nav[i];
-          btn.title = language === "zh" ? btn.dataset.zhLabel : labels.nav[i];
+          btn.title = isEn ? labels.nav[i] : btn.dataset.zhLabel;
           btn.setAttribute("aria-label", btn.title);
         });
         document.getElementById("qSearch").placeholder = labels.search;
@@ -30,6 +48,25 @@
         document.getElementById("closeShortcuts").textContent = labels.close;
         document.getElementById("shortcutList").innerHTML = ["/", "j / k", "s", "Enter", "Esc", "?"]
           .map((key, i) => `<dt><kbd>${key}</kbd></dt><dd>${labels.keys[i]}</dd>`).join("");
+        for (const [id, enText] of Object.entries(enLabels.ids || {})) {
+          setElementLabelText(document.getElementById(id), enText, isEn);
+        }
+        for (const [id, enPh] of Object.entries(enLabels.placeholders || {})) {
+          const inp = document.getElementById(id);
+          if (!inp) continue;
+          if (!isEn && inp.dataset.zhPlaceholder === undefined) continue;
+          if (inp.dataset.zhPlaceholder === undefined) inp.dataset.zhPlaceholder = inp.placeholder || "";
+          inp.placeholder = isEn ? enPh : inp.dataset.zhPlaceholder;
+        }
+        for (const [selector, enText] of enLabels.selectors || []) {
+          setElementLabelText(document.querySelector(selector), enText, isEn);
+        }
+        document.querySelectorAll("#configPanel .api-test-btn").forEach((btn) => setElementLabelText(btn, "Test", isEn));
+        document.querySelectorAll("#configPanel .api-clear-one-btn").forEach((btn) => setElementLabelText(btn, "Clear key", isEn));
+        document.querySelectorAll("#configPanel .config-group h2").forEach((h2, idx) => {
+          const titles = ["Library & Files", "Literature Search", "Journal Metrics & Parsing", "Quotas & Contact"];
+          if (titles[idx]) setElementLabelText(h2, titles[idx], isEn);
+        });
       }
       applyLanguage("zh");
 
@@ -163,18 +200,27 @@
           }
           const result = await callTool("manage_doc2md", { action: "excerpt", jobId: btn.dataset.job }, "正在读取本地解析稿…", btn);
           if (!btn.isConnected || !result?.excerpt) return;
-          const { markdown, figures, truncated } = result.excerpt;
+          const { markdown, figures, inlineImages, truncated } = result.excerpt;
           const excerpt = document.createElement("div");
-          excerpt.className = "document-excerpt";
-          excerpt.innerHTML = markdown.split(/\r?\n/).map(line => /^#{1,6}\s/.test(line)
-            ? `<strong>${esc(line.replace(/^#+\s+/, ""))}</strong>` : esc(line)).join("\n");
-          if (truncated) excerpt.append("\n… 仅显示开头片段");
-          figures.forEach((src, i) => {
-            if (!/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(src)) return;
-            const image = document.createElement("img");
-            image.src = src;
-            image.alt = `解析稿插图 ${i + 1}`;
-            excerpt.append(image);
+          excerpt.className = "document-excerpt md-preview";
+          excerpt.innerHTML = MarkdownView.renderMarkdown(markdown || "", inlineImages || null);
+          if (truncated) {
+            const tail = document.createElement("p");
+            tail.className = "parse-meta";
+            tail.textContent = "… 仅显示开头片段，点击「预览」可查看完整渲染内容";
+            excerpt.append(tail);
+          }
+          if ((!inlineImages || !Object.keys(inlineImages).length) && Array.isArray(figures)) {
+            figures.forEach((src, i) => {
+              if (!/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(src)) return;
+              const image = document.createElement("img");
+              image.src = src;
+              image.alt = `解析稿插图 ${i + 1}`;
+              excerpt.append(image);
+            });
+          }
+          excerpt.querySelectorAll(".ext-link-btn").forEach((linkBtn) => {
+            onAction(linkBtn, "click", async () => openExternalUrl(linkBtn.dataset.url));
           });
           btn.closest(".task-items").after(excerpt);
           btn.textContent = "收起预览";

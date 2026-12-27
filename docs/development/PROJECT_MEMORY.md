@@ -17,7 +17,7 @@
 .
 ├── src/                        # [单源] 模块化源码（仅仓库维护，不打入发布归档）
 │   ├── shared/                 # MCP 与面板共享契约（contracts.mjs）与统一错误模型（errors.mjs）
-│   ├── mcp/                    # 27 个无环分层 ES 模块（含 tools/ 注册层）
+│   ├── mcp/                    # 28 个无环分层 ES 模块（含 tools/ 注册层与 export-utils.mjs）
 │   └── panel/                  # 工作台 HTML 模板、编号 CSS 切片与编号 JS 切片
 ├── skills/                     # [单源] 三项技能标准源码（业务逻辑与 Python 核心）
 │   ├── sanmu-doc2md/           # OCR、文档切片、LaTeX 校验与 KaTeX 预览
@@ -67,7 +67,8 @@
   - 原生容器使用 `iframe srcDoc` 加载该完整文档，完全保留 ZCode 相同的 DOM 结构、CSS 样式、力导向物理引擎、时间轴与全部交互。
 - **受控消息桥接（Message Bridge）**：
   - `tools/call` 经 RPC 进入宿主策略流水线。新注册表按 Agent 发现并绑定定义，批量接口读取首个结果，旧版单次接口按能力在调用前选择，禁止失败后切换签名重放。工具绑定工作区，操作不写聊天日志。
-  - `ui/message`：通过 DSH `ctx.remote.session.prompt` 提交，直接进入当前活跃会话，避免在命令日志中堆积大文本。
+  - `ui/insert-draft`（DSH 0.4+）：通过 `SessionInputResolver.requestDraftInitialization(..., { whenDraftExists: 'append' })` 将分析/对比/精读草稿追加写入会话输入框并聚焦，完整保护用户已有草稿、绝不自动发送；旧版或繁忙时优雅降级剪贴板。`ui/message` 保留兼容。
+  - **受控文件导出与异步交互**：系统文件/目录选择器（`pick_system_path`）全平台异步非阻塞执行，支持本地 PDF 手动导入、批量多选解析与中途停止任务、RIS/BibTeX/CSV/Markdown/SVG 导出、脱敏备份恢复、单通道 API 连通测试与旧历史存储清理。
   - **上下文消费防串染原则**：会话交接（sendToChat）在 dispatch 时立即消费当前 `modelContext` snapshot 并清空，失败不恢复全局缓存，防止前一篇论文的元数据残留至下一条无关消息。
   - **主题与字体同步**：从宿主 `document.body` 的计算样式获取主题及正文字体、代码字体，兼容新旧变量名，在动画帧后同步到 iframe。详见 [DSH 适配记录](DSH.md)。
 - **避坑红线**：

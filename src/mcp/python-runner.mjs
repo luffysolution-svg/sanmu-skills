@@ -8,7 +8,33 @@ import { PAPER_SEARCH_PY, PLUGIN_ROOT, resolvePythonRuntime } from "./runtime-co
 import { isProcessAlive, readJsonSafe, withFileLockSync, writeJsonSafe } from "./storage.mjs";
 import { ERROR_CODES, SanmuError } from "../shared/errors.mjs";
 
-function runPython(scriptPath, args, timeoutMs = 180000) {
+function killChildTree(child) {
+  if (!child || child.exitCode !== null) return;
+  try {
+    if (process.platform === "win32" && Number.isInteger(child.pid)) {
+      const killer = spawn("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], {
+        stdio: "ignore",
+        windowsHide: true
+      });
+      killer.on("error", () => {});
+    }
+  } catch {}
+  try {
+    child.kill();
+  } catch {}
+}
+
+function runPython(scriptPath, args, timeoutMs = 180000, options = {}) {
+  const signal = options?.signal || null;
+  if (signal?.aborted) {
+    return Promise.resolve({
+      exitCode: 130,
+      stdout: "",
+      stderr: "操作已手动取消。",
+      parsed: { status: "failed", error: { kind: "canceled", message: "操作已手动取消。" } },
+      canceled: true
+    });
+  }
   const { childEnv } = getEffectiveConfig();
   const pyRt = resolvePythonRuntime();
   if (!pyRt.supported) {
@@ -35,9 +61,21 @@ function runPython(scriptPath, args, timeoutMs = 180000) {
     let stdout = "";
     let stderr = "";
     let timedOut = false;
+    let canceled = false;
+    const onAbort = () => {
+      canceled = true;
+      killChildTree(child);
+    };
+    if (signal) {
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
+    const cleanup = () => {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener("abort", onAbort);
+    };
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill();
+      killChildTree(child);
     }, timeoutMs);
     child.stdout.on("data", (chunk) => {
       stdout += chunk.toString("utf8");
@@ -46,16 +84,20 @@ function runPython(scriptPath, args, timeoutMs = 180000) {
       stderr += chunk.toString("utf8");
     });
     child.on("error", (err) => {
-      clearTimeout(timer);
+      cleanup();
       resolvePromise({
-        exitCode: 3,
+        exitCode: canceled ? 130 : 3,
         stdout: "",
-        stderr: err.message,
-        parsed: { status: "failed", error: { kind: "spawn", message: err.message } }
+        stderr: canceled ? "操作已手动取消。" : err.message,
+        parsed: {
+          status: "failed",
+          error: { kind: canceled ? "canceled" : "spawn", message: canceled ? "操作已手动取消。" : err.message }
+        },
+        canceled
       });
     });
     child.on("close", (code) => {
-      clearTimeout(timer);
+      cleanup();
       let parsed = null;
       const trimmed = stdout.trim();
       if (trimmed) {
@@ -66,11 +108,20 @@ function runPython(scriptPath, args, timeoutMs = 180000) {
         }
       }
       resolvePromise(redactSecrets({
-        exitCode: timedOut ? 124 : code ?? 3,
+        exitCode: canceled ? 130 : timedOut ? 124 : code ?? 3,
         stdout: trimmed,
-        stderr: timedOut ? "Python 操作已超时，结果可能不完整，请重试。" : stderr.trim(),
-        parsed: timedOut ? { status: "failed", error: { kind: "timeout", message: "Python 操作已超时，结果可能不完整，请重试。" } } : parsed,
-        timedOut
+        stderr: canceled
+          ? "操作已手动取消。"
+          : timedOut
+            ? "Python 操作已超时，结果可能不完整，请重试。"
+            : stderr.trim(),
+        parsed: canceled
+          ? { status: "failed", error: { kind: "canceled", message: "操作已手动取消。" } }
+          : timedOut
+            ? { status: "failed", error: { kind: "timeout", message: "Python 操作已超时，结果可能不完整，请重试。" } }
+            : parsed,
+        timedOut,
+        canceled
       }));
     });
   });

@@ -12,28 +12,41 @@ async function fetchZoteroCollectionsMap(baseUrl) {
   const colMap = new Map();
   const collections = [];
   try {
-    const resp = await fetch(`${baseUrl}/api/users/0/collections?limit=100`, {
-      headers: { "Zotero-Allowed-Request": "1" },
-      signal: AbortSignal.timeout(1500)
-    });
-    if (!resp.ok) return { colMap, collections };
-    const raw = await resp.json();
-    if (!Array.isArray(raw)) return { colMap, collections };
     const byKey = new Map();
-    for (const c of raw) {
-      if (c?.key && c?.data?.name) {
-        byKey.set(c.key, {
-          key: c.key,
-          name: c.data.name,
-          parentCollection: c.data.parentCollection || null
-        });
+    const pageLimit = 100;
+    for (let start = 0; start < 500; start += pageLimit) {
+      const resp = await fetch(`${baseUrl}/api/users/0/collections?limit=${pageLimit}&start=${start}`, {
+        headers: { "Zotero-Allowed-Request": "1" },
+        signal: AbortSignal.timeout(1800)
+      });
+      if (!resp.ok) break;
+      const raw = await resp.json();
+      if (!Array.isArray(raw) || raw.length === 0) break;
+      for (const c of raw) {
+        if (c?.key && c?.data?.name) {
+          byKey.set(c.key, {
+            key: c.key,
+            name: c.data.name,
+            parentCollection: c.data.parentCollection || null
+          });
+        }
       }
+      if (raw.length < pageLimit) break;
     }
-    for (const [key, item] of byKey.entries()) {
-      let label = item.name;
-      if (item.parentCollection && byKey.has(item.parentCollection)) {
-        label = `${byKey.get(item.parentCollection).name} / ${item.name}`;
+    const resolveFullName = (item) => {
+      const parts = [item.name];
+      const visited = new Set([item.key]);
+      let parentKey = item.parentCollection;
+      while (parentKey && byKey.has(parentKey) && !visited.has(parentKey)) {
+        visited.add(parentKey);
+        const parent = byKey.get(parentKey);
+        parts.unshift(parent.name);
+        parentKey = parent.parentCollection;
       }
+      return parts.join(" / ");
+    };
+    for (const [key, item] of byKey.entries()) {
+      const label = resolveFullName(item);
       colMap.set(key, label);
       collections.push({ key, name: item.name, fullName: label, parentKey: item.parentCollection });
     }
@@ -45,6 +58,7 @@ async function fetchZoteroCollectionsMap(baseUrl) {
 }
 
 const ZOTERO_CACHE_TTL_MS = 20000;
+const ZOTERO_OFFLINE_CACHE_TTL_MS = 8000;
 const zoteroStatusCache = {
   checkedAt: 0,
   baseUrl: "",
@@ -75,11 +89,21 @@ async function probeLocalZotero(papers, forceRefresh = false) {
   let colMap = new Map();
   let collections = [];
 
+  if (
+    !forceRefresh &&
+    !zoteroStatusCache.zoteroOnline &&
+    zoteroStatusCache.checkedAt > 0 &&
+    zoteroStatusCache.baseUrl === baseUrl &&
+    nowMs - zoteroStatusCache.checkedAt < ZOTERO_OFFLINE_CACHE_TTL_MS
+  ) {
+    return { zoteroOnline: false, serverId: null, collections: [], matches: {} };
+  }
+
   try {
     const pingResp = await fetch(`${baseUrl}/api/`, {
       method: "GET",
       headers: { "Zotero-Allowed-Request": "1" },
-      signal: AbortSignal.timeout(1200)
+      signal: AbortSignal.timeout(500)
     });
     serverId = pingResp.headers.get("zotero-server-id") || null;
     zoteroOnline = pingResp.ok && Boolean(serverId || pingResp.headers.get("zotero-api-version"));
@@ -128,7 +152,7 @@ async function probeLocalZotero(papers, forceRefresh = false) {
   const seenKeys = new Set();
   const uncachedTasks = [];
 
-  for (const paper of papers.slice(0, 30)) {
+  for (const paper of papers.slice(0, 50)) {
     if (!paper) continue;
     const key = paper.paper_key || computePaperKey(paper);
     if (seenKeys.has(key)) continue;
@@ -211,7 +235,7 @@ async function probeLocalZotero(papers, forceRefresh = false) {
     }
   };
 
-  const CONCURRENCY = 5;
+  const CONCURRENCY = 10;
   for (let i = 0; i < uncachedTasks.length; i += CONCURRENCY) {
     await Promise.all(uncachedTasks.slice(i, i + CONCURRENCY).map(probeSinglePaper));
   }
@@ -299,8 +323,8 @@ async function savePaperToLocalZotero(paper, collectionKey = "") {
 
   const pKey = paper.paper_key || computePaperKey(paper);
   invalidateZoteroProbeCache(pKey);
-  // First check if already in Zotero
-  const probe = await probeLocalZotero([paper], false);
+  // First check live if already in Zotero (bypass offline status cache on explicit save)
+  const probe = await probeLocalZotero([paper], true);
   if (!probe.zoteroOnline) {
     throw new Error("未检测到本机 Zotero 桌面端在线，请先启动 Zotero。");
   }

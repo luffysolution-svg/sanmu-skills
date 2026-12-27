@@ -39,7 +39,7 @@
         } else if (data.method === "ui/notifications/tool-result") {
           const sc = data.params?.structuredContent;
           if (data.params?.isError || sc?.error) {
-            reportActionError(new Error(sc?.error?.message || data.params?.content?.[0]?.text || "操作未成功"));
+            reportActionError(new Error(cleanToolErrorText(sc?.error?.message || data.params?.content?.[0]?.text || "操作未成功")));
           } else if (isPanelState(sc)) {
             updatePanelData(sc, true);
           }
@@ -57,6 +57,7 @@
               protocolVersion: "2026-01-26"
             }, 10000);
             if (res?.hostContext) applyHostContext(res.hostContext);
+            hostCapabilities = res?.hostCapabilities && typeof res.hostCapabilities === "object" ? res.hostCapabilities : {};
             sendRpcNotification("ui/notifications/initialized", {});
             hostInitialized = true;
           } catch (err) {
@@ -143,7 +144,9 @@
         target.scrollIntoView?.({ block: "start" });
       }
 
-      // Never retain inputs, payloads, free-form exception messages or file paths.
+      function cleanToolErrorText(raw) {
+        return String(raw || "操作未成功").replace(/^\[sanmu-paper-search error\]\s*/i, "").trim() || "操作未成功";
+      }
       const recentRequests = [];
       const knownErrors = new Set(["validation_error", "not_found", "conflict", "lock_busy", "job_active",
         "corrupt_data", "dependency_missing", "timeout", "permission_denied", "execution_failed"]);
@@ -192,7 +195,7 @@
             const sc = res?.structuredContent;
             if (res?.isError || sc?.error) {
               if (knownErrors.has(sc?.error?.kind)) outcome = sc.error.kind;
-              throw new Error(sc?.error?.message || (typeof sc?.error === "string" ? sc.error : null) || res?.content?.[0]?.text || "操作未成功");
+              throw new Error(cleanToolErrorText(sc?.error?.message || (typeof sc?.error === "string" ? sc.error : null) || res?.content?.[0]?.text || "操作未成功"));
             }
             if (lookup) {
               if (!sc?.subRun) throw new Error("未返回查询结果，请在历史中核对。");
@@ -268,6 +271,15 @@
           runId,
           relativePath: targetPath,
           openInSystem: true
+        });
+      }
+
+      async function revealLocalPathInSystem(targetPath, runId = "local") {
+        if (!targetPath) return;
+        await callTool("read_run_file", {
+          runId,
+          relativePath: targetPath,
+          revealInFolder: true
         });
       }
 
@@ -357,23 +369,119 @@
         }
       }
 
-      async function sendToChat(promptText, contextData = null) {
+      function stripLeadingIcon(text) {
+        return String(text || "").replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "").trim();
+      }
+
+      function formatCleanVenueRank(paper) {
+        const vr = paper?.venue_rank;
+        if (!vr) return "";
+        const badges = Array.isArray(vr.badges) ? vr.badges.map(stripLeadingIcon).filter(Boolean) : [];
+        if (badges.length) return badges.join(" · ");
+        return stripLeadingIcon(vr.summary || "");
+      }
+
+      function formatCompactAuthors(paper, limit = 3) {
+        const names = (paper?.authors || []).map((a) => a?.name).filter(Boolean);
+        if (!names.length) return "";
+        return names.length > limit ? `${names.slice(0, limit).join(", ")} 等` : names.join(", ");
+      }
+
+      function buildPaperAnalysisDraft(paper) {
+        if (!paper) return "";
+        const title = paper.title || "Untitled";
+        const authors = formatCompactAuthors(paper, 3);
+        const journal = safeJournalStr(paper);
+        const rank = formatCleanVenueRank(paper);
+        const doi = paper.identifiers?.doi?.[0] || "";
+        const url = doi ? `https://doi.org/${doi}` : safeWebUrl(paper.url || paper.clickable_links?.[0]?.url) || "";
+        const venueLine = [journal, paper.year, rank].filter(Boolean).join(" · ");
+        const localFiles = [
+          paper.local_pdf_path ? `PDF: \`${paper.local_pdf_path}\`` : "",
+          paper.doc2md_md_path ? `解析稿: \`${paper.doc2md_md_path}\`` : "",
+          paper.sciverse_excerpt_path ? `SciVerse 切片: \`${paper.sciverse_excerpt_path}\`` : "",
+          paper.epmc_saved_dir ? `SI 目录: \`${paper.epmc_saved_dir}\`` : ""
+        ].filter(Boolean);
+        const tags = Array.isArray(paper.user_tags) ? paper.user_tags.filter(Boolean) : [];
+        const note = String(paper.user_note || "").trim();
+
+        const lines = [
+          `请帮我分析这篇论文：`,
+          `- **标题**：${title}`,
+          ...(authors ? [`- **作者**：${authors}`] : []),
+          ...(venueLine ? [`- **出处**：${venueLine}`] : []),
+          ...(doi ? [`- **DOI**：${doi}`] : url ? [`- **链接**：${url}`] : []),
+          ...(localFiles.length ? [`- **本地文件**：${localFiles.join("；")}`] : []),
+          ...(tags.length ? [`- **标签**：${tags.join("、")}`] : []),
+          ...(note ? [`- **批注**：${note}`] : []),
+          ``,
+          `请总结核心创新点、关键方法与局限性；如需核对完整摘要或原文细节，可按需读取本地文件或调用文献工具。`
+        ];
+        return lines.join("\n");
+      }
+
+      function buildRawItemDraft(item) {
+        if (!item) return "";
+        const title = item.title || item.id || `检索结果 #${item.index || ""}`;
+        const sourceInfo = item.publicationInfo || item.publicationNumber || "";
+        const url = item.link || item.url || "";
+        const rawSnippet = String(item.snippet || item.text || "").replace(/\s+/g, " ").trim();
+        const snippet = rawSnippet.length > 260 ? `${rawSnippet.slice(0, 260)}…` : rawSnippet;
+        return [
+          `请帮我分析这条检索结果：`,
+          `- **标题**：${title}`,
+          ...(sourceInfo ? [`- **来源**：${sourceInfo}`] : []),
+          ...(url ? [`- **链接**：${url}`] : []),
+          ...(snippet ? [`- **摘录**：${snippet}`] : [])
+        ].join("\n");
+      }
+
+      function buildRunScreeningDraft(bundle, humanTitle, totalCount) {
+        const lines = [
+          `我完成了一轮文献检索，请读取该批次结果并按课题相关性做初筛与精读排序：`,
+          `- **检索任务**：${humanTitle || bundle?.runId || "当前批次"}（共 ${totalCount} 条）`,
+          ...(bundle?.runId ? [`- **批次 ID**：\`${bundle.runId}\``] : []),
+          ...(bundle?.runDir ? [`- **本地目录**：\`${bundle.runDir}\``] : [])
+        ];
+        return lines.join("\n");
+      }
+
+      function buildBasketComparisonDraft(basket) {
+        const items = Array.isArray(basket) ? basket : [];
+        const rows = items.map((p, i) => {
+          const doi = p.identifiers?.doi?.[0];
+          const journal = safeJournalStr(p);
+          const meta = [p.year, journal, doi ? `DOI:${doi}` : "", p.local_pdf_path ? "已有本地PDF" : ""].filter(Boolean).join(" · ");
+          return `${i + 1}. **${p.title || "Untitled"}**${meta ? `（${meta}）` : ""}`;
+        });
+        return [
+          `我收藏了以下 ${items.length} 篇候选文献，请帮我做横向对比并规划精读优先级：`,
+          ...rows
+        ].join("\n");
+      }
+
+      async function sendToChat(promptText, _unusedContext = null) {
+        const text = String(promptText || "").trim();
+        if (!text) return;
         try {
           await ensureInitialized();
-          if (contextData) {
-            await sendRpcRequest("ui/update-model-context", {
-              content: [{ type: "text", text: JSON.stringify(contextData, null, 2) }]
-            }, 10000).catch(() => {});
+          if (hostCapabilities?.draft) {
+            const res = await sendRpcRequest("ui/insert-draft", { text }, 10000);
+            if (res?.status === "applied" || res?.status === "preserved") {
+              showBanner("已填入对话框草稿（已保留原有内容），可直接编辑后发送。", "success");
+              return;
+            }
+            if (res?.status === "blocked") {
+              await copyTextToClipboard(text);
+              showBanner("对话框当前正在提交，已将草稿复制到剪贴板，请稍后粘贴。", "info");
+              return;
+            }
           }
-          const res = await sendRpcRequest("ui/message", {
-            role: "user",
-            content: [{ type: "text", text: promptText }]
-          }, 10000);
-          if (res?.isError) throw new Error("宿主未接收消息");
-          showBanner("已发送到当前客户端对话框！", "success");
+          await copyTextToClipboard(text);
+          showBanner("已将分析草稿复制到剪贴板，请粘贴到对话框编辑后发送。", "info");
         } catch {
-          await copyTextToClipboard(promptText);
-          showBanner("已自动复制精读与分析指令！请直接在当前会话（Claude/Codex/Pi/DSH）中粘贴发送给助手。", "info");
+          await copyTextToClipboard(text);
+          showBanner("已将分析草稿复制到剪贴板，请粘贴到对话框编辑后发送。", "info");
         }
       }
 
@@ -381,11 +489,11 @@
 
       function buildDeepReadHandoffPrompt(paper) {
         if (!paper) return "";
-        const doi = paper.identifiers?.doi?.[0] || "未标注";
-        const journalStr = safeJournalStr(paper) || "未标注";
-        const authorsStr = (paper.authors || []).map((a) => a.name).filter(Boolean).slice(0, 8).join(", ") || "Unknown";
-        const rankBadges = (paper.venue_rank?.badges || []).join(" · ") || paper.venue_rank?.summary || "未标注";
-        const pdfPath = paper.local_pdf_path || "未下载主文 PDF";
+        const doi = paper.identifiers?.doi?.[0] || "";
+        const journalStr = safeJournalStr(paper);
+        const authorsStr = formatCompactAuthors(paper, 5);
+        const rankBadges = formatCleanVenueRank(paper);
+        const pdfPath = paper.local_pdf_path || "";
         const siDir = paper.epmc_saved_dir || "";
         const siFiles = Array.isArray(paper.epmc_suppl_files) ? paper.epmc_suppl_files : [];
         const svDir = paper.sciverse_saved_dir || "";
@@ -398,52 +506,32 @@
         const saveDir = getChosenSaveDir();
 
         const lines = [
-          `请调用 \`/sanmu-paper-reader\` 技能对以下已落盘文献执行深度图文精读与实验复现充分性评估：`,
+          `请调用 \`/sanmu-paper-reader\` 技能对以下文献执行图文精读与实验复现评估：`,
           ``,
-          `### 1. 论文核心元数据`,
           `- **标题**：${paper.title || "Untitled"}`,
-          `- **作者**：${authorsStr}`,
-          `- **发表年份**：${paper.year || "未知"}`,
-          `- **DOI**：${doi}`,
-          `- **期刊/会议**：${journalStr}`,
-          `- **期刊等级/中科院分区/IF**：${rankBadges}`,
-          ``,
-          `### 2. 本地已落盘全文与补充材料 (SI) 路径`,
-          `- **主文 PDF 绝对路径**：\`${pdfPath}\``,
-          ...(doc2mdDir ? [`- **已解析 Markdown 知识库目录 (sanmu-doc2md)**：\`${doc2mdDir}\``] : []),
-          ...(doc2mdMd ? [`- **主文 Markdown 解析稿**：\`${doc2mdMd}\`（可直接读取此解析稿与同目录 \`images/\` 高清图，无需重复 OCR）`] : []),
-          ...(doc2mdSiDir ? [`- **SI 补充材料 Markdown 解析目录**：\`${doc2mdSiDir}\``] : []),
+          ...(authorsStr ? [`- **作者**：${authorsStr}`] : []),
+          ...([journalStr, paper.year, rankBadges].some(Boolean) ? [`- **出处**：${[journalStr, paper.year, rankBadges].filter(Boolean).join(" · ")}`] : []),
+          ...(doi ? [`- **DOI**：${doi}`] : []),
+          ...(pdfPath ? [`- **主文 PDF**：\`${pdfPath}\``] : []),
+          ...(doc2mdMd ? [`- **已解析 Markdown**：\`${doc2mdMd}\`（可直接读取与同目录 \`images/\`，无需重复 OCR）`] : doc2mdDir ? [`- **解析稿目录**：\`${doc2mdDir}\``] : []),
+          ...(doc2mdSiDir ? [`- **SI 解析目录**：\`${doc2mdSiDir}\``] : []),
           ...(siDir ? [`- **SI 补充材料目录**：\`${siDir}\``] : []),
-          ...(siFiles.length ? [`- **SI 补充材料文件列表**：\n${siFiles.map((f) => `  - \`${f}\``).join("\n")}`] : []),
-          ...(svDir ? [`- **SciVerse 原文切片与原图目录**：\`${svDir}\``] : []),
-          ...(svExcerpt ? [`- **SciVerse 原文 Markdown 切片**：\`${svExcerpt}\``] : []),
-          ...(svMaterials ? [`- **SciVerse Paper Schema 复现材料包**：\`${svMaterials}\``] : []),
-          ...(svFigs.length ? [`- **SciVerse 提取论文原图列表**：\n${svFigs.map((f) => `  - \`${f}\``).join("\n")}`] : []),
+          ...(siFiles.length ? [`- **SI 文件**：${siFiles.map((f) => `\`${f}\``).join("、")}`] : []),
+          ...(svExcerpt ? [`- **SciVerse 原文 Markdown 切片**：\`${svExcerpt}\``] : svDir ? [`- **SciVerse 目录**：\`${svDir}\``] : []),
+          ...(svMaterials ? [`- **SciVerse 复现材料包**：\`${svMaterials}\``] : []),
+          ...(svFigs.length ? [`- **SciVerse 配图**：${svFigs.map((f) => `\`${f}\``).join("、")}`] : []),
           ``,
-          `### 3. 精读与复现评估执行要求`,
-          `1. 调用 \`/sanmu-paper-reader\` 对主文 PDF 执行双模图文对照精读与子图精准切片；`,
-          `2. 若包含 SI PDF 或补充材料，运行 \`si_probe.py\` 评估实验复现充分性，并运行 \`extract_si_figures.py\` 全量抽离 SI 附图、复现 SOP 配方卡与性能基准表；`,
-          `3. 将生成的结构化双模图文精读笔记输出到当前知识库目录（建议目录：\`${saveDir}\`）。`,
-          ...(paper.paper_key ? [`4. 笔记生成成功后，用 manage_basket 的 update_evidence 将不超过 4000 字的 Markdown 摘要写入 readingNote，paperKey 为 ${JSON.stringify(paper.paper_key)}，保留原有用户批注。`] : [])
+          `执行要求：`,
+          `1. 对主文执行图文对照精读与关键子图核查；`,
+          `2. 若含 SI 补充材料，运行 \`si_probe.py\` 评估复现充分性并用 \`extract_si_figures.py\` 提取 SI 附图与参数表；`,
+          `3. 将精读笔记输出至 \`${saveDir}\`${paper.paper_key ? `，并用 manage_basket 的 update_evidence 将摘要写入 readingNote（paperKey: ${JSON.stringify(paper.paper_key)}）` : ""}。`
         ];
         return lines.join("\n");
       }
 
       async function triggerDeepReadHandoff(paper) {
         if (!paper) return;
-        const prompt = buildDeepReadHandoffPrompt(paper);
-        await sendPromptToChat(prompt, {
-          handoffSkill: "sanmu-paper-reader",
-          paper_key: paper.paper_key,
-          title: paper.title,
-          year: paper.year,
-          doi: paper.identifiers?.doi?.[0] || null,
-          journal: safeJournalStr(paper),
-          venue_rank: paper.venue_rank || null,
-          local_pdf_path: paper.local_pdf_path || null,
-          epmc_saved_dir: paper.epmc_saved_dir || null,
-          epmc_suppl_files: paper.epmc_suppl_files || []
-        });
+        await sendPromptToChat(buildDeepReadHandoffPrompt(paper));
       }
 
       const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => {

@@ -144,9 +144,10 @@ def _resolve_schema_id_from_query(client, query_or_id):
 
 
 def _download_figure_resources(client, out_dir, figure_refs, max_figures=8):
-    downloaded = []
     fig_dir = out_dir / "figures"
-    for idx, fig in enumerate((figure_refs or [])[:max_figures], 1):
+    targets = list(enumerate((figure_refs or [])[:max_figures], 1))
+
+    def download_one(idx, fig):
         fname = fig["file_name"] if isinstance(fig, dict) else str(fig)
         alt = fig.get("alt", "") if isinstance(fig, dict) else ""
         try:
@@ -160,7 +161,7 @@ def _download_figure_resources(client, out_dir, figure_refs, max_figures=8):
             local_rel = f"figures/{idx:02d}_{stem}{ext}"
             fig_dir.mkdir(parents=True, exist_ok=True)
             (out_dir / local_rel).write_bytes(bin_res["bytes"])
-            downloaded.append({
+            return {
                 "index": idx,
                 "alt": alt,
                 "file_name": safe_fname,
@@ -168,9 +169,24 @@ def _download_figure_resources(client, out_dir, figure_refs, max_figures=8):
                 "content_type": bin_res["content_type"],
                 "bytes": len(bin_res["bytes"]),
                 "sha256": bin_res["sha256"],
-            })
+            }
         except (SourceError, InputError):
-            continue
+            return None
+
+    downloaded = []
+    if len(targets) > 1 and bool(getattr(client, "allow_parallel", False)):
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(len(targets), 4)) as pool:
+            futures = [pool.submit(download_one, idx, fig) for idx, fig in targets]
+            for fut in futures:
+                item = fut.result()
+                if item is not None:
+                    downloaded.append(item)
+    else:
+        for idx, fig in targets:
+            item = download_one(idx, fig)
+            if item is not None:
+                downloaded.append(item)
     return downloaded
 
 

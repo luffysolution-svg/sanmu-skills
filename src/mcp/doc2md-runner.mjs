@@ -1,8 +1,8 @@
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { getEffectiveConfig, redactSecrets } from "./config.mjs";
 import { sanitizeDoc2mdTitle } from "./doc2md-files.mjs";
-import { acquireJobLease, activeDoc2mdJobs, assertResearchBuildSucceeded, autoGenerateBookChapters, buildLocalNativeRaw, collectDoc2mdOutputStats, loadDoc2mdJob, readDoc2mdLiveProgress, resolveDoc2mdJobDir, runDoc2mdPythonWithProgress, runStandaloneDoc2mdValidators, saveDoc2mdJob } from "./doc2md-jobs.mjs";
+import { JOB_CANCEL_FILE, acquireJobLease, activeDoc2mdJobs, assertResearchBuildSucceeded, autoGenerateBookChapters, buildLocalNativeRaw, collectDoc2mdOutputStats, doc2mdAbortControllers, loadDoc2mdJob, readDoc2mdLiveProgress, resolveDoc2mdJobDir, runDoc2mdPythonWithProgress, runStandaloneDoc2mdValidators, saveDoc2mdJob } from "./doc2md-jobs.mjs";
 import { computePaperKey, normalizeDoi } from "./paper-identity.mjs";
 import { pythonFailure, runPython } from "./python-runner.mjs";
 import { prepareDocumentRuntime, resolveDoc2mdScriptsDir } from "./runtime-context.mjs";
@@ -33,9 +33,19 @@ async function executeDoc2mdJob(jobId, options = {}) {
   const lang = input.language || (mode === "research" ? "en" : "ch");
   const outDir = resolve(job.outDir);
   const siOutDir = job.siOutDir ? resolve(job.siOutDir) : null;
+  const signal = options.signal || null;
+  const cancelPath = join(jobDir, JOB_CANCEL_FILE);
+  try { rmSync(cancelPath, { force: true }); } catch {}
+  const checkCanceled = () => {
+    if (signal?.aborted || existsSync(cancelPath)) {
+      throw Object.assign(new Error("已手动停止解析（已保留断点，可点击「继续原批次」恢复）"), { canceled: true });
+    }
+  };
 
   try {
+    checkCanceled();
     await prepareDocumentRuntime();
+    checkCanceled();
     // Prepare safe source PDF paths outside outDir so build_research_document containment check always passes
     let mainPdf = input.pdfPath ? resolve(input.pdfPath) : null;
     let siPdf = input.siPdfPath ? resolve(input.siPdfPath) : null;
@@ -71,7 +81,7 @@ async function executeDoc2mdJob(jobId, options = {}) {
         ...job,
         status: "running",
         phase: "ocr_polling",
-        phaseLabel: "⚡ 正在提取本地原生文字层与内嵌高清图表..."
+        phaseLabel: "正在提取本地原生文字层与内嵌高清图表..."
       });
       const filesSpec = [];
       if (mode === "research") {
@@ -83,13 +93,14 @@ async function executeDoc2mdJob(jobId, options = {}) {
       } else {
         filesSpec.push({ path: mainPdf, data_id: "part01" });
       }
-      await buildLocalNativeRaw(ocrWorkDir, filesSpec, mode);
+      await buildLocalNativeRaw(ocrWorkDir, filesSpec, mode, signal);
+      checkCanceled();
     } else {
       // Cloud MinerU OCR
       const eff = getEffectiveConfig();
       if (!eff.status.mineru_api_token?.configured) {
         throw new Error(
-          "尚未配置 MINERU_API_TOKEN：请在右上角「⚙ 设置与API」中填入 MinerU Token，或将解析引擎切换为「⚡ 本地原生提取 (免Token)」。"
+          "尚未配置 MINERU_API_TOKEN：请在右上角「设置」中填入 MinerU Token，或将解析引擎切换为「本地提取」。"
         );
       }
       if (!mainPdf || !existsSync(mainPdf)) {
@@ -101,13 +112,15 @@ async function executeDoc2mdJob(jobId, options = {}) {
           ...job,
           status: "running",
           phase: "splitting",
-          phaseLabel: `✂ 正在按每片 ${input.chunkSize || 96} 页拆分教材 PDF...`
+          phaseLabel: `正在按每片 ${input.chunkSize || 96} 页拆分教材 PDF...`
         });
         const splitRes = await runPython(
           mineruPy,
           ["split", mainPdf, "--out-root", ocrWorkDir, "--chunk-size", String(input.chunkSize || 96)],
-          180000
+          180000,
+          { signal }
         );
+        if (splitRes.canceled) checkCanceled();
         if (splitRes.exitCode !== 0) {
           throw new Error(pythonFailure(splitRes, "教材 PDF 切片失败"));
         }
@@ -137,28 +150,31 @@ async function executeDoc2mdJob(jobId, options = {}) {
         status: "running",
         phase: "ocr_polling",
         phaseLabel: hasExistingJob
-          ? "🔄 正在断点续传 MinerU 云端 OCR 批次..."
-          : "☁ 正在上传并执行 MinerU 云端公式/图表 OCR..."
+          ? "正在继续 MinerU 云端 OCR 原批次..."
+          : "正在上传并执行 MinerU 云端公式与图表 OCR..."
       });
 
       const ocrRes = await runDoc2mdPythonWithProgress(
         mineruPy,
         ocrCmdArgs,
         jobId,
-        "☁ MinerU 云端 OCR 识别中"
+        "MinerU 云端 OCR 识别中",
+        1800000,
+        signal
       );
+      if (ocrRes.canceled) checkCanceled();
       if (ocrRes.exitCode !== 0) {
-        throw new Error(pythonFailure(ocrRes, "MinerU 云端 OCR 未完成（可点击「🔄 断点续传」继续原批次）"));
+        throw new Error(pythonFailure(ocrRes, "MinerU 云端 OCR 未完成（可点击「继续原批次」恢复）"));
       }
 
       if (mode === "book" && input.bookSplitOnly && !options.rebuildOnly) {
         const draftChaptersPath = join(jobDir, "chapters-draft.json");
-        const chapters = await autoGenerateBookChapters(mainPdf, join(ocrWorkDir, "manifest.json"), draftChaptersPath);
+        const chapters = await autoGenerateBookChapters(mainPdf, join(ocrWorkDir, "manifest.json"), draftChaptersPath, signal);
         const doneJob = saveDoc2mdJob(jobId, {
           ...loadDoc2mdJob(jobId),
           status: "ocr_completed",
           phase: "ocr_completed",
-          phaseLabel: `✅ 教材切片与云端 OCR 已完成（预生成 ${chapters.length} 章，可一键装配或让 AI 核对章节表）`,
+          phaseLabel: `教材切片与云端 OCR 已完成（预生成 ${chapters.length} 章，可一键装配或发送给助手核对章节表）`,
           chaptersDraftPath: draftChaptersPath,
           chaptersPreview: chapters
         });
@@ -167,11 +183,12 @@ async function executeDoc2mdJob(jobId, options = {}) {
     }
 
     // Step 2: Assembly & Validation
+    checkCanceled();
     job = saveDoc2mdJob(jobId, {
       ...loadDoc2mdJob(jobId),
       status: "running",
       phase: "assembling",
-      phaseLabel: "🔧 正在装配 Markdown、提取高清图表、归一化 LaTeX 公式并执行 KaTeX 校验..."
+      phaseLabel: "正在装配 Markdown、提取高清图表、归一化 LaTeX 公式并执行 KaTeX 校验..."
     });
 
     if (mode === "research") {
@@ -284,24 +301,28 @@ async function executeDoc2mdJob(jobId, options = {}) {
           siArgs.push("--agent-index");
         }
         // Build SI first so all #Figure S* / #Table S* anchors exist on disk when main paper runs validate_output.py
-        const siRes = await runPython(buildResearchPy, siArgs, 300000);
+        const siRes = await runPython(buildResearchPy, siArgs, 300000, { signal });
+        if (siRes.canceled) checkCanceled();
         assertResearchBuildSucceeded(siRes, "补充材料 (SI) Markdown 装配失败", false);
       }
 
-      let mainRes = await runPython(buildResearchPy, buildMainArgs(true), 300000);
+      let mainRes = await runPython(buildResearchPy, buildMainArgs(true), 300000, { signal });
+      if (mainRes.canceled) checkCanceled();
       if (
         mainRes.exitCode !== 0 &&
         metadataJsonPath &&
         /not corroborated|differ|mismatch/i.test(String(mainRes.stderr || mainRes.stdout || ""))
       ) {
         // Fallback without uncorroborated external metadata so custom/cropped PDFs still build cleanly
-        mainRes = await runPython(buildResearchPy, buildMainArgs(false), 300000);
+        mainRes = await runPython(buildResearchPy, buildMainArgs(false), 300000, { signal });
+        if (mainRes.canceled) checkCanceled();
       }
       assertResearchBuildSucceeded(mainRes, "科研论文 Markdown 装配失败", false);
 
       if (hasSi && siArgs) {
         // Re-run SI build & validation now that main paper markdown exists on disk, and verify its result
-        const siFinalRes = await runPython(buildResearchPy, siArgs, 120000);
+        const siFinalRes = await runPython(buildResearchPy, siArgs, 120000, { signal });
+        if (siFinalRes.canceled) checkCanceled();
         assertResearchBuildSucceeded(siFinalRes, "补充材料 (SI) 最终复核与装配失败", false);
       }
     } else if (mode === "slides") {
@@ -327,7 +348,8 @@ async function executeDoc2mdJob(jobId, options = {}) {
       if (input.agentIndex) {
         slideArgs.push("--agent-index");
       }
-      const bRes = await runPython(buildMarkdownPy, slideArgs, 300000);
+      const bRes = await runPython(buildMarkdownPy, slideArgs, 300000, { signal });
+      if (bRes.canceled) checkCanceled();
       if (bRes.exitCode !== 0) {
         throw new Error(pythonFailure(bRes, "课件 Markdown 装配失败"));
       }
@@ -342,7 +364,7 @@ async function executeDoc2mdJob(jobId, options = {}) {
         .filter(Boolean).map(resolveWorkspacePath).find(existsSync);
       if (!chaptersPath) {
         chaptersPath = join(jobDir, "chapters-auto.json");
-        await autoGenerateBookChapters(mainPdf, manifestPath, chaptersPath);
+        await autoGenerateBookChapters(mainPdf, manifestPath, chaptersPath, signal);
       }
       const bookArgs = [
         "--raw",
@@ -369,7 +391,8 @@ async function executeDoc2mdJob(jobId, options = {}) {
       if (input.agentIndex) {
         bookArgs.push("--agent-index");
       }
-      const bRes = await runPython(buildMarkdownPy, bookArgs, 300000);
+      const bRes = await runPython(buildMarkdownPy, bookArgs, 300000, { signal });
+      if (bRes.canceled) checkCanceled();
       if (bRes.exitCode !== 0) {
         throw new Error(pythonFailure(bRes, "教材 Markdown 装配失败"));
       }
@@ -381,7 +404,7 @@ async function executeDoc2mdJob(jobId, options = {}) {
       ...loadDoc2mdJob(jobId),
       status: "completed",
       phase: "completed",
-      phaseLabel: `✅ 解析完成：产出 ${stats.markdownCount} 份 Markdown · 提取图片 ${stats.totalImageCount} 张 · 公式 ${stats.formulaCount} 处`,
+      phaseLabel: `解析完成：产出 ${stats.markdownCount} 份 Markdown · 提取图片 ${stats.totalImageCount} 张 · 公式 ${stats.formulaCount} 处`,
       completedAt: new Date().toISOString(),
       error: null,
       stats
@@ -411,27 +434,38 @@ async function executeDoc2mdJob(jobId, options = {}) {
 
     return completedJob;
   } catch (err) {
-    const msg = redactSecrets(err instanceof Error ? err.message : String(err));
+    const isCanceled = Boolean(err?.canceled || signal?.aborted || existsSync(cancelPath));
+    try { rmSync(cancelPath, { force: true }); } catch {}
+    const msg = isCanceled
+      ? "已手动停止解析。"
+      : redactSecrets(err instanceof Error ? err.message : String(err));
     const cur = readJsonSafe(join(jobDir, "job-meta.json"), job) || job;
     const liveProg = readDoc2mdLiveProgress(jobDir, cur.progress || {});
     const failedJob = saveDoc2mdJob(jobId, {
       ...cur,
       status: "failed",
-      phase: "failed",
-      phaseLabel: `❌ 解析中断：${msg}`,
-      progress: liveProg,
+      phase: isCanceled ? "canceled" : "failed",
+      phaseLabel: isCanceled
+        ? "已手动停止解析（已保留断点，可继续原批次）"
+        : `解析中断：${msg}`,
+      progress: isCanceled ? { ...liveProg, canResume: true } : liveProg,
       error: msg
     });
-    throw Object.assign(new Error(msg), { jobId, job: failedJob });
+    throw Object.assign(new Error(msg), { jobId, job: failedJob, canceled: isCanceled });
   }
 }
 
 
 async function launchDoc2mdJob(jobId, { background, ...options }) {
   const lease = acquireJobLease(jobId);
+  const controller = new AbortController();
   activeDoc2mdJobs.add(jobId);
-  const completion = executeDoc2mdJob(jobId, options).finally(() => {
+  doc2mdAbortControllers.set(jobId, controller);
+  const completion = executeDoc2mdJob(jobId, { ...options, signal: controller.signal }).finally(() => {
     activeDoc2mdJobs.delete(jobId);
+    if (doc2mdAbortControllers.get(jobId) === controller) {
+      doc2mdAbortControllers.delete(jobId);
+    }
     lease.release();
   });
   if (!background) return completion;
@@ -443,6 +477,7 @@ async function launchDoc2mdJob(jobId, { background, ...options }) {
     await Promise.race([completion, new Promise(resolve => { timer = setTimeout(resolve, 1200); })]);
   } finally {
     clearTimeout(timer);
+    completion.catch(() => {});
   }
   return loadDoc2mdJob(jobId);
 }

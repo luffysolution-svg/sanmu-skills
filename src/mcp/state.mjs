@@ -38,6 +38,7 @@ function loadState() {
     ...(saved.evidence || {}),
     ...(saved.evidenceMap || {})
   };
+  const { evidence: _legacyEvidence, ...restSaved } = saved;
   const savedLineage = saved.runLineage && typeof saved.runLineage === "object" && !Array.isArray(saved.runLineage)
     ? saved.runLineage
     : {};
@@ -45,9 +46,8 @@ function loadState() {
     runNavHistory: [],
     lastZoteroImport: null,
     basket: [],
-    ...saved,
+    ...restSaved,
     evidenceMap: mergedEvidenceMap,
-    evidence: mergedEvidenceMap,
     zoteroImports: saved.zoteroImports || {},
     runExports: saved.runExports || {},
     runLineage: savedLineage
@@ -108,11 +108,14 @@ function projectRunLineage(state, existingRunIds) {
 }
 
 function saveState(state) {
-  if (state && typeof state === "object") {
-    state.evidence = state.evidenceMap || state.evidence || {};
+  if (!state || typeof state !== "object") {
+    writeJsonSafe(STATE_PATH, state, { backup: true });
+    return state;
   }
-  writeJsonSafe(STATE_PATH, state, { backup: true });
-  return state;
+  const { evidence: _dropLegacy, ...clean } = state;
+  clean.evidenceMap = state.evidenceMap || state.evidence || {};
+  writeJsonSafe(STATE_PATH, clean, { backup: true });
+  return clean;
 }
 
 function updateStateTransaction(mutator) {

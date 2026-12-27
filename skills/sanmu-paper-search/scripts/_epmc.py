@@ -87,8 +87,10 @@ def build_query(args):
 
 
 def request_epmc(client, url, accept="application/json", binary=False):
-    budget = RequestBudget(client, "europepmc", None, 0.15)
+    budget = RequestBudget(client, "europepmc", None, 0.04)
     headers = {"User-Agent": "sanmu-paper-search/1.6 (EuropePMC; Python stdlib)", "Accept": accept}
+    if binary:
+        headers["Accept-Encoding"] = "identity"
     request = Request(url, headers=headers, method="GET")
     for attempt in range(budget.attempts):
         budget.wait()
@@ -97,7 +99,7 @@ def request_epmc(client, url, accept="application/json", binary=False):
         resp_headers = {}
         try:
             try:
-                with client.opener(request, timeout=30) as response:
+                with client.open_request(request, timeout=30) as response:
                     audit["status"] = response.status
                     resp_headers = dict(response.headers)
                     content = response.read(MAX_RESPONSE + 1)

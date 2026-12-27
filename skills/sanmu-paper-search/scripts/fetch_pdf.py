@@ -138,86 +138,110 @@ def resolve_doi_pdf_candidates(doi_str, env=None):
         found.append(f"https://www.biorxiv.org/content/{clean_doi}v1.full.pdf")
         found.append(f"https://www.medrxiv.org/content/{clean_doi}v1.full.pdf")
 
-    # 2. Unpaywall OA API
-    email = (env.get("UNPAYWALL_EMAIL") or env.get("POLITE_EMAIL") or env.get("OPENALEX_EMAIL") or "").strip()
-    if email:
+    # Run Unpaywall, AI4Scholar/S2, and DOI landing resolution concurrently.
+    from concurrent.futures import ThreadPoolExecutor
+
+    def resolve_unpaywall():
+        out = []
+        email = (env.get("UNPAYWALL_EMAIL") or env.get("POLITE_EMAIL") or env.get("OPENALEX_EMAIL") or "").strip()
+        if not email:
+            return out
         try:
             upw_url = f"https://api.unpaywall.org/v2/{quote(clean_doi, safe='/')}?email={quote(email)}"
-            with urlopen(Request(upw_url, headers={"User-Agent": "sanmu-paper-search/1.7"}), timeout=10) as r:
+            with urlopen(Request(upw_url, headers={"User-Agent": "sanmu-paper-search/1.7"}), timeout=8) as r:
                 upw_data = json.loads(r.read(1024 * 1024).decode("utf-8", errors="replace"))
             best = upw_data.get("best_oa_location") or {}
             if best.get("url_for_pdf"):
-                found.append(best["url_for_pdf"])
+                out.append(best["url_for_pdf"])
             for loc in upw_data.get("oa_locations") or []:
                 if isinstance(loc, dict) and loc.get("url_for_pdf"):
-                    found.append(loc["url_for_pdf"])
+                    out.append(loc["url_for_pdf"])
         except Exception:
             pass
+        return out
 
-    # 3. AI4Scholar / Semantic Scholar Graph openAccessPdf
-    ai4s_key = (env.get("AI4SCHOLAR_API_KEY") or "").strip()
-    s2_url = (
-        f"https://ai4scholar.net/graph/v1/paper/DOI:{quote(clean_doi, safe='')}?fields=openAccessPdf,externalIds"
-        if ai4s_key
-        else f"https://api.semanticscholar.org/graph/v1/paper/DOI:{quote(clean_doi, safe='')}?fields=openAccessPdf,externalIds"
-    )
-    s2_headers = {"User-Agent": "sanmu-paper-search/1.7", "Accept": "application/json"}
-    if ai4s_key:
-        s2_headers["Authorization"] = f"Bearer {ai4s_key}"
-    elif env.get("S2_API_KEY"):
-        s2_headers["x-api-key"] = env["S2_API_KEY"].strip()
-    try:
-        with urlopen(Request(s2_url, headers=s2_headers), timeout=12) as r:
-            s2_data = json.loads(r.read(1024 * 1024).decode("utf-8", errors="replace"))
-        ext_ids = s2_data.get("externalIds") or {}
-        if ext_ids.get("ArXiv"):
-            found.append(f"https://arxiv.org/pdf/{str(ext_ids['ArXiv']).removesuffix('.pdf')}.pdf")
-        if ext_ids.get("PubMedCentral"):
-            pmc = str(ext_ids["PubMedCentral"]).upper()
-            if not pmc.startswith("PMC"):
-                pmc = "PMC" + pmc
-            found.append(f"https://europepmc.org/backend/ptpmcrender.fcgi?accid={pmc}&blobtype=pdf")
-        oa_pdf = s2_data.get("openAccessPdf") or {}
-        if oa_pdf.get("url"):
-            found.append(oa_pdf["url"])
-        elif oa_pdf.get("disclaimer"):
-            for m_u in re.findall(r"https?://[^\s,)]+", str(oa_pdf["disclaimer"])):
-                u_clean = m_u.rstrip(".,;:)]>")
-                if "unpaywall.org" not in u_clean and "doi.org" not in u_clean:
-                    found.append(_normalize_candidate_pdf_url(u_clean))
-    except Exception:
-        pass
-
-    # 4. DOI landing page resolution + publisher PDF patterns + meta citation_pdf_url
-    try:
-        doi_req = Request(
-            f"https://doi.org/{quote(clean_doi, safe='/')}",
-            headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
-                "Accept": "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8",
-            },
+    def resolve_s2():
+        out = []
+        ai4s_key = (env.get("AI4SCHOLAR_API_KEY") or "").strip()
+        s2_url = (
+            f"https://ai4scholar.net/graph/v1/paper/DOI:{quote(clean_doi, safe='')}?fields=openAccessPdf,externalIds"
+            if ai4s_key
+            else f"https://api.semanticscholar.org/graph/v1/paper/DOI:{quote(clean_doi, safe='')}?fields=openAccessPdf,externalIds"
         )
-        with urlopen(doi_req, timeout=15) as r:
-            landing = r.url
-            ct = r.headers.get_content_type()
-            if "pdf" in ct.lower():
-                found.insert(0, landing)
-            else:
-                found.extend(publisher_pdf_candidates(landing))
-                html_snippet = r.read(256 * 1024).decode("utf-8", errors="replace")
-                m_meta = re.search(
-                    r'<meta[^>]+name=["\']citation_pdf_url["\'][^>]+content=["\']([^"\']+)["\']',
-                    html_snippet,
-                    flags=re.I,
-                ) or re.search(
-                    r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+name=["\']citation_pdf_url["\']',
-                    html_snippet,
-                    flags=re.I,
-                )
-                if m_meta:
-                    found.append(urljoin(landing, m_meta.group(1).strip()))
-    except Exception:
-        pass
+        s2_headers = {"User-Agent": "sanmu-paper-search/1.7", "Accept": "application/json"}
+        if ai4s_key:
+            s2_headers["Authorization"] = f"Bearer {ai4s_key}"
+        elif env.get("S2_API_KEY"):
+            s2_headers["x-api-key"] = env["S2_API_KEY"].strip()
+        try:
+            with urlopen(Request(s2_url, headers=s2_headers), timeout=8) as r:
+                s2_data = json.loads(r.read(1024 * 1024).decode("utf-8", errors="replace"))
+            ext_ids = s2_data.get("externalIds") or {}
+            if ext_ids.get("ArXiv"):
+                out.append(f"https://arxiv.org/pdf/{str(ext_ids['ArXiv']).removesuffix('.pdf')}.pdf")
+            if ext_ids.get("PubMedCentral"):
+                pmc = str(ext_ids["PubMedCentral"]).upper()
+                if not pmc.startswith("PMC"):
+                    pmc = "PMC" + pmc
+                out.append(f"https://europepmc.org/backend/ptpmcrender.fcgi?accid={pmc}&blobtype=pdf")
+            oa_pdf = s2_data.get("openAccessPdf") or {}
+            if oa_pdf.get("url"):
+                out.append(oa_pdf["url"])
+            elif oa_pdf.get("disclaimer"):
+                for m_u in re.findall(r"https?://[^\s,)]+", str(oa_pdf["disclaimer"])):
+                    u_clean = m_u.rstrip(".,;:)]>")
+                    if "unpaywall.org" not in u_clean and "doi.org" not in u_clean:
+                        out.append(_normalize_candidate_pdf_url(u_clean))
+        except Exception:
+            pass
+        return out
+
+    def resolve_landing():
+        direct, extra = [], []
+        try:
+            doi_req = Request(
+                f"https://doi.org/{quote(clean_doi, safe='/')}",
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+                    "Accept": "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8",
+                },
+            )
+            with urlopen(doi_req, timeout=10) as r:
+                landing = r.url
+                ct = r.headers.get_content_type()
+                if "pdf" in ct.lower():
+                    direct.append(landing)
+                else:
+                    extra.extend(publisher_pdf_candidates(landing))
+                    html_snippet = r.read(256 * 1024).decode("utf-8", errors="replace")
+                    m_meta = re.search(
+                        r'<meta[^>]+name=["\']citation_pdf_url["\'][^>]+content=["\']([^"\']+)["\']',
+                        html_snippet,
+                        flags=re.I,
+                    ) or re.search(
+                        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+name=["\']citation_pdf_url["\']',
+                        html_snippet,
+                        flags=re.I,
+                    )
+                    if m_meta:
+                        extra.append(urljoin(landing, m_meta.group(1).strip()))
+        except Exception:
+            pass
+        return direct, extra
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        f_upw = pool.submit(resolve_unpaywall)
+        f_s2 = pool.submit(resolve_s2)
+        f_land = pool.submit(resolve_landing)
+        upw_urls = f_upw.result()
+        s2_urls = f_s2.result()
+        direct_urls, landing_urls = f_land.result()
+
+    if direct_urls:
+        found = direct_urls + found
+    found.extend(upw_urls)
+    found.extend(s2_urls)
+    found.extend(landing_urls)
 
     return [u for u in dict.fromkeys(found) if isinstance(u, str) and u.startswith("https://")]
 

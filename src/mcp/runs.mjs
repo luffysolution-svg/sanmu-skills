@@ -6,7 +6,7 @@ import { recoverRunTransaction } from "./python-runner.mjs";
 import { runSummary } from "../shared/panel-model.mjs";
 import { RUNS_DIR } from "./runtime-context.mjs";
 import { legacyMainRun, loadState, recordMainRunNavigation, recordRunLineage, updateStateTransaction } from "./state.mjs";
-import { fileStatSignature, isWithin, readJsonSafe, resolveRunDir } from "./storage.mjs";
+import { fileStatSignature, isWithin, readJsonSafe, readSafeImageDataUri, resolveRunDir } from "./storage.mjs";
 
 function formatRunHumanSummary(runJson, acqJson, paperCount, resultCount) {
   const cmd = runJson?.command || runJson?.action || (acqJson ? "fetch_pdf" : "search");
@@ -357,8 +357,34 @@ function loadRunBundle(runIdOrPath, zoteroMatches = {}, sharedCtx = null) {
 
   const humanSummary = formatRunHumanSummary(rawRunJson, acquisitionJson, papers.length, countNormalizedResults(resultsRaw));
 
+  const exportedSaveDir = state.runExports?.[runId] || rawRunJson.exported_save_dir || null;
+  let hydratedSciverseContent = rawRunJson.sciverse_content;
+  if (
+    hydratedSciverseContent &&
+    Array.isArray(hydratedSciverseContent.downloaded_figures) &&
+    hydratedSciverseContent.downloaded_figures.length
+  ) {
+    const inlineImages = {};
+    const allowedRoots = [runDir, ...(exportedSaveDir ? [exportedSaveDir] : [])];
+    for (const df of hydratedSciverseContent.downloaded_figures) {
+      const imgPath = (df.saved_path && existsSync(df.saved_path))
+        ? df.saved_path
+        : (df.local_path ? resolve(runDir, df.local_path) : null);
+      if (!imgPath) continue;
+      const uri = readSafeImageDataUri(imgPath, allowedRoots);
+      if (uri) {
+        if (df.file_name) inlineImages[df.file_name] = uri;
+        if (df.local_path) inlineImages[df.local_path] = uri;
+      }
+    }
+    if (Object.keys(inlineImages).length > 0) {
+      hydratedSciverseContent = { ...hydratedSciverseContent, inlineImages };
+    }
+  }
+
   const runJson = {
     ...rawRunJson,
+    ...(hydratedSciverseContent ? { sciverse_content: hydratedSciverseContent } : {}),
     ...(state.runExports?.[runId] ? { exported_save_dir: state.runExports[runId] } : {}),
     command: cmdName,
     action: cmdName,
@@ -483,7 +509,7 @@ function summarizeRunForModel(bundle) {
   }
   if (r.draw_result) {
     const dr = r.draw_result;
-    lines.push("", `#### 🎨 AI4Scholar 科研绘图结果 (${dr.action})：`);
+    lines.push("", `#### AI4Scholar 科研绘图结果 (${dr.action})：`);
     if (dr.imageUrl) lines.push(`- **图片链接**：${dr.imageUrl}`, "", `![科研配图](${dr.imageUrl})`);
     if (dr.svgUrl) lines.push(`- **SVG 矢量链接**：${dr.svgUrl}`);
     if (dr.pdfUrl) lines.push(`- **矢量 PDF 链接**：${dr.pdfUrl}`);
@@ -496,7 +522,7 @@ function summarizeRunForModel(bundle) {
   }
   if (r.auto_cite_result) {
     const ac = r.auto_cite_result;
-    lines.push("", "#### 📝 Auto-Cite 自动引文标注结果：", "", ac.annotatedText || "");
+    lines.push("", "#### Auto-Cite 自动引文标注结果：", "", ac.annotatedText || "");
     if (Array.isArray(ac.references) && ac.references.length) {
       lines.push("", "#### 匹配参考文献：", ...ac.references.map((ref, idx) => `[${ref.number || idx + 1}] ${ref.formatted || ref.title}`));
     }
@@ -505,13 +531,13 @@ function summarizeRunForModel(bundle) {
     const cb = r.credits_balance;
     lines.push(
       "",
-      `#### 💰 AI4Scholar 积分余额：可用 **${cb.total_available ?? 0}**（永久积分: ${cb.permanent ?? 0}，会员月度剩余: ${cb.member_monthly_remaining ?? 0}，当前 Key 累计消耗: ${cb.key_credits_used ?? 0}）`
+      `#### AI4Scholar 积分余额：可用 **${cb.total_available ?? 0}**（永久积分: ${cb.permanent ?? 0}，会员月度剩余: ${cb.member_monthly_remaining ?? 0}，当前 Key 累计消耗: ${cb.key_credits_used ?? 0}）`
     );
   }
   if (r.gs_citations) {
     const gc = r.gs_citations;
     if (Array.isArray(gc.citations) && gc.citations.length) {
-      lines.push("", "#### 📋 Google Scholar 标准引用格式：");
+      lines.push("", "#### Google Scholar 标准引用格式：");
       for (const c of gc.citations) {
         lines.push(`- **${c.title || "格式"}**：${c.snippet || ""}`);
       }
@@ -526,7 +552,7 @@ function summarizeRunForModel(bundle) {
     const sc = r.sciverse_content;
     lines.push(
       "",
-      `#### 📖 SciVerse 论文原文 Markdown 切片 (doc_id: \`${sc.doc_id}\`, offset: \`${sc.offset}\`, 返回字符: \`${sc.chars_returned}\`, 下一偏移: \`${sc.next_offset ?? "末尾"}\`)：`
+      `#### SciVerse 论文原文 Markdown 切片 (doc_id: \`${sc.doc_id}\`, offset: \`${sc.offset}\`, 返回字符: \`${sc.chars_returned}\`, 下一偏移: \`${sc.next_offset ?? "末尾"}\`)：`
     );
     if (Array.isArray(sc.downloaded_figures) && sc.downloaded_figures.length) {
       lines.push(
@@ -539,7 +565,7 @@ function summarizeRunForModel(bundle) {
     }
   }
   if (r.sciverse_materials && Array.isArray(r.sciverse_materials.items) && r.sciverse_materials.items.length) {
-    lines.push("", `#### 🧬 SciVerse Paper Schema 结构化研究材料包 (goal: \`${r.sciverse_materials.goal}\`)：`);
+    lines.push("", `#### SciVerse Paper Schema 结构化研究材料包 (goal: \`${r.sciverse_materials.goal}\`)：`);
     for (const mItem of r.sciverse_materials.items.slice(0, 5)) {
       const sp = mItem.schema_paper || {};
       lines.push(
@@ -552,7 +578,7 @@ function summarizeRunForModel(bundle) {
     }
   }
   if (Array.isArray(r.sciverse_evidence) && r.sciverse_evidence.length) {
-    lines.push("", `#### 📐 SciVerse 结构化证据命中（共 ${r.sciverse_evidence.length} 条）：`);
+    lines.push("", `#### SciVerse 结构化证据命中（共 ${r.sciverse_evidence.length} 条）：`);
     for (const ev of r.sciverse_evidence.slice(0, 10)) {
       lines.push(
         `- **[${(ev.groups || []).join(",")}] \`${ev.key || "value"}\`** (${ev.paper_title || ev.schema_id})：${String(ev.value_text || "").slice(0, 220)}`
@@ -560,7 +586,7 @@ function summarizeRunForModel(bundle) {
     }
   }
   if (r.sciverse_in_paper && Array.isArray(r.sciverse_in_paper.segments) && r.sciverse_in_paper.segments.length) {
-    lines.push("", `#### 🔎 SciVerse 单篇正文段落检索 (\`${r.sciverse_in_paper.schema_id}\`, 共 ${r.sciverse_in_paper.segments.length} 段)：`);
+    lines.push("", `#### SciVerse 单篇正文段落检索 (\`${r.sciverse_in_paper.schema_id}\`, 共 ${r.sciverse_in_paper.segments.length} 段)：`);
     for (const seg of r.sciverse_in_paper.segments.slice(0, 8)) {
       lines.push(`- **${seg.marker || seg.paragraph_id}** (${(seg.section_path || []).join(" / ")})：${String(seg.text || "").slice(0, 240)}`);
     }

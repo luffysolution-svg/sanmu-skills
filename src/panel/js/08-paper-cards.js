@@ -72,7 +72,8 @@
         const fileTools = `
           ${doi || p.url ? `<button class="btn open-doi-btn" data-url="${esc(doi ? "https://doi.org/" + doi : p.url)}">打开原文</button>` : ""}
           ${!p.local_pdf_path ? `<button class="btn claim-browser-pdf-btn exec-btn" data-doi="${esc(doi)}" data-title="${title}" data-year="${esc(p.year || "")}" data-key="${key}" title="从下载目录匹配并归档">导入已下载 PDF</button>` : ""}
-          ${p.doc2md_out_dir ? `<button class="btn card-open-doc2md-btn" data-path="${esc(p.doc2md_md_path || p.doc2md_out_dir)}">打开解析稿</button>` : ""}
+          ${!p.local_pdf_path ? `<button class="btn pick-local-pdf-btn exec-btn" data-doi="${esc(doi)}" data-title="${title}" data-year="${esc(p.year || "")}" data-key="${key}" title="手动选择本地 PDF 归档关联">选择本地 PDF</button>` : ""}
+          ${p.doc2md_out_dir ? `<button class="btn card-open-doc2md-btn" data-path="${esc(p.doc2md_md_path || p.doc2md_out_dir)}">预览解析稿</button>` : ""}
           ${p.local_pdf_path || zMatch?.matched || p.doc2md_out_dir || p.epmc_suppl_files?.length
             ? `<button class="btn card-to-doc2md-btn" data-paper-key="${key}">转为 Markdown</button>` : ""}
           ${hasDeepReadFiles(p) ? `<button class="btn deep-read-handoff-btn" data-paper-key="${key}">精读与复现评估</button>` : ""}`;
@@ -468,7 +469,11 @@
           onAction(btn, "click", async () => openLocalPathInSystem(btn.dataset.path, "local"));
         });
         container.querySelectorAll(".card-open-doc2md-btn").forEach((btn) => {
-          onAction(btn, "click", async () => openLocalPathInSystem(btn.dataset.path, "local"));
+          onAction(btn, "click", async () => {
+            const pth = btn.dataset.path || "";
+            if (/\.md$/i.test(pth)) await inspectRunFile("local", pth);
+            else if (pth) await revealLocalPathInSystem(pth, "local");
+          });
         });
         container.querySelectorAll(".card-to-doc2md-btn").forEach((btn) => {
           onAction(btn, "click", async () => {
@@ -502,6 +507,30 @@
                 res.lastDownload.pdfPath,
                 "打开 PDF"
               );
+            }
+          });
+        });
+        container.querySelectorAll(".pick-local-pdf-btn").forEach((btn) => {
+          onAction(btn, "click", async () => {
+            const pick = await callTool("pick_system_path", { mode: "file", filter: "pdf", title: "选择要关联的本地 PDF 文件" }, "正在打开文件选择窗口...", btn);
+            if (!pick || pick.canceled || !pick.path) return;
+            const saveDir = getChosenSaveDir();
+            const res = await callTool(
+              "resolve_oa_and_pdf",
+              {
+                action: "import_local_pdf",
+                localPdfPath: pick.path,
+                doi: btn.dataset.doi || undefined,
+                title: btn.dataset.title || undefined,
+                year: btn.dataset.year || undefined,
+                paperKey: btn.dataset.key || undefined,
+                saveDir
+              },
+              "正在核验并归档本地 PDF...",
+              btn
+            );
+            if (res?.lastDownload?.pdfPath) {
+              showBanner(`已导入并归档本地 PDF（首屏核验: ${res.lastDownload.identity_status || "已保存"}）`, "success", res.lastDownload.pdfPath, "打开 PDF");
             }
           });
         });

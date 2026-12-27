@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { ensureSaveDir } from "./config.mjs";
 import { formatZoteroBasenameJs, inspectLocalDocumentFile, sanitizeDoc2mdTitle } from "./doc2md-files.mjs";
-import { collectDoc2mdOutputStats, isDoc2mdJobActive, listRecentDoc2mdJobs, loadDoc2mdJob, resolveDoc2mdJobDir, runStandaloneDoc2mdValidators, saveDoc2mdJob, startKatexPreviewServer, stopKatexPreviewServer, withDoc2mdJobLock } from "./doc2md-jobs.mjs";
+import { cancelDoc2mdJob, collectDoc2mdOutputStats, isDoc2mdJobActive, listRecentDoc2mdJobs, loadDoc2mdJob, resolveDoc2mdJobDir, runStandaloneDoc2mdValidators, saveDoc2mdJob, startKatexPreviewServer, stopKatexPreviewServer, withDoc2mdJobLock } from "./doc2md-jobs.mjs";
 import { launchDoc2mdJob } from "./doc2md-runner.mjs";
 import { getFullPanelState } from "./panel-state.mjs";
 import { inspectPdfBufferNode, linkSavedPdf } from "./pdf-store.mjs";
@@ -50,7 +50,7 @@ async function claimBrowserPdf(input = {}) {
   const candidates = rawCandidates.slice(0, 10);
   if (candidates.length === 0) {
     throw new Error(
-      "未在系统下载目录 (Downloads) 或保存目录中发现最近 30 分钟内新下载的 PDF 文件。请先在浏览器中下载 PDF，完成后再点击「📥 认领浏览器刚下载的 PDF」。"
+      "未在系统下载目录 (Downloads) 或保存目录中发现最近 30 分钟内新下载的 PDF 文件。请先在浏览器中下载 PDF，完成后再点击「导入已下载 PDF」。"
     );
   }
 
@@ -109,11 +109,16 @@ async function claimBrowserPdf(input = {}) {
 
   if (!selected) {
     throw new Error(
-      `已扫描最近 30 分钟内的 ${candidates.length} 个候选 PDF 文件，但未找到首屏匹配目标论文 DOI/标题的 PDF（且无最近 3 分钟内唯一新下载的无冲突 PDF）。请确认已在浏览器中完成目标文献下载。`
+      `已扫描最近 30 分钟内的 ${candidates.length} 个候选 PDF 文件，但未找到首屏匹配目标论文 DOI/标题的 PDF（且无最近 3 分钟内唯一新下载的无冲突 PDF）。请确认已在浏览器中完成目标文献下载，或点击「选择本地 PDF」手动指定文件。`
     );
   }
+  return archiveVerifiedPdf(selected, input, destDir, { runPrefix: "claim-pdf", claimedFromBrowser: true });
+}
 
-  const runId = makeRunId("claim-pdf");
+async function archiveVerifiedPdf(selected, input, destDir, { runPrefix = "claim-pdf", claimedFromBrowser = true } = {}) {
+  const cleanDoi = input.doi ? String(input.doi).trim() : "";
+  const cleanTitle = input.title ? String(input.title).trim() : "";
+  const runId = makeRunId(runPrefix);
   const outDir = join(RUNS_DIR, runId);
   mkdirSync(outDir, { recursive: true });
 
@@ -134,18 +139,17 @@ async function claimBrowserPdf(input = {}) {
     savedPdfPath = uniqueDestination(destDir, desiredFilename, shortSuffix || runId);
     copyFileSync(selected.fullPath, savedPdfPath, fsConstants.COPYFILE_EXCL);
   }
-  copyFileSync(savedPdfPath, join(outDir, "paper.pdf"));
 
   const identityStatus = selected.identity?.status === "matched" ? "matched" : "needs_review";
   const acq = {
     schema_version: "1.0",
     retrieved_at: new Date().toISOString(),
     status: "file_obtained",
-    claimed_from_browser: true,
+    claimed_from_browser: claimedFromBrowser,
     claimed_source_path: selected.fullPath,
     saved_pdf_path: savedPdfPath,
     saved_dir: destDir,
-    file: "paper.pdf",
+    file: basename(savedPdfPath),
     sha256: selected.sha256,
     format_checks: selected.checks,
     identity: { ...(selected.identity || {}), status: identityStatus },
@@ -160,7 +164,7 @@ async function claimBrowserPdf(input = {}) {
 
   const panelState = await getFullPanelState();
   return {
-    text: `📥 已成功认领浏览器刚下载的 PDF 并归档至：\`${savedPdfPath}\`\n- 首屏身份核验: \`${identityStatus}\`（原文件：\`${selected.name}\`）`,
+    text: `已成功导入本地 PDF 并归档至：\`${savedPdfPath}\`\n- 首屏身份核验: \`${identityStatus}\`（原文件：\`${selected.name}\`）`,
     structured: {
       ...panelState,
       lastDownload: {
@@ -174,6 +178,48 @@ async function claimBrowserPdf(input = {}) {
       }
     }
   };
+}
+
+async function importLocalPdf(input = {}) {
+  const rawPath = String(input.localPdfPath || "").trim();
+  if (!rawPath) throw new Error("请先选择要导入的本地 PDF 文件。");
+  const fullPath = resolveWorkspacePath(rawPath);
+  assertReadablePath(fullPath);
+  if (!existsSync(fullPath)) throw new Error(`未找到本地 PDF 文件: ${fullPath}`);
+  const st = statSync(fullPath);
+  if (!st.isFile() || st.size <= 0 || st.size > 150 * 1024 * 1024) {
+    throw new Error("所选文件无效或超过 150 MiB 上限。");
+  }
+  const buf = readFileSync(fullPath);
+  const nodeChecks = inspectPdfBufferNode(buf);
+  if (!nodeChecks) {
+    throw new Error("所选文件不是有效的 PDF 文档（缺少 %PDF 文件头或 %%EOF 文件尾）。");
+  }
+  const sha256 = createHash("sha256").update(buf).digest("hex");
+  const cleanDoi = input.doi ? String(input.doi).trim() : "";
+  const cleanTitle = input.title ? String(input.title).trim() : "";
+  const pyArgs = ["--check-local", fullPath];
+  if (cleanDoi) pyArgs.push("--doi", cleanDoi);
+  if (cleanTitle) pyArgs.push("--title", cleanTitle);
+  const pyRes = await runPython(FETCH_PDF_PY, pyArgs, 25000);
+  const pyIdentity = pyRes.exitCode === 0 ? pyRes.parsed?.identity : null;
+  const identity = {
+    ...(pyIdentity || {}),
+    status: pyIdentity?.status === "matched" ? "matched" : "needs_review"
+  };
+  const destDir = ensureSaveDir(input.saveDir);
+  return archiveVerifiedPdf(
+    {
+      fullPath,
+      name: basename(fullPath),
+      sha256,
+      checks: pyRes.parsed?.format_checks || nodeChecks,
+      identity
+    },
+    input,
+    destDir,
+    { runPrefix: "import-pdf", claimedFromBrowser: false }
+  );
 }
 
 
@@ -292,7 +338,7 @@ async function startOrRunDoc2mdJob(input = {}) {
     title: displayTitle,
     status: "running",
     phase: "preflight",
-    phaseLabel: "🚀 正在预检源文件与初始化解析任务...",
+    phaseLabel: "正在预检源文件与初始化解析任务...",
     createdAt: new Date().toISOString(),
     outDir,
     siOutDir,
@@ -335,8 +381,8 @@ async function startOrRunDoc2mdJob(input = {}) {
     return {
       text:
         job.status === "completed"
-          ? `✅ 文档《${job.title}》已完成解析并存入：\`${job.outDir}\`\n- 主 Markdown: \`${job.stats?.primaryMarkdownPath || job.outDir}\`\n- 提取高清图: ${job.stats?.totalImageCount || 0} 张 · 公式: ${job.stats?.formulaCount || 0} 处 (KaTeX校验: ${job.stats?.mathPassed ? "通过" : "含告警"})`
-          : `⏳ 已启动文档解析任务 \`${jobId}\`（${job.phaseLabel}），目标目录：\`${job.outDir}\`。`,
+          ? `文档《${job.title}》已完成解析并存入：\`${job.outDir}\`\n- 主 Markdown: \`${job.stats?.primaryMarkdownPath || job.outDir}\`\n- 提取高清图: ${job.stats?.totalImageCount || 0} 张 · 公式: ${job.stats?.formulaCount || 0} 处 (KaTeX校验: ${job.stats?.mathPassed ? "通过" : "含告警"})`
+          : `已启动文档解析任务 \`${jobId}\`（${job.phaseLabel}），目标目录：\`${job.outDir}\`。`,
       structured: {
         ...panelState,
         activeDoc2mdJob: job
@@ -347,8 +393,8 @@ async function startOrRunDoc2mdJob(input = {}) {
   return {
     text:
       job.status === "ocr_completed"
-        ? `✅ 教材《${job.title}》已完成切片与云端 OCR（预生成章节表：\`${job.chaptersDraftPath}\`）。可核对章节表后执行装配。`
-        : `✅ 文档《${job.title}》已完成 Markdown 解析与 KaTeX 校验！\n- 输出目录: \`${job.outDir}\`${job.siOutDir ? `\n- 补充材料 (SI) 目录: \`${job.siOutDir}\`` : ""}\n- 主文档: \`${job.stats?.primaryMarkdownPath || job.outDir}\`\n- 提取高清图片: ${job.stats?.totalImageCount || 0} 张 · 公式: ${job.stats?.formulaCount || 0} 处 (KaTeX校验: ${job.stats?.mathPassed ? "通过" : "存在告警"})`,
+        ? `教材《${job.title}》已完成切片与云端 OCR（预生成章节表：\`${job.chaptersDraftPath}\`）。可核对章节表后执行装配。`
+        : `文档《${job.title}》已完成 Markdown 解析与 KaTeX 校验。\n- 输出目录: \`${job.outDir}\`${job.siOutDir ? `\n- 补充材料 (SI) 目录: \`${job.siOutDir}\`` : ""}\n- 主文档: \`${job.stats?.primaryMarkdownPath || job.outDir}\`\n- 提取高清图片: ${job.stats?.totalImageCount || 0} 张 · 公式: ${job.stats?.formulaCount || 0} 处 (KaTeX校验: ${job.stats?.mathPassed ? "通过" : "存在告警"})`,
     structured: {
       ...panelState,
       activeDoc2mdJob: job
@@ -381,6 +427,17 @@ async function manageDoc2mdAction(input = {}) {
       }
     };
   }
+  if (act === "cancel") {
+    if (!input.jobId) throw new Error("停止解析任务需要提供 jobId。");
+    const res = cancelDoc2mdJob(input.jobId);
+    const panelState = await getFullPanelState();
+    return {
+      text: res.canceled
+        ? `已请求停止解析任务 \`${input.jobId}\`（已保留断点，可随时点击「继续原批次」恢复）。`
+        : `任务 \`${input.jobId}\` 当前未在运行中（状态：${res.job?.status || "unknown"}）。`,
+      structured: { ...panelState, activeDoc2mdJob: res.job, canceledDoc2mdJobId: res.canceled ? input.jobId : null }
+    };
+  }
   if (act === "resume" || act === "rebuild") {
     if (!input.jobId) throw new Error(`操作 ${act} 需要提供 jobId。`);
     const cur = loadDoc2mdJob(input.jobId);
@@ -400,12 +457,12 @@ async function manageDoc2mdAction(input = {}) {
     const panelState = await getFullPanelState();
     if (input.async) {
       return {
-        text: `🔄 已启动${act === "rebuild" ? "重新装配与校验" : "断点续传"}任务 \`${cur.jobId}\`（${job.phaseLabel}）。`,
+        text: `已启动${act === "rebuild" ? "重新装配与校验" : "断点续传"}任务 \`${cur.jobId}\`（${job.phaseLabel}）。`,
         structured: { ...panelState, activeDoc2mdJob: job }
       };
     }
     return {
-      text: `✅ 任务 \`${job.jobId}\` 已完成：${job.phaseLabel}\n- 输出目录：\`${job.outDir}\``,
+      text: `任务 \`${job.jobId}\` 已完成：${job.phaseLabel}\n- 输出目录：\`${job.outDir}\``,
       structured: { ...panelState, activeDoc2mdJob: job }
     };
   }
@@ -467,7 +524,7 @@ async function manageDoc2mdAction(input = {}) {
       }
       const panelState = await getFullPanelState();
       return {
-        text: `🔍 校验完成（\`${targetOut}\`）：Markdown ${stats.markdownCount} 份 · 图片 ${stats.totalImageCount} 张 · 公式 ${stats.formulaCount} 处（结构校验: ${stats.outputValidationPassed ? "通过" : "未通过"} · KaTeX: ${stats.mathPassed ? "100% 通过" : `${stats.mathErrors} 处报错`}）`,
+        text: `校验完成（\`${targetOut}\`）：Markdown ${stats.markdownCount} 份 · 图片 ${stats.totalImageCount} 张 · 公式 ${stats.formulaCount} 处（结构校验: ${stats.outputValidationPassed ? "通过" : "未通过"} · KaTeX: ${stats.mathPassed ? "100% 通过" : `${stats.mathErrors} 处报错`}）`,
         structured: { ...panelState, activeDoc2mdJob: updatedJob, validationStats: stats }
       };
     } finally {
@@ -483,7 +540,7 @@ async function manageDoc2mdAction(input = {}) {
     const prev = await startKatexPreviewServer(targetOut, input.port || 8766, input.openInBrowser !== false);
     const panelState = await getFullPanelState();
     return {
-      text: `🌐 KaTeX 本地渲染预览服务已就绪：[${prev.url}](${prev.url})（目录：\`${prev.outDir}\`）`,
+      text: `KaTeX 本地渲染预览服务已就绪：[${prev.url}](${prev.url})（目录：\`${prev.outDir}\`）`,
       structured: { ...panelState, previewServer: prev, activeDoc2mdJob: job ? loadDoc2mdJob(job.jobId) : null }
     };
   }
@@ -494,7 +551,7 @@ async function manageDoc2mdAction(input = {}) {
     const count = stopKatexPreviewServer(targetOut);
     const panelState = await getFullPanelState();
     return {
-      text: `⏹ 已停止 ${count} 个本地 KaTeX 预览服务。`,
+      text: `已停止 ${count} 个本地 KaTeX 预览服务。`,
       structured: { ...panelState, stoppedPreviews: count }
     };
   }
@@ -512,7 +569,7 @@ async function manageDoc2mdAction(input = {}) {
     });
     const panelState = await getFullPanelState();
     return {
-      text: `🗑 已移除解析任务记录 \`${input.jobId}\`（已产出的知识库 Markdown 文件保持不变）。`,
+      text: `已移除解析任务记录 \`${input.jobId}\`（已产出的知识库 Markdown 文件保持不变）。`,
       structured: { ...panelState, deletedDoc2mdJobId: input.jobId }
     };
   }
@@ -533,11 +590,11 @@ async function manageDoc2mdAction(input = {}) {
     }
     const panelState = await getFullPanelState();
     return {
-      text: `🧹 已清空 ${count} 条历史解析任务记录（已产出的知识库 Markdown 文件保持不变）。`,
+      text: `已清空 ${count} 条历史解析任务记录（已产出的知识库 Markdown 文件保持不变）。`,
       structured: { ...panelState, clearedDoc2mdCount: count }
     };
   }
   throw new Error(`未知的 manage_doc2md 操作: ${act}`);
 }
 
-export { claimBrowserPdf, manageDoc2mdAction, startOrRunDoc2mdJob };
+export { claimBrowserPdf, importLocalPdf, manageDoc2mdAction, startOrRunDoc2mdJob };

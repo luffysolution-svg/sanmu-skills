@@ -170,3 +170,78 @@ test('Remote response envelopes preserve structured successes and report real fa
   assert.deepEqual(plugin.unwrapRemote({ ok: true, value: { accepted: true } }), { accepted: true });
   assert.throws(() => plugin.unwrapRemote({ ok: false, error: { message: 'not allowed' } }), /not allowed/);
 });
+
+test('draft insertion appends to the composer without submitting and reports blocked or unsupported hosts', async () => {
+  const drafts = [];
+  const f = fixture({
+    draft: async text => {
+      drafts.push(text);
+      return drafts.length === 1 ? 'applied' : 'blocked';
+    },
+  });
+  await f.request('ui/initialize');
+  assert.deepEqual(f.posted.at(-1).message.result.hostCapabilities.draft, {});
+  await f.request('ui/insert-draft', { text: '请帮我分析这篇论文：MXenes' });
+  assert.deepEqual(drafts, ['请帮我分析这篇论文：MXenes']);
+  assert.deepEqual(f.posted.at(-1).message.result, { status: 'applied' });
+  assert.equal(f.prompts.length, 0);
+  await f.request('ui/insert-draft', { text: '第二条草稿' });
+  assert.deepEqual(f.posted.at(-1).message.result, { status: 'blocked' });
+  await f.request('ui/insert-draft', { text: '   ' });
+  assert.match(f.posted.at(-1).message.error.message, /empty/);
+  f.bridge.dispose();
+
+  const legacy = fixture();
+  await legacy.request('ui/initialize');
+  assert.equal(legacy.posted.at(-1).message.result.hostCapabilities.draft, undefined);
+  await legacy.request('ui/insert-draft', { text: 'fallback' });
+  assert.deepEqual(legacy.posted.at(-1).message.result, { status: 'unsupported' });
+  legacy.bridge.dispose();
+});
+
+test('dsh-client injects a single deduplicated style element into document.head when DOM is present', async () => {
+  const appended = [];
+  let loadedFactory;
+  const fakeDoc = {
+    body: {},
+    head: { appendChild(el) { appended.push(el); } },
+    getElementById(id) { return appended.find(el => el.id === id) || null; },
+    createElement(tag) { return { tagName: tag.toUpperCase(), id: '', textContent: '' }; },
+  };
+  vm.runInNewContext(await readFile(resolve(root, 'scripts/dsh-client.js'), 'utf8'), {
+    window: { __ModuleLoader__: { load(definition) { loadedFactory = definition.factory; } } },
+    AbortController, URL, document: fakeDoc,
+    getComputedStyle: () => ({ getPropertyValue: () => '', fontFamily: 'system-ui' }),
+  });
+  const elements = [];
+  const fakeReact = {
+    Fragment: Symbol('Fragment'),
+    createElement(type, props, ...children) {
+      const node = { type, props, children };
+      elements.push(node);
+      return node;
+    },
+    useState: init => [typeof init === 'function' ? init() : init, () => {}],
+    useEffect: () => {},
+    useRef: value => ({ current: value }),
+    useCallback: fn => fn,
+  };
+  let renderedAction;
+  const mod = loadedFactory(() => fakeReact);
+  mod.apply({
+    effect: fn => fn(),
+    locale: { register: () => {}, bind: () => key => key },
+    sidebarRightTabs: { register: () => {} },
+    sidebarRight: { openTab: () => {} },
+    slots: {
+      inject: (_name, fn) => fn(),
+      register(meta, fn) { if (meta.name === 'conversation.session.header.actions') renderedAction = fn; },
+    },
+  });
+  assert.ok(renderedAction);
+  renderedAction({ t: key => key });
+  renderedAction({ t: key => key });
+  assert.equal(appended.length, 1);
+  assert.equal(appended[0].id, 'sanmu-harness-style');
+  assert.equal(elements.some(el => el.type === 'style'), false);
+});

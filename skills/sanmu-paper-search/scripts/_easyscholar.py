@@ -109,9 +109,10 @@ def _cache_file_path(env):
     explicit = (env or {}).get("EASYSCHOLAR_CACHE_PATH", "").strip()
     if explicit:
         return Path(explicit)
-    plugin_data = (env or {}).get("ZCODE_PLUGIN_DATA", "").strip()
-    if plugin_data:
-        return Path(plugin_data) / "easyscholar-cache.json"
+    for var_name in ("SANMU_PLUGIN_DATA", "DSH_PLUGIN_DATA", "ZCODE_PLUGIN_DATA"):
+        plugin_data = (env or {}).get(var_name, "").strip()
+        if plugin_data:
+            return Path(plugin_data) / "easyscholar-cache.json"
     return Path(tempfile.gettempdir()) / "sanmu-paper-search-easyscholar-cache.json"
 
 
@@ -316,54 +317,71 @@ def request_publication_rank(client, secret_key, pub_name):
         "User-Agent": "sanmu-paper-search/1.7 (easyScholar; Python stdlib)",
         "Accept": "application/json",
     }
-    client.wait("easyscholar", clean_key, interval=0.52, max_wait=10.0)
-    status = None
-    body_text = ""
-    try:
-        with client.opener(Request(url, headers=headers, method="GET"), timeout=20) as resp:
-            status = resp.status
-            body_text = resp.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
-    except HTTPError as exc:
-        status = exc.code
-        body_text = exc.read(512 * 1024).decode("utf-8", errors="replace")
-    except (URLError, OSError, TimeoutError) as exc:
-        detail = client.redactor.text(str(exc))
-        client.raw.append({
-            "provider": "easyscholar",
-            "url": client.redactor.text(url),
-            "status": None,
-            "error": detail,
-            "retrieved_at": now(),
-        })
-        raise SourceError("easyScholar network error: " + detail) from exc
+    waited = 0.0
+    for attempt in range(3):
+        waited += client.wait("easyscholar", clean_key, interval=0.06, max_wait=max(0.0, 10.0 - waited))
+        status, resp_headers, body_text = None, {}, ""
+        try:
+            with client.open_request(Request(url, headers=headers, method="GET"), timeout=15) as resp:
+                status = resp.status
+                resp_headers = dict(resp.headers)
+                body_text = resp.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
+        except HTTPError as exc:
+            status = exc.code
+            resp_headers = dict(exc.headers or {})
+            body_text = exc.read(512 * 1024).decode("utf-8", errors="replace")
+        except (URLError, OSError, TimeoutError) as exc:
+            detail = client.redactor.text(str(exc))
+            client.append_raw({
+                "provider": "easyscholar",
+                "url": client.redactor.text(url),
+                "status": None,
+                "error": detail,
+                "retrieved_at": now(),
+            })
+            raise SourceError("easyScholar network error: " + detail) from exc
 
-    try:
-        parsed = json.loads(body_text)
-        json.dumps(parsed, allow_nan=False)
-    except (ValueError, TypeError) as exc:
-        client.raw.append({
+        try:
+            parsed = json.loads(body_text)
+            json.dumps(parsed, allow_nan=False)
+        except (ValueError, TypeError) as exc:
+            client.append_raw({
+                "provider": "easyscholar",
+                "url": client.redactor.text(url),
+                "status": status,
+                "body": {"unparsed_body": body_text[:500]},
+                "retrieved_at": now(),
+            })
+            raise SourceError("Invalid JSON from easyScholar", status) from exc
+
+        client.append_raw(client.redactor.clean({
             "provider": "easyscholar",
-            "url": client.redactor.text(url),
+            "url": url,
             "status": status,
-            "body": {"unparsed_body": body_text[:500]},
+            "body": parsed,
             "retrieved_at": now(),
-        })
-        raise SourceError("Invalid JSON from easyScholar", status) from exc
-
-    client.raw.append(client.redactor.clean({
-        "provider": "easyscholar",
-        "url": url,
-        "status": status,
-        "body": parsed,
-        "retrieved_at": now(),
-    }))
-    if status is None or not (200 <= status < 300):
-        raise SourceError(f"easyScholar HTTP {status}", status)
-    code = parsed.get("code")
-    if code is not None and code != 200:
-        msg = str(parsed.get("msg") or f"code {code}")
-        raise SourceError(f"easyScholar error: {msg}", status)
-    return parsed.get("data") or {}
+        }))
+        if status in (429, 502, 503, 504) and attempt < 2:
+            delay = max(client.retry_after(resp_headers), 0.6 * (attempt + 1)) if status == 429 else 0.5 * (attempt + 1)
+            if status == 429:
+                client.cooldown("easyscholar", clean_key, delay)
+            if delay <= 10.0 - waited:
+                if status != 429:
+                    client.sleep(delay)
+                    waited += delay
+                continue
+        if status is None or not (200 <= status < 300):
+            raise SourceError(f"easyScholar HTTP {status}", status)
+        code = parsed.get("code")
+        if code is not None and code != 200:
+            msg = str(parsed.get("msg") or f"code {code}")
+            if "频繁" in msg or "limit" in msg.lower() or code == 429:
+                if attempt < 2 and 1.0 <= 10.0 - waited:
+                    client.cooldown("easyscholar", clean_key, 1.0)
+                    continue
+            raise SourceError(f"easyScholar error: {msg}", status)
+        return parsed.get("data") or {}
+    raise SourceError("easyScholar retry budget exhausted", 429)
 
 
 def lookup_venue_rank(client, venue_name, cache=None, use_cache=True):
@@ -423,6 +441,9 @@ def enrich_papers_with_ranks(client, papers, max_lookups=15, use_cache=True, cac
     cache_dirty = False
     enriched_count = 0
 
+    pending_by_key = {}
+    pending_order = []
+
     for p in papers:
         if not isinstance(p, dict):
             continue
@@ -467,27 +488,71 @@ def enrich_papers_with_ranks(client, papers, max_lookups=15, use_cache=True, cac
         if hit_cached:
             continue
 
-        if not secret_key or lookups_done >= max_lookups:
+        if not secret_key:
             diagnostics["truncated"] = True
             continue
-        try:
-            rank_obj = None
+
+        if norm_key in pending_by_key:
+            pending_by_key[norm_key]["papers"].append(p)
             for vc in venue_candidates:
-                if lookups_done >= max_lookups:
-                    break
-                lookups_done += 1
-                rank_obj = lookup_venue_rank(client, vc, cache=cache, use_cache=use_cache)
+                if vc not in pending_by_key[norm_key]["candidates"]:
+                    pending_by_key[norm_key]["candidates"].append(vc)
+        elif lookups_done < max_lookups:
+            lookups_done += 1
+            pending_by_key[norm_key] = {
+                "norm_key": norm_key,
+                "venue_str": venue_str,
+                "candidates": list(venue_candidates),
+                "papers": [p],
+            }
+            pending_order.append(norm_key)
+        else:
+            diagnostics["truncated"] = True
+
+    if pending_order:
+        import threading
+        cache_lock = threading.Lock()
+
+        def resolve_group(group):
+            local_cache = {}
+            rank_obj = None
+            err_msg = None
+            try:
+                for vc in group["candidates"]:
+                    rank_obj = lookup_venue_rank(client, vc, cache=local_cache, use_cache=use_cache)
+                    if rank_obj:
+                        local_cache[group["norm_key"]] = {"rank": rank_obj, "updated_at": now()}
+                        break
+            except SourceError as exc:
+                err_msg = f"{group['venue_str']}: {exc}"
+            with cache_lock:
+                cache.update(local_cache)
+            return rank_obj, err_msg, bool(local_cache)
+
+        results_map = {}
+        if len(pending_order) > 1 and bool(getattr(client, "allow_parallel", False)):
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=min(len(pending_order), 6)) as pool:
+                futures = {k: pool.submit(resolve_group, pending_by_key[k]) for k in pending_order}
+                for k in pending_order:
+                    results_map[k] = futures[k].result()
+        else:
+            for k in pending_order:
+                results_map[k] = resolve_group(pending_by_key[k])
+
+        for k in pending_order:
+            group = pending_by_key[k]
+            rank_obj, err_msg, dirty = results_map[k]
+            if dirty:
                 cache_dirty = True
-                if rank_obj:
-                    cache[norm_key] = {"rank": rank_obj, "updated_at": now()}
-                    break
-            diagnostics["completed"] += 1
+            if err_msg:
+                diagnostics["errors"].append(err_msg)
+                continue
+            diagnostics["completed"] += len(group["papers"])
             if rank_obj:
-                p["venue_rank"] = rank_obj
-                enriched_count += 1
-        except SourceError as exc:
-            diagnostics["errors"].append(f"{venue_str}: {exc}")
-            continue
+                for p in group["papers"]:
+                    p["venue_rank"] = rank_obj
+                    enriched_count += 1
 
     if owns_cache and cache_dirty and use_cache:
         save_rank_cache(client.env, cache)
@@ -509,16 +574,41 @@ def execute(args, client):
     out = prepare_out(args.out)
     raw_start = len(client.raw)
     cache = load_rank_cache(client.env)
+    use_cache = not getattr(args, "no_cache", False)
     results = []
     errors = []
 
-    for v in venues:
-        try:
-            rank = lookup_venue_rank(client, v, cache=cache, use_cache=not getattr(args, "no_cache", False))
-            results.append({"venue": v, "found": rank is not None, "venue_rank": rank})
-        except SourceError as exc:
-            errors.append(f"{v}: {exc}")
-            results.append({"venue": v, "found": False, "error": str(exc)})
+    if len(venues) > 1 and bool(getattr(client, "allow_parallel", False)):
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+        cache_lock = threading.Lock()
+
+        def lookup_one(v):
+            with cache_lock:
+                snap = dict(cache)
+            try:
+                rank = lookup_venue_rank(client, v, cache=snap, use_cache=use_cache)
+                with cache_lock:
+                    cache.update(snap)
+                return {"venue": v, "found": rank is not None, "venue_rank": rank}, None
+            except SourceError as exc:
+                return {"venue": v, "found": False, "error": str(exc)}, f"{v}: {exc}"
+
+        with ThreadPoolExecutor(max_workers=min(len(venues), 6)) as pool:
+            futures = [pool.submit(lookup_one, v) for v in venues]
+            for fut in futures:
+                row, err = fut.result()
+                results.append(row)
+                if err:
+                    errors.append(err)
+    else:
+        for v in venues:
+            try:
+                rank = lookup_venue_rank(client, v, cache=cache, use_cache=use_cache)
+                results.append({"venue": v, "found": rank is not None, "venue_rank": rank})
+            except SourceError as exc:
+                errors.append(f"{v}: {exc}")
+                results.append({"venue": v, "found": False, "error": str(exc)})
 
     diagnostics = {}
     if papers:

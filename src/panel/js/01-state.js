@@ -4,6 +4,7 @@
       let rpcId = 1;
       const pendingRpc = new Map();
       let hostInitialized = false;
+      let hostCapabilities = {};
       let initPromise = null;
       let bannerOpenPath = null;
       let bannerUndoZotero = null;
@@ -129,7 +130,7 @@
 
       function getChosenSaveDir() {
         const val = document.getElementById("globalSaveDirInput")?.value?.trim();
-        return val || state.panelData?.settings?.exportSubdir || "00-收件箱-待整理/文献检索";
+        return val || state.panelData?.settings?.exportSubdir || DEFAULT_SETTINGS.exportSubdir;
       }
 
       function getChosenZoteroCol() {

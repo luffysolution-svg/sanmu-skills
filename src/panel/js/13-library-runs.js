@@ -64,6 +64,18 @@
         });
 
         const visible = tags.get(state.basketTagFilter);
+        const tagScopeWrap = document.getElementById("basketTagScopeWrap");
+        const tagScopeLabel = document.getElementById("basketTagScopeLabel");
+        if (tagScopeWrap && tagScopeLabel) {
+          const hasTag = Boolean(state.basketTagFilter);
+          tagScopeWrap.classList.toggle("hidden", !hasTag);
+          if (hasTag) {
+            tagScopeLabel.textContent = `仅针对当前课题「${state.basketTagFilter}」（${visible.length} 篇）`;
+          } else {
+            const chk = document.getElementById("chkBasketActiveTagOnly");
+            if (chk) chk.checked = false;
+          }
+        }
         captureDraftAndFocusState();
         isRebuildingPaperList = true;
         try {
@@ -74,6 +86,17 @@
         }
         restoreDraftFocusState();
         updateCitationPreview();
+      }
+
+      function getEffectiveBasketScope() {
+        const basket = state.panelData?.basket || [];
+        const activeTag = state.basketTagFilter || "";
+        const tagOnly = Boolean(activeTag && document.getElementById("chkBasketActiveTagOnly")?.checked);
+        if (!tagOnly) return { papers: basket, tag: "" };
+        const filtered = basket.filter((p) =>
+          (p.user_tags || []).some((t) => String(t || "").trim() === activeTag)
+        );
+        return { papers: filtered, tag: activeTag };
       }
 
       function updateCitationPreview() {

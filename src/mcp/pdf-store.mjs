@@ -23,12 +23,12 @@ function scanSaveDirPdfIndex(saveDir = getEffectiveConfig().settings.resolvedExp
   } catch {
     // Ignore scan errors on inaccessible directories
   }
-  return { byExactStem, entries };
+  return { byExactStem, entries, syncVerifyBudget: 3 };
 }
 
 const localPdfFirstPageTextCache = new Map();
 
-function extractPdfFirstPageTextSync(pdfPath) {
+function extractPdfFirstPageTextSync(pdfPath, pdfIndex = null) {
   if (!pdfPath || !existsSync(pdfPath)) return "";
   const resolved = resolve(pdfPath);
   const sig = `${resolved}|${fileStatSignature(resolved)}`;
@@ -45,6 +45,12 @@ function extractPdfFirstPageTextSync(pdfPath) {
     localPdfFirstPageTextCache.set(sig, "");
     return "";
   }
+  if (pdfIndex && typeof pdfIndex.syncVerifyBudget === "number") {
+    if (pdfIndex.syncVerifyBudget <= 0) {
+      return buf.subarray(0, Math.min(buf.length, 65536)).toString("latin1");
+    }
+    pdfIndex.syncVerifyBudget -= 1;
+  }
   let text = "";
   const pyRt = resolvePythonRuntime();
   if (pyRt.supported) {
@@ -57,7 +63,7 @@ function extractPdfFirstPageTextSync(pdfPath) {
           "import fitz, sys\nwith fitz.open(sys.argv[1]) as doc:\n    print(doc[0].get_text() if len(doc) else '')",
           resolved
         ],
-        { encoding: "utf8", timeout: 8000, windowsHide: true }
+        { encoding: "utf8", timeout: 3000, windowsHide: true }
       );
       if (res.status === 0 && typeof res.stdout === "string") {
         text = res.stdout;
@@ -68,7 +74,7 @@ function extractPdfFirstPageTextSync(pdfPath) {
   return text;
 }
 
-function verifyLocalPdfIdentitySync(pdfPath, paper) {
+function verifyLocalPdfIdentitySync(pdfPath, paper, pdfIndex = null) {
   if (!pdfPath || !paper || !existsSync(pdfPath)) {
     return { status: "needs_review", matched: false };
   }
@@ -78,7 +84,7 @@ function verifyLocalPdfIdentitySync(pdfPath, paper) {
   if (!targetDoi && !targetTitle) {
     return { status: "not_checked", matched: false };
   }
-  const rawText = extractPdfFirstPageTextSync(pdfPath);
+  const rawText = extractPdfFirstPageTextSync(pdfPath, pdfIndex);
   if (!rawText || !rawText.trim()) {
     return { status: "needs_review", matched: false };
   }
@@ -179,7 +185,7 @@ function resolveVerifiedLocalPdfForPaper(paper, state, pdfIndex = null, ownersBy
     return { localPdf: null, candidatePdf: null };
   }
   // 2. Filename match or unrecorded path is only a candidate; require first-page identity verification before auto-associating
-  const check = verifyLocalPdfIdentitySync(candidate, paper);
+  const check = verifyLocalPdfIdentitySync(candidate, paper, pdfIndex);
   if (check.matched) {
     return { localPdf: candidate, candidatePdf: candidate };
   }

@@ -50,19 +50,21 @@ def request_ai4scholar(client, method, path, *, params=None, payload=None, timeo
         "Authorization": f"Bearer {api_key}",
         "Accept": "text/event-stream" if sse else "application/json",
     }
+    if sse:
+        headers["Accept-Encoding"] = "identity"
     body_bytes = None
     if payload is not None:
         headers["Content-Type"] = "application/json"
         body_bytes = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
 
     attempts = 1 if sse or path.startswith("/api/proxy/nano/") else MAX_ATTEMPTS
-    budget = RequestBudget(client, "ai4scholar", api_key, 0.22, attempts=attempts)
+    budget = RequestBudget(client, "ai4scholar", api_key, 0.05, attempts=attempts)
     for attempt in range(budget.attempts):
         budget.wait()
         status, resp_headers, raw_text = None, {}, ""
         try:
             req = Request(url, data=body_bytes, headers=headers, method=method)
-            with client.opener(req, timeout=timeout) as resp:
+            with client.open_request(req, timeout=timeout) as resp:
                 status = resp.status
                 resp_headers = dict(resp.headers)
                 raw_bytes = resp.read(32 * 1024 * 1024 + 1)

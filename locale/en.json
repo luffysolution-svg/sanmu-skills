@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Sanmu Paper Search",
-    "description": "Search papers, explore citations, organize Zotero collections and convert academic documents in the native Harness sidebar. Includes all three Sanmu skills and the shared research tools."
+    "description": "Search papers, explore citations, organize Zotero collections and convert academic documents in the native Harness sidebar. Includes all three Sanmu skills and the shared research tools.",
+    "detail": "Multi-source literature search across OpenAlex, Semantic Scholar, Crossref, Europe PMC, SciVerse, AI4Scholar, Exa, Serper, and easyScholar journal rankings. Features offline Markdown preview (tables, inline figures, LaTeX and chemistry formulas), citation graph and timeline, local Zotero sync, non-destructive composer draft handoff, sanmu-doc2md PDF/PPTX/textbook conversion, and sanmu-paper-reader evidence-grounded reading."
   }
 }

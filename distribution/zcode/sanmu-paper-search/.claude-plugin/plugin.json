@@ -1,6 +1,6 @@
 {
   "name": "sanmu-paper-search",
-  "version": "1.11.1",
+  "version": "1.12.0",
   "description": "在对话侧栏与 Agent 中使用三木文献检索与文档解析：支持 OpenAlex、Semantic Scholar、Crossref、Europe PMC、SciVerse (全文语义RAG/原文切片与配图/Paper Schema)、AI4Scholar (S2/Google Scholar/Patents/PubMed/科研绘图/自动引文)、Serper、Exa AI、easyScholar 期刊分区/IF 标注、OA PDF / SI 下载、本机 Zotero 双向联动，以及 sanmu-doc2md 学术文档转 Obsidian Markdown 知识库（论文+SI双链、课件与教材解析）。",
   "author": {
     "name": "Sanmu (Wu Sen)"
@@ -45,7 +45,7 @@
       "type": "string",
       "default": "",
       "title": "MinerU API Token (文档解析 PDF/PPTX/教材转 Markdown)",
-      "description": "可选。用于「📝 文档解析」执行云端高精度公式/表格/双栏 OCR（sanmu-doc2md），获取地址：https://mineru.net/apiManage/token"
+      "description": "可选。用于「文档解析」执行云端高精度公式/表格/双栏 OCR（sanmu-doc2md），获取地址：https://mineru.net/apiManage/token"
     },
     "sciverseApiKey": {
       "type": "string",
@@ -97,15 +97,15 @@
     },
     "exportSubdir": {
       "type": "string",
-      "default": "00-收件箱-待整理/文献检索",
+      "default": "sanmu-library/papers",
       "title": "PDF/SI 默认下载目录",
       "description": "在侧栏下载免费 OA PDF 或 Europe PMC 补充材料 (SI) 包时，文件默认保存到当前工作区下的该相对路径（或本地绝对路径）。"
     },
     "doc2mdSubdir": {
       "type": "string",
-      "default": "00-收件箱-待整理/文献解析",
+      "default": "sanmu-library/notes",
       "title": "文档解析 Markdown 默认存放目录",
-      "description": "在侧栏执行「📝 文档解析」（论文+SI、课件、教材转 Markdown 知识库）时，默认输出保存到当前工作区下的该相对路径（或本地绝对路径）。"
+      "description": "在侧栏执行「文档解析」（论文+SI、课件、教材转 Markdown 知识库）时，默认输出保存到当前工作区下的该相对路径（或本地绝对路径）。"
     }
   },
   "ui": {

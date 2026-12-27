@@ -186,7 +186,7 @@ def post(client, mode, payload):
              "request": payload, "status": None, "retrieved_at": now()}
     try:
         try:
-            with client.opener(request, timeout=25) as response:
+            with client.open_request(request, timeout=25) as response:
                 audit["status"] = response.status
                 audit["response_headers"] = dict(response.headers)
                 content = response.read(MAX_RESPONSE + 1)

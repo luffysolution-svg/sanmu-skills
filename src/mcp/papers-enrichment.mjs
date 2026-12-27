@@ -320,36 +320,39 @@ async function enrichPaperAbstractAndMetadata(paper) {
   const tempOut = join(RUNS_DIR, `.enrich-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
   let bestPaper = null;
 
+  const mergePaper = (base, candidate) => {
+    if (!candidate) return base;
+    if (!base) return candidate;
+    return {
+      ...base,
+      abstract: base.abstract || candidate.abstract || null,
+      tldr: base.tldr || candidate.tldr || null,
+      sciverse_doc_id: base.sciverse_doc_id || candidate.sciverse_doc_id || null,
+      sciverse_unique_id: base.sciverse_unique_id || candidate.sciverse_unique_id || null,
+      fwci: base.fwci ?? candidate.fwci ?? null,
+      oa_locations: [...(base.oa_locations || []), ...(candidate.oa_locations || [])],
+      identifiers: { ...(base.identifiers || {}), ...(candidate.identifiers || {}) }
+    };
+  };
+
   try {
     if (seedId) {
       const allSrcs = pickCompatibleSources(seedId, true);
-      const fastSrcs = allSrcs.filter((s) => s !== "semantic-scholar");
-      if (fastSrcs.length > 0) {
-        await runPython(PAPER_SEARCH_PY, ["lookup", seedId, "--sources", fastSrcs.join(","), "--out", tempOut], 35000);
+      if (allSrcs.length > 0) {
+        await runPython(PAPER_SEARCH_PY, ["lookup", seedId, "--sources", allSrcs.join(","), "--out", tempOut], 35000);
         const found = readJsonSafe(join(tempOut, "papers.json"), []);
-        if (Array.isArray(found)) bestPaper = found.find((candidate) => samePaperIdentity(paper, candidate)) || null;
-        rmSync(tempOut, { recursive: true, force: true });
-      }
-      if ((!bestPaper || !bestPaper.abstract) && allSrcs.includes("semantic-scholar")) {
-        await runPython(PAPER_SEARCH_PY, ["lookup", seedId, "--sources", "semantic-scholar", "--out", tempOut], 35000);
-        const s2Found = readJsonSafe(join(tempOut, "papers.json"), []).filter((candidate) => samePaperIdentity(paper, candidate));
-        if (Array.isArray(s2Found) && s2Found[0]) {
-          bestPaper = bestPaper
-            ? {
-                ...bestPaper,
-                abstract: bestPaper.abstract || s2Found[0].abstract || null,
-                tldr: bestPaper.tldr || s2Found[0].tldr || null,
-                oa_locations: [...(bestPaper.oa_locations || []), ...(s2Found[0].oa_locations || [])],
-                identifiers: { ...(bestPaper.identifiers || {}), ...(s2Found[0].identifiers || {}) }
-              }
-            : s2Found[0];
+        if (Array.isArray(found)) {
+          for (const candidate of found) {
+            if (samePaperIdentity(paper, candidate)) bestPaper = mergePaper(bestPaper, candidate);
+          }
         }
         rmSync(tempOut, { recursive: true, force: true });
       }
     }
 
-    // If still no abstract, try Europe PMC by DOI/ID or title
+    // If still no abstract, query Europe PMC and SciVerse (if configured) in parallel.
     if ((!bestPaper || !bestPaper.abstract) && (seedId || titleQuery)) {
+      const parallelTasks = [];
       const epmcOut = `${tempOut}-epmc`;
       const epmcArgs = ["epmc", "--limit", "3", "--out", epmcOut];
       if (seedId && /^(10\.\d{4,9}\/|pmid:|pmcid:|PMC\d+)/i.test(seedId)) {
@@ -357,52 +360,39 @@ async function enrichPaperAbstractAndMetadata(paper) {
       } else if (titleQuery) {
         epmcArgs.push(titleQuery);
       }
-      await runPython(PAPER_SEARCH_PY, epmcArgs, 35000);
-      const epmcFound = readJsonSafe(join(epmcOut, "papers.json"), []);
-      if (Array.isArray(epmcFound) && epmcFound.length > 0) {
-        const match = epmcFound.find((candidate) => samePaperIdentity(paper, candidate));
-        if (match) {
-          bestPaper = bestPaper
-            ? {
-                ...bestPaper,
-                abstract: bestPaper.abstract || match.abstract || null,
-                oa_locations: [...(bestPaper.oa_locations || []), ...(match.oa_locations || [])],
-                identifiers: { ...(bestPaper.identifiers || {}), ...(match.identifiers || {}) }
-              }
-            : match;
-        }
-      }
-      rmSync(epmcOut, { recursive: true, force: true });
-    }
+      parallelTasks.push(
+        runPython(PAPER_SEARCH_PY, epmcArgs, 35000)
+          .then(() => {
+            const epmcFound = readJsonSafe(join(epmcOut, "papers.json"), []);
+            return Array.isArray(epmcFound) ? epmcFound.find((candidate) => samePaperIdentity(paper, candidate)) || null : null;
+          })
+          .catch(() => null)
+          .finally(() => rmSync(epmcOut, { recursive: true, force: true }))
+      );
 
-    // If still no abstract and SciVerse is configured, try SciVerse meta-search by DOI or title
-    if ((!bestPaper || !bestPaper.abstract) && getEffectiveConfig().status.sciverse_api_key?.configured && (seedId || titleQuery)) {
-      const svOut = `${tempOut}-sciverse`;
-      const svArgs = ["sciverse", "--mode", "meta-search", "--limit", "3", "--out", svOut];
-      if (seedId && /^10\.\d{4,9}\//i.test(seedId)) {
-        svArgs.push("--id", seedId);
-      } else if (titleQuery) {
-        svArgs.push(titleQuery);
-      }
-      await runPython(PAPER_SEARCH_PY, svArgs, 35000);
-      const svFound = readJsonSafe(join(svOut, "papers.json"), []);
-      if (Array.isArray(svFound) && svFound.length > 0) {
-        const match = svFound.find((candidate) => samePaperIdentity(paper, candidate));
-        if (match) {
-          bestPaper = bestPaper
-            ? {
-                ...bestPaper,
-                abstract: bestPaper.abstract || match.abstract || null,
-                sciverse_doc_id: bestPaper.sciverse_doc_id || match.sciverse_doc_id || null,
-                sciverse_unique_id: bestPaper.sciverse_unique_id || match.sciverse_unique_id || null,
-                fwci: bestPaper.fwci ?? match.fwci ?? null,
-                oa_locations: [...(bestPaper.oa_locations || []), ...(match.oa_locations || [])],
-                identifiers: { ...(bestPaper.identifiers || {}), ...(match.identifiers || {}) }
-              }
-            : match;
+      if (getEffectiveConfig().status.sciverse_api_key?.configured) {
+        const svOut = `${tempOut}-sciverse`;
+        const svArgs = ["sciverse", "--mode", "meta-search", "--limit", "3", "--out", svOut];
+        if (seedId && /^10\.\d{4,9}\//i.test(seedId)) {
+          svArgs.push("--id", seedId);
+        } else if (titleQuery) {
+          svArgs.push(titleQuery);
         }
+        parallelTasks.push(
+          runPython(PAPER_SEARCH_PY, svArgs, 35000)
+            .then(() => {
+              const svFound = readJsonSafe(join(svOut, "papers.json"), []);
+              return Array.isArray(svFound) ? svFound.find((candidate) => samePaperIdentity(paper, candidate)) || null : null;
+            })
+            .catch(() => null)
+            .finally(() => rmSync(svOut, { recursive: true, force: true }))
+        );
       }
-      rmSync(svOut, { recursive: true, force: true });
+
+      const parallelMatches = await Promise.all(parallelTasks);
+      for (const match of parallelMatches) {
+        if (match) bestPaper = mergePaper(bestPaper, match);
+      }
     }
 
     // If still no abstract and we only had a title (e.g. Google Scholar item without DOI), search OpenAlex + S2

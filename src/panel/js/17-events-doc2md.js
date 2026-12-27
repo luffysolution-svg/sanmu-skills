@@ -19,7 +19,9 @@
         chip.addEventListener("click", () => {
           const inp = document.getElementById("doc2mdSaveDirInput");
           if (inp && chip.dataset.dir) {
-            inp.value = chip.dataset.dir;
+            inp.value = chip.dataset.dir === "__default__"
+              ? (state.panelData?.settings?.doc2mdSubdir || DEFAULT_SETTINGS.doc2mdSubdir)
+              : chip.dataset.dir;
             updateDoc2mdOutputPreview();
           }
         });
@@ -182,13 +184,60 @@
       });
       bindEnterKey(document.getElementById("doc2mdZoteroQueryInput"), btnLoadZoteroPdfs);
 
+      onAction(document.getElementById("btnPickDoc2mdBatchFiles"), "click", async (e) => {
+        const pick = await callTool(
+          "pick_system_path",
+          { mode: "files", filter: "pdf", title: "多选待批量解析的论文 PDF 文件" },
+          "正在打开多文件选择窗口...",
+          e.currentTarget
+        );
+        const paths = Array.isArray(pick?.paths) && pick.paths.length ? pick.paths : pick?.path ? [pick.path] : [];
+        if (!paths.length || pick?.canceled) return;
+        const ocrEngine = document.getElementById("doc2mdEngineSelect")?.value || "mineru";
+        const effectiveEngine = ocrEngine === "existing_raw" ? "local_fast" : ocrEngine;
+        const saveDir = getChosenDoc2mdSaveDir();
+        const language = document.getElementById("doc2mdLangSelect")?.value || "en";
+        let queued = 0;
+        for (let i = 0; i < paths.length; i++) {
+          await callTool(
+            "run_doc2md",
+            {
+              mode: "research",
+              ocrEngine: effectiveEngine,
+              pdfPath: paths[i],
+              autoDetectSi: document.getElementById("chkDoc2mdAutoSi")?.checked !== false,
+              language,
+              autoRepairs: Boolean(document.getElementById("chkDoc2mdAutoRepairs")?.checked),
+              keepTableImages: Boolean(document.getElementById("chkDoc2mdKeepTableImgs")?.checked),
+              agentIndex: Boolean(document.getElementById("chkDoc2mdAgentIndex")?.checked),
+              saveDir,
+              async: true
+            },
+            `正在批量提交文档解析 (${i + 1}/${paths.length})...`,
+            e.currentTarget
+          );
+          queued++;
+        }
+        showBanner(`已批量提交 ${queued} 份 PDF 加入解析队列。`, "success");
+      });
+
       onAction(document.getElementById("btnDoc2mdDoctor"), "click", async (e) => {
         const res = await callTool("manage_doc2md", { action: "doctor" }, "正在检查文档解析环境...", e.currentTarget);
         if (res?.doc2mdDoctor) {
+          const checks = Array.isArray(res.doc2mdDoctor.checks) ? res.doc2mdDoctor.checks : [];
+          const rows = checks.map((c) => [c.name || "检查项", c.status === "ok" || c.status === "pass", c.detail || c.status || ""]);
+          const needsSetup = rows.some(([, ok]) => !ok);
           openDetailView(
             "解析环境自检",
-            "sanmu-doc2md 依赖与 KaTeX / MinerU 状态自检",
-            `<div class="section-box"><pre class="pre-viewer">${esc(JSON.stringify(res.doc2mdDoctor, null, 2))}</pre></div>`
+            "文档解析依赖与 KaTeX / MinerU 状态自检",
+            `<div class="section-box">${renderDoctorChecklistHtml(rows, res.doc2mdDoctor, needsSetup)}</div>`,
+            (container) => {
+              onAction(container.querySelector("#btnSetupDocRuntime"), "click", async (ev) => {
+                const setupRes = await callTool("doctor_status", { runSetup: true }, "正在自动准备本地文档解析运行环境...", ev.currentTarget);
+                const sr = setupRes?.doctorReport?.setupResult;
+                showBanner(sr?.detail || "环境准备完成", sr?.ok ? "success" : "warn");
+              });
+            }
           );
         }
       });

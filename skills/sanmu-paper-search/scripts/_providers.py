@@ -12,6 +12,7 @@ import os
 import math
 import random
 import re
+import threading
 import time
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
@@ -19,7 +20,7 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from _core import InputError, Redactor, deduplicate, doi, ids, location, now, record
-from _rate_limit import RateLimiter, RateLimitError
+from _rate_limit import DEFAULT_HTTP_POOL, RateLimiter, RateLimitError
 
 BASE = {"openalex": "https://api.openalex.org", "semantic-scholar": "https://api.semanticscholar.org/graph/v1",
         "crossref": "https://api.crossref.org", "unpaywall": "https://api.unpaywall.org/v2",
@@ -111,15 +112,26 @@ class RequestBudget:
 
 
 class Client:
-    def __init__(self, env=None, opener=None, sleep=None, clock=None, *, rate_limiter=None, shared_rate_limit=None):
+    def __init__(self, env=None, opener=None, sleep=None, clock=None, *, rate_limiter=None, shared_rate_limit=None, allow_parallel=None):
         self.env = os.environ if env is None else env
         self.redactor = Redactor(self.env)
         self.opener = opener or urlopen
+        self.allow_parallel = (opener is None) if allow_parallel is None else bool(allow_parallel)
         self.sleep = sleep or time.sleep
         self.clock = clock or time.monotonic
         shared = (opener is None and sleep is None and clock is None) if shared_rate_limit is None else shared_rate_limit
         self.rate_limiter = rate_limiter or RateLimiter(shared=shared, clock=clock, sleep=self.sleep)
         self.raw = []
+        self._raw_lock = threading.Lock()
+
+    def open_request(self, req, timeout=25):
+        if self.opener is urlopen:
+            return DEFAULT_HTTP_POOL.open(req, timeout=timeout)
+        return self.opener(req, timeout=timeout)
+
+    def append_raw(self, entry):
+        with self._raw_lock:
+            self.raw.append(entry)
 
     def wait(self, source, key=None, interval=None, max_wait=MAX_WAIT):
         interval = (1.05 if source == "semantic-scholar" else 0.15) if interval is None else interval
@@ -180,16 +192,26 @@ class Client:
         else:
             base = "https://api.semanticscholar.org" if source == "semantic-scholar" and path.startswith("/recommendations/") else BASE[source]
         url = base + path + (("?" + urlencode(params)) if params else "")
+        if source == "semantic-scholar":
+            req_interval = 0.06 if use_ai4s_s2 else (0.55 if key else 1.05)
+        elif source == "openalex":
+            req_interval = 0.04 if (key or polite_email) else 0.08
+        elif source == "crossref":
+            req_interval = 0.04 if polite_email else 0.08
+        elif source == "unpaywall":
+            req_interval = 0.05
+        else:
+            req_interval = 0.08
         waited = 0.0
         for attempt in range(MAX_ATTEMPTS):
             try:
-                waited += self.wait(source, key, max_wait=max(0.0, MAX_WAIT - waited))
+                waited += self.wait(source, key, interval=req_interval, max_wait=max(0.0, MAX_WAIT - waited))
             except SourceError as exc:
                 exc.status = 429
                 raise
             status, response_headers, body = None, {}, None
             try:
-                with self.opener(Request(url, headers=headers, method="GET"), timeout=25) as response:
+                with self.open_request(Request(url, headers=headers, method="GET"), timeout=25) as response:
                     status = response.status
                     response_headers = dict(response.headers)
                     payload = response.read(16 * 1024 * 1024 + 1)
@@ -202,11 +224,11 @@ class Client:
                 body = exc.read(1024 * 1024).decode("utf-8", errors="replace")
             except (URLError, OSError, TimeoutError, UnicodeDecodeError) as exc:
                 detail = self.redactor.text(str(exc))
-                self.raw.append({"provider": source, "url": self.redactor.text(url), "attempt": attempt + 1,
+                self.append_raw({"provider": source, "url": self.redactor.text(url), "attempt": attempt + 1,
                                  "status": None, "error": detail, "retrieved_at": now()})
                 raise SourceError("Network error: " + detail) from exc
             except SourceError as exc:
-                self.raw.append({"provider": source, "url": self.redactor.text(url), "status": status,
+                self.append_raw({"provider": source, "url": self.redactor.text(url), "status": status,
                                  "error": str(exc), "retrieved_at": now()})
                 raise
             try:
@@ -215,7 +237,7 @@ class Client:
                 json.dumps(data, allow_nan=False)
             except (ValueError, TypeError):
                 data = {"unparsed_body": body}
-            self.raw.append(self.redactor.clean({"provider": source, "url": url, "attempt": attempt + 1,
+            self.append_raw(self.redactor.clean({"provider": source, "url": url, "attempt": attempt + 1,
                                                  "status": status, "body": data, "retrieved_at": now()}))
             if (status == 429 and source == "semantic-scholar" and not use_ai4s_s2
                     and self.opener is urlopen and self.env.get("AI4SCHOLAR_API_KEY", "").strip()
@@ -223,6 +245,7 @@ class Client:
                 ai4s_fallback_key = self.env["AI4SCHOLAR_API_KEY"].strip()
                 use_ai4s_s2 = True
                 key = ai4s_fallback_key
+                req_interval = 0.06
                 headers.pop("x-api-key", None)
                 headers["Authorization"] = f"Bearer {ai4s_fallback_key}"
                 base = "https://ai4scholar.net" if path.startswith("/recommendations/") else "https://ai4scholar.net/graph/v1"
@@ -384,7 +407,7 @@ class Providers:
         papers, cursor, offset, pages = [], "*", 0, 0
         total, truncated = None, False
         while len(papers) < limit and pages < 4:
-            size = min(20 if source == "semantic-scholar" else 10, limit - len(papers))
+            size = min(20, limit - len(papers))
             if source == "openalex":
                 oa_params = {"search": query, "per-page": size, "cursor": cursor, **years}
                 if sort == "cited":
@@ -460,7 +483,7 @@ class Providers:
         clean_topic = (topic or "").strip()
         papers, pages, cursor, offset, total, more = [], 0, "*", 0, None, False
         while len(papers) < limit and pages < 4:
-            size = min(20 if source == "semantic-scholar" else 10, limit - len(papers))
+            size = min(20, limit - len(papers))
             if source == "openalex":
                 year_filter = self._year_params(source, year_from, year_to).get("filter")
                 filters = "author.id:" + author_id + (("," + year_filter) if year_filter else "")
@@ -630,7 +653,7 @@ class Providers:
                 return papers, status
             papers, cursor, pages, total, more = [], "*", 0, None, False
             while len(papers) < limit and pages < 4:
-                size = min(20 if source == "semantic-scholar" else 10, limit - len(papers))
+                size = min(20, limit - len(papers))
                 data, normalized = self._page(source, "/works", {"filter": "cites:" + seed_id, "per-page": size, "cursor": cursor}, papers, pages)
                 entries, meta = data.get("results"), data.get("meta") or {}
                 if not isinstance(entries, list):

@@ -117,7 +117,7 @@ pi install git:github.com/luffysolution-svg/sanmu-skills
 
 ### DeepSeek Harness（DSH）
 
-已验证 **DSH 0.2.1-rc.3、0.2.2-rc.5、0.3.0-rc.5** 等运行时。兼容范围见 [package.json](package.json) 的 `engines.dsh`。独立 Node.js 环境需 **≥22.20**，文档解析另需 Python ≥3.10。
+已验证 **DSH 0.2.1-rc.3、0.2.2-rc.5、0.3.0-rc.5 与 0.4.0-rc.1** 等运行时，兼容范围见 [package.json](package.json) 的 `engines.dsh`（覆盖 `0.4.x`）。支持会话输入框草稿追加（保留已有内容且不自动发送）、离线 Markdown / 公式 / 表格 / 原图预览与一键打开文件位置。独立 Node.js 环境需 **≥22.20**，文档解析另需 Python ≥3.10。
 
 #### 桌面端安装
 

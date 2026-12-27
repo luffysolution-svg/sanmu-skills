@@ -166,21 +166,28 @@ test('stable IDs and publisher URLs route to lookup with canonical identifiers',
 test('all forms reject out-of-range numbers before MCP; reversed years and IME Enter do not search', async () => {
   const p = makePanel();
   await initialize(p);
-  for (const [queryId, buttonId, limitId] of [
-    ['qSearch', 'btnExecSearch', 'qSearchLimit'],
-    ['qExtQuery', 'btnExecExtSearch', 'qExtLimit'],
-    ['qAuthorName', 'btnExecAuthor', 'qAuthorLimit'],
-    ['qEpmcQuery', 'btnExecEpmc', 'qEpmcLimit']
+  for (const [queryId, buttonId, limitId, maxVal] of [
+    ['qSearch', 'btnExecSearch', 'qSearchLimit', 20],
+    ['qExtQuery', 'btnExecExtSearch', 'qExtLimit', 50],
+    ['qAuthorName', 'btnExecAuthor', 'qAuthorLimit', 20],
+    ['qEpmcQuery', 'btnExecEpmc', 'qEpmcLimit', 20]
   ]) {
     set(p, queryId, 'research topic');
-    for (const invalid of ['0', '-1', '21', '1.5', 'Infinity']) {
+    for (const invalid of ['0', '-1', String(maxVal + 1), '1.5', 'Infinity']) {
       set(p, limitId, invalid);
       await click(p, buttonId);
       assert.equal(tools(p).length, 0);
-      assert.match(p.document.getElementById('bannerText').textContent, /1 至 20/);
+      assert.match(p.document.getElementById('bannerText').textContent, new RegExp(`1 至 ${maxVal}`));
     }
     set(p, limitId, '10');
   }
+  set(p, 'qExtChannel', 'exa:auto');
+  set(p, 'qExtQuery', 'research topic');
+  set(p, 'qExtLimit', '21');
+  await click(p, 'btnExecExtSearch');
+  assert.equal(tools(p).length, 0);
+  assert.match(p.document.getElementById('bannerText').textContent, /1 至 20/);
+  set(p, 'qExtLimit', '10');
   set(p, 'qSearchYearFrom', '2026');
   set(p, 'qSearchYearTo', '2020');
   await click(p, 'btnExecSearch');
@@ -230,10 +237,11 @@ test('inline drawers render for second and later papers in main and basket lists
       assert.match(p.document.getElementById(id).innerHTML, new RegExp(`data-sub-parent="${key}"`));
     }
   }
-  for (const removedId of ['btnExportMdCards', 'btnExportCitations', 'btnExportRunBundle', 'btnExportGraphSvg', 'qEpmcFetch', 'btnSaveDefaultDir']) {
+  for (const removedId of ['btnExportMdCards', 'btnExportCitations', 'btnExportRunBundle', 'qEpmcFetch', 'btnSaveDefaultDir']) {
     assert.equal(p.document.getElementById(removedId), null);
   }
-  assert.equal(p.document.querySelector('[data-cite="ris"]'), null);
+  assert.ok(p.document.getElementById('btnExportGraphSvg'));
+  assert.ok(p.document.querySelector('[data-cite="ris"]'));
   assert.ok(p.document.getElementById('btnBatchSaveBasketToZotero'));
   p.inspectPaper(papers[0]);
   assert.equal(p.document.getElementById('drwExportSingleMd'), null);
@@ -1779,4 +1787,287 @@ test('palette switcher persists data-palette, preserves settings status label, a
   assert.match(jobRecord.textContent, /Handbook_Ch04\.pdf/);
   assert.match(jobRecord.textContent, /教材或专著/);
   assert.match(jobRecord.textContent, /4\/12 页/);
+});
+
+test('report.md stays inside run options, sendToChat inserts concise drafts without raw JSON, and Markdown preview renders math, tables and inline images', async () => {
+  const drafts = [];
+  const copied = [];
+  const p = makePanel({
+    clipboard: { writeText: async (text) => { copied.push(text); } }
+  });
+  const initPromise = p.ensureInitialized();
+  await flush();
+  const initReq = p.posted.find((m) => m.method === 'ui/initialize');
+  p.reply(initReq, {
+    protocolVersion: '2026-01-26',
+    hostCapabilities: { serverTools: {}, openLinks: {}, draft: {} },
+    hostContext: { theme: 'light', locale: 'zh-CN' }
+  });
+  await initPromise;
+
+  const samplePaper = {
+    ...paper('mxene'),
+    title: 'Progression in the Oxidation Stability of MXenes',
+    year: 2023,
+    authors: [{ name: 'Razium Ali Soomro' }, { name: 'Peng Zhang' }, { name: 'Baomin Fan' }, { name: 'Yi Wei' }],
+    venue: 'Nano-Micro Letters',
+    venue_rank: { is_top_tier: true, if: 38.5, badges: ['🏆 材料科学1区 TOP', 'JCR Q1', 'IF 38.5'] },
+    local_pdf_path: 'F:/papers/mxene.pdf'
+  };
+
+  // 1. report.md lives inside <details class="run-options"> rather than above #resultsFilterToolbar.
+  p.updatePanelData({
+    ...emptyState(),
+    activeRun: {
+      runId: 'run-clean',
+      run: { command: 'search', status: 'success', query: { text: 'MXenes' } },
+      papers: [samplePaper],
+      deliverableFiles: [{ path: 'report.md', size: 4096 }]
+    }
+  });
+  assert.equal(p.document.querySelector('.run-deliverables'), null);
+  const reportBtn = p.document.querySelector('.run-options .run-file-btn');
+  assert.ok(reportBtn);
+  assert.match(reportBtn.textContent, /查看检索报告/);
+
+  // 2. Clicking "发送到对话分析" dispatches ui/insert-draft with concise human-readable Markdown and NO raw JSON / ui/update-model-context.
+  p.inspectPaper(samplePaper);
+  const postedBefore = p.posted.length;
+  const sendBtn = p.document.getElementById('drwSendPaperChat');
+  sendBtn.click();
+  await flush();
+  const newMsgs = p.posted.slice(postedBefore);
+  assert.equal(newMsgs.some((m) => m.method === 'ui/update-model-context'), false);
+  assert.equal(newMsgs.some((m) => m.method === 'ui/message'), false);
+  const draftReq = newMsgs.find((m) => m.method === 'ui/insert-draft');
+  assert.ok(draftReq);
+  assert.match(draftReq.params.text, /Progression in the Oxidation Stability of MXenes/);
+  assert.match(draftReq.params.text, /材料科学1区 TOP/);
+  assert.doesNotMatch(draftReq.params.text, /"cas_small"|"journal_info"|🏆/);
+  drafts.push(draftReq.params.text);
+  p.reply(draftReq, { status: 'applied' });
+  await flush();
+  assert.match(p.document.getElementById('bannerText').textContent, /已填入对话框草稿/);
+
+  // 3. Blocked composer falls back cleanly to clipboard copy.
+  sendBtn.click();
+  await flush();
+  const blockedReq = p.posted.at(-1);
+  assert.equal(blockedReq.method, 'ui/insert-draft');
+  p.reply(blockedReq, { status: 'blocked' });
+  await flush();
+  assert.equal(copied.length, 1);
+  assert.match(p.document.getElementById('bannerText').textContent, /复制到剪贴板/);
+
+  // 4. Error toast strips internal [sanmu-paper-search error] prefix.
+  p.closeDetailView();
+  reportBtn.click();
+  await flush();
+  const readReq = tools(p).at(-1);
+  assert.equal(readReq.params.name, 'read_run_file');
+  const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  p.reply(readReq, {
+    structuredContent: {
+      runId: 'run-clean',
+      relativePath: 'report.md',
+      fullPath: 'C:/runs/run-clean/report.md',
+      size: 4096,
+      isText: true,
+      isMarkdown: true,
+      content: [
+        '# MXene Report',
+        '',
+        'Formula $\\mathbf{M}_{n + 1}\\mathbf{X}_n\\mathbf{T}_x$ and $\\ce{Ti3C2Tx}$ with <script>alert(1)</script>.',
+        '',
+        '$$\\frac{\\Delta G}{R T} = \\sqrt{k}$$',
+        '',
+        '| Catalyst | AQY (%) |',
+        '| --- | ---: |',
+        '| Ni/NiOx | 28.5 |',
+        '',
+        '![Fig 1](fig1.png)'
+      ].join('\n'),
+      inlineImages: { 'fig1.png': tinyPng }
+    }
+  });
+  await flush();
+  const preview = p.document.getElementById('fileMdPreview');
+  assert.ok(preview);
+  const detailHtml = p.document.getElementById('detailBody').innerHTML;
+  assert.match(detailHtml, /<h1 class="md-h1">MXene Report<\/h1>/);
+  assert.match(detailHtml, /<math /);
+  assert.match(detailHtml, /<mfrac>/);
+  assert.match(detailHtml, /<msqrt>/);
+  assert.match(detailHtml, /<table class="md-table">/);
+  assert.match(detailHtml, /data:image\/png;base64,/);
+  assert.ok(!detailHtml.includes('<script>'));
+
+  // 5. File preview offers Source toggle and "打开文件位置" (revealInFolder: true).
+  const toggleBtn = p.document.getElementById('btnToggleMdSource');
+  assert.ok(toggleBtn);
+  toggleBtn.click();
+  assert.equal(preview.classList.contains('hidden'), true);
+  assert.equal(p.document.getElementById('fileRawSource').classList.contains('hidden'), false);
+  const revealBtn = p.document.getElementById('btnRevealFileDir');
+  assert.ok(revealBtn);
+  revealBtn.click();
+  await flush();
+  assert.equal(tools(p).at(-1).params.name, 'read_run_file');
+  assert.equal(tools(p).at(-1).params.arguments.revealInFolder, true);
+  p.reply(tools(p).at(-1), { isError: true, content: [{ text: '[sanmu-paper-search error] 打开失败' }] });
+  await flush();
+  assert.equal(p.document.getElementById('bannerText').textContent, '打开失败');
+});
+
+test('v1.12.0 P1 UX: RIS tab, scoped basket export, batch Zotero, single-channel test/clear, storage prune, local PDF picker & doc2md cancel', async () => {
+  const p = makePanel();
+  await initialize(p);
+  const a = { ...paper('expA', 'Catalysis Paper A'), user_tags: ['catalysis'] };
+  const b = { ...paper('expB', 'Battery Paper B'), user_tags: ['battery'] };
+  p.updatePanelData({
+    ...emptyState(),
+    configStatus: { zotero_local: { online: true }, openalex_api_key: { configured: true, source: 'panel' } },
+    activeRun: { runId: 'run-p1', papers: [a, b], run: { status: 'success' } },
+    basket: [a, b],
+    citationsPreview: { gbt7714: '[1] A', bibtex: '@article{a}', apa: 'A', ris: 'TY  - JOUR\nER  -' },
+    doc2mdJobs: [{ jobId: 'job-run-1', title: 'Running Paper', mode: 'research', ocrEngine: 'mineru', status: 'running', phase: 'ocr_polling', phaseLabel: 'OCR中' }]
+  });
+
+  // 1. RIS citation tab + tag-scoped basket export & batch Zotero
+  p.switchTab('basket');
+  p.document.querySelector('.basket-tag-chip[data-tag="catalysis"]').click();
+  await click(p, 'basketCiteToggle');
+  p.document.querySelector('[data-cite="ris"]').click();
+  assert.equal(p.document.getElementById('citationPreviewBox').textContent, 'TY  - JOUR\nER  -');
+  await click(p, 'basketManageToggle');
+  const tagOnlyChk = p.document.getElementById('chkBasketActiveTagOnly');
+  tagOnlyChk.checked = true;
+  await click(p, 'btnExportBasketBib');
+  assert.equal(tools(p).at(-1).params.name, 'manage_basket');
+  assert.equal(tools(p).at(-1).params.arguments.action, 'export_files');
+  assert.equal(tools(p).at(-1).params.arguments.format, 'bibtex');
+  assert.equal(tools(p).at(-1).params.arguments.tag, 'catalysis');
+  p.reply(tools(p).at(-1), { structuredContent: { exportResult: { exportedPath: 'C:/out/p.bib', count: 1 } } });
+  await flush();
+
+  await click(p, 'btnBatchSaveBasketToZotero');
+  assert.equal(tools(p).at(-1).params.arguments.action, 'batch_save_to_zotero');
+  assert.equal(tools(p).at(-1).params.arguments.tag, 'catalysis');
+  p.reply(tools(p).at(-1), { structuredContent: { ...emptyState(), batchZoteroResult: { savedCount: 1, existingCount: 0, failedCount: 0 } } });
+  await flush();
+
+  // 2. Single-channel test button & storage info in Settings
+  p.document.getElementById('btnToggleConfig').click();
+  const testBtn = p.document.querySelector('.api-test-btn[data-channel="openalex_api_key"]');
+  assert.ok(testBtn);
+  testBtn.click();
+  await flush();
+  assert.equal(tools(p).at(-1).params.name, 'doctor_status');
+  assert.equal(tools(p).at(-1).params.arguments.testChannel, 'openalex_api_key');
+  p.reply(tools(p).at(-1), { structuredContent: { channelTest: { channel: 'openalex_api_key', ok: true, latencyMs: 120, detail: 'OpenAlex 连通正常' } } });
+  await flush();
+  assert.match(p.document.getElementById('bannerText').textContent, /OpenAlex 连通正常/);
+
+  await click(p, 'btnCheckStorage');
+  assert.equal(tools(p).at(-1).params.name, 'manage_runs');
+  assert.equal(tools(p).at(-1).params.arguments.operation, 'storage_info');
+  p.reply(tools(p).at(-1), { structuredContent: { storage: { runsCount: 4, runsBytes: 2048000, doc2mdJobsCount: 1, doc2mdJobsBytes: 512000, totalBytes: 2560000 } } });
+  await flush();
+  assert.match(p.document.getElementById('storageInfoSummary').textContent, /检索批次 4 条/);
+  p.document.getElementById('btnCloseConfig').click();
+
+  // 3. Running doc2md job renders cancel button and dispatches manage_doc2md(action: "cancel")
+  p.updatePanelData({
+    ...emptyState(),
+    doc2mdJobs: [{ jobId: 'job-run-1', title: 'Running Paper', mode: 'research', ocrEngine: 'mineru', status: 'running', phase: 'ocr_polling', phaseLabel: 'OCR中' }]
+  });
+  p.switchTab('doc2md');
+  const cancelBtn = p.document.querySelector('.doc2md-cancel-btn[data-job-id="job-run-1"]');
+  assert.ok(cancelBtn);
+  cancelBtn.click();
+  await flush();
+  await click(p, 'confirmActionAccept');
+  assert.equal(tools(p).at(-1).params.name, 'manage_doc2md');
+  assert.equal(tools(p).at(-1).params.arguments.action, 'cancel');
+  assert.equal(tools(p).at(-1).params.arguments.jobId, 'job-run-1');
+  p.reply(tools(p).at(-1), { structuredContent: emptyState() });
+  await flush();
+
+  // 4. Truncated file preview supports "继续加载下一段" pagination (opened via real doc2md preview button)
+  p.updatePanelData({
+    ...emptyState(),
+    doc2mdJobs: [{
+      jobId: 'job-done-1', title: 'Long Paper', mode: 'research', ocrEngine: 'local_fast', status: 'completed',
+      outDir: 'C:/runs/run-p1', stats: { primaryMarkdownPath: 'C:/runs/run-p1/long.md', markdownCount: 1, totalImageCount: 0, formulaCount: 0, mathPassed: true }
+    }]
+  });
+  const viewMdBtn = p.document.querySelector('.doc2md-view-md-btn');
+  assert.ok(viewMdBtn);
+  viewMdBtn.click();
+  await flush();
+  p.reply(tools(p).at(-1), {
+    structuredContent: {
+      runId: 'local', relativePath: 'C:/runs/run-p1/long.md', fullPath: 'C:/runs/run-p1/long.md',
+      size: 200000, isText: true, isMarkdown: true, truncated: true, offset: 0, nextOffset: 120000, totalChars: 180000,
+      content: '# Part 1\n\nFirst section.'
+    }
+  });
+  await flush();
+  const nextSliceBtn = p.document.getElementById('btnLoadNextFileSlice');
+  assert.ok(nextSliceBtn);
+  nextSliceBtn.click();
+  await flush();
+  assert.equal(tools(p).at(-1).params.name, 'read_run_file');
+  assert.equal(tools(p).at(-1).params.arguments.offset, 120000);
+  p.reply(tools(p).at(-1), {
+    structuredContent: {
+      runId: 'local', relativePath: 'C:/runs/run-p1/long.md', fullPath: 'C:/runs/run-p1/long.md',
+      size: 200000, isText: true, isMarkdown: true, truncated: false, offset: 120000, nextOffset: null, totalChars: 180000,
+      content: '\n\n## Part 2\n\nSecond section.'
+    }
+  });
+  await flush();
+  assert.match(p.document.getElementById('fileMdPreview').innerHTML, /Part 2/);
+  assert.equal(p.document.getElementById('filePreviewPager').classList.contains('hidden'), true);
+});
+
+test('P2 bilingual en/zh UI localization round-trip and dynamic default quick-dir chip', async () => {
+  const p = makePanel();
+  await initialize(p);
+  p.updatePanelData({
+    ...emptyState(),
+    settings: { zoteroUrl: 'http://127.0.0.1:23119', exportSubdir: 'my-vault/papers', doc2mdSubdir: 'my-vault/notes', uiLanguage: 'zh' }
+  });
+  const lang = p.document.getElementById('uiLanguage');
+  lang.value = 'en';
+  lang.dispatchEvent({ type: 'change' });
+  await flush();
+  assert.equal(p.document.getElementById('configTitle').textContent, 'Settings');
+  assert.equal(p.document.getElementById('btnExportBasketBib').textContent, 'Export .bib');
+  assert.equal(p.document.getElementById('btnExportGraphSvg').textContent, 'Export SVG');
+  assert.equal(p.document.getElementById('parseHeading').textContent, 'Document Parsing');
+  assert.equal(p.document.getElementById('btnBackToList').textContent, 'Back to list');
+  assert.equal(p.document.querySelector('.wordmark h1').textContent, 'Literature Search');
+  assert.equal(p.document.documentElement.lang, 'en');
+  p.reply(tools(p).at(-1), { structuredContent: { appearance: { uiLanguage: 'en' } } });
+  await flush();
+
+  // Switch back to zh and verify lossless restoration
+  lang.value = 'zh';
+  lang.dispatchEvent({ type: 'change' });
+  await flush();
+  assert.equal(p.document.getElementById('configTitle').textContent, '设置');
+  assert.equal(p.document.getElementById('btnExportBasketBib').textContent, '导出 .bib');
+  assert.equal(p.document.getElementById('parseHeading').textContent, '文档解析');
+  assert.equal(p.document.querySelector('.wordmark h1').textContent, '文献检索');
+  assert.equal(p.document.documentElement.lang, 'zh-CN');
+  p.reply(tools(p).at(-1), { structuredContent: { appearance: { uiLanguage: 'zh' } } });
+  await flush();
+
+  // Dynamic default quick-dir chip resolves to configured doc2mdSubdir
+  p.document.getElementById('doc2mdSaveDirInput').value = 'other-dir';
+  const defChip = p.document.querySelector('.doc2md-quick-dir-chip[data-dir="__default__"]');
+  assert.ok(defChip);
+  defChip.click();
+  assert.equal(p.document.getElementById('doc2mdSaveDirInput').value, 'my-vault/notes');
 });

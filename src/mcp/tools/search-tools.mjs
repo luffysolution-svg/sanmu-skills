@@ -395,7 +395,7 @@ const SEARCH_TOOLS = [
       const { text, structured } = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
       return {
         text: text +
-          (exportedSaveDir ? `\n\n✅ SI 补充材料包已自动保存至目录：\`${exportedSaveDir}\`` : ""),
+          (exportedSaveDir ? `\n\nSI 补充材料包已自动保存至目录：\`${exportedSaveDir}\`` : ""),
         structured: { ...structured, exportedSaveDir }
       };
     }
@@ -565,7 +565,7 @@ const SEARCH_TOOLS = [
       commitRunNavigation(runId, preserve);
       const panelState = await getFullPanelState(preserve ? null : runId);
       const rankResults = readJsonSafe(join(outDir, "results.json"), []);
-      const lines = ["### 🏆 easyScholar 期刊/会议等级查询结果："];
+      const lines = ["### easyScholar 期刊/会议等级查询结果："];
       for (const r of Array.isArray(rankResults) ? rankResults : []) {
         if (r?.found && r?.venue_rank) {
           lines.push(`- **${r.venue}**：${(r.venue_rank.badges || []).join(" · ")} — ${r.venue_rank.summary || ""}`);

@@ -95,13 +95,13 @@ def request_sciverse(client, method, path, *, params=None, payload=None, timeout
         headers["Content-Type"] = "application/json"
         body_bytes = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
 
-    budget = RequestBudget(client, "sciverse", token, 0.25)
+    budget = RequestBudget(client, "sciverse", token, 0.05)
     for attempt in range(budget.attempts):
         budget.wait()
         status, resp_headers, raw_bytes = None, {}, b""
         try:
             req = Request(url, data=body_bytes, headers=headers, method=method)
-            with client.opener(req, timeout=timeout) as resp:
+            with client.open_request(req, timeout=timeout) as resp:
                 status = resp.status
                 resp_headers = dict(resp.headers)
                 raw_bytes = resp.read(32 * 1024 * 1024 + 1)
@@ -113,7 +113,7 @@ def request_sciverse(client, method, path, *, params=None, payload=None, timeout
             raw_bytes = exc.read(1024 * 1024)
         except (URLError, OSError, TimeoutError) as exc:
             detail = client.redactor.text(str(exc))
-            client.raw.append({
+            client.append_raw({
                 "provider": "sciverse",
                 "url": client.redactor.text(url),
                 "method": method,
@@ -127,7 +127,7 @@ def request_sciverse(client, method, path, *, params=None, payload=None, timeout
         if binary and status is not None and 200 <= status < 300:
             ctype = str(resp_headers.get("Content-Type") or resp_headers.get("content-type") or "application/octet-stream").split(";")[0].strip()
             digest = hashlib.sha256(raw_bytes).hexdigest()
-            client.raw.append(client.redactor.clean({
+            client.append_raw(client.redactor.clean({
                 "provider": "sciverse",
                 "url": url,
                 "method": method,
@@ -158,7 +158,7 @@ def request_sciverse(client, method, path, *, params=None, payload=None, timeout
             audit_body["text_sha256"] = hashlib.sha256(text_val.encode("utf-8")).hexdigest()
             audit_body["text_preview"] = text_val[:300]
 
-        client.raw.append(client.redactor.clean({
+        client.append_raw(client.redactor.clean({
             "provider": "sciverse",
             "url": url,
             "method": method,

@@ -8,7 +8,7 @@ export const SURFACE_ID = "sanmu-paper-search";
 export const HTML_MIME = "text/html;profile=mcp-app";
 
 // @browser-shared-start
-export const SANMU_VERSION = "1.11.1";
+export const SANMU_VERSION = "1.12.0";
 
 export const STAGE_LABELS = {
   discovered: "待初筛",
@@ -21,8 +21,8 @@ export const STAGE_LABELS = {
 
 export const DEFAULT_SETTINGS = {
   zoteroUrl: "http://127.0.0.1:23119",
-  exportSubdir: "00-收件箱-待整理/文献检索",
-  doc2mdSubdir: "00-收件箱-待整理/文献解析",
+  exportSubdir: "sanmu-library/papers",
+  doc2mdSubdir: "sanmu-library/notes",
   defaultSources: ["openalex", "semantic-scholar", "crossref"],
   defaultLimit: 10
 };

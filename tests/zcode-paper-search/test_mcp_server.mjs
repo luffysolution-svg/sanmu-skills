@@ -616,17 +616,23 @@ test("MCP offline regressions", async (t) => {
     assert.equal(readdirSync(join(data, "runs")).some((name) => name.startsWith(".enrich")), false);
   });
 
-  await t.test("export_to_workspace is removed and citations preview provides three formats with unique BibTeX keys", async () => {
+  await t.test("export_to_workspace is removed and citations preview provides four formats (incl. RIS & BibTeX vol/pages) with unique keys", async () => {
     reset();
     const notFound = await handleRequest({ jsonrpc: "2.0", id: id++, method: "tools/call", params: { name: "export_to_workspace", arguments: { exportType: "markdown_cards" } } });
     assert.equal(notFound.error.code, -32601);
-    await call("manage_basket", { action: "add", papers: [paper("one"), paper("two")] });
+    const p1 = { ...paper("one"), journal_info: { name: "Nature", volume: "612", issue: "7938", pages: "10-18" } };
+    const p2 = paper("two");
+    await call("manage_basket", { action: "add", papers: [p1, p2] });
     const state = (await call("open_panel")).structuredContent;
     const cites = state.citationsPreview;
     assert.ok(cites.gbt7714);
     assert.ok(cites.bibtex);
     assert.ok(cites.apa);
-    assert.equal(cites.ris, undefined);
+    assert.ok(cites.ris);
+    assert.match(cites.bibtex, /volume = \{612\}/);
+    assert.match(cites.bibtex, /number = \{7938\}/);
+    assert.match(cites.bibtex, /pages = \{10-18\}/);
+    assert.match(cites.ris, /TY  - JOUR[\s\S]+VL  - 612[\s\S]+IS  - 7938[\s\S]+SP  - 10[\s\S]+EP  - 18[\s\S]+ER  -/);
     const keys = [...cites.bibtex.matchAll(/@article\{([^,]+)/g)].map((m) => m[1]);
     assert.equal(new Set(keys).size, 2);
   });
@@ -937,8 +943,9 @@ test("MCP offline regressions", async (t) => {
     assert.deepEqual(basketItem.user_tags, ["单原子Ni", "光催化析氢"]);
     assert.equal(basketItem.user_note, "含 XPS Ni 2p 分峰拟合参数与 AQY 波长依赖表");
     const rawState = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
-    assert.deepEqual(rawState.evidence["doi:10.1234/ni-sac"].user_tags, ["单原子Ni", "光催化析氢"]);
-    assert.equal(rawState.evidence["doi:10.1234/ni-sac"].user_note, "含 XPS Ni 2p 分峰拟合参数与 AQY 波长依赖表");
+    assert.deepEqual(rawState.evidenceMap["doi:10.1234/ni-sac"].user_tags, ["单原子Ni", "光催化析氢"]);
+    assert.equal(rawState.evidenceMap["doi:10.1234/ni-sac"].user_note, "含 XPS Ni 2p 分峰拟合参数与 AQY 波长依赖表");
+    assert.equal(rawState.evidence, undefined);
 
     let parentPayload = null;
     let notePayload = null;
@@ -1560,5 +1567,137 @@ sys.exit("fixture assembly stopped")
     assert.equal(rankDone.isError, undefined);
     const finalSharedState = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
     assert.ok(finalSharedState.basket.some((bp) => bp.paper_key === "doi:10.1234/session-b-saved"));
+  });
+
+  await t.test("v1.12.0 P0/P1: zero http://arxiv.org literal, import_local_pdf, export_files (.bib/.ris/.csv/.md/.svg), sanitized backup/restore, storage_info/prune & cancel", async () => {
+    reset();
+    // 1. Security scan check: assembled bundle contains no plaintext http://arxiv.org/ literal
+    const bundleSource = readFileSync(serverPath, "utf8");
+    assert.equal(bundleSource.includes("http://arxiv.org/"), false);
+
+    // 2. import_local_pdf archives an explicit local PDF without creating a duplicate runs/<id>/paper.pdf
+    const srcPdfDir = join(workspace, "manual-pdfs");
+    const destPdfDir = join(workspace, "archived-pdfs");
+    mkdirSync(srcPdfDir, { recursive: true });
+    const manualPdf = join(srcPdfDir, "custom-study.pdf");
+    writeFileSync(manualPdf, "%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n", "latin1");
+    const impRes = await call("resolve_oa_and_pdf", {
+      action: "import_local_pdf",
+      localPdfPath: manualPdf,
+      doi: "10.1234/manual-pdf",
+      title: "Manual Local Study",
+      year: 2026,
+      paperKey: "doi:10.1234/manual-pdf",
+      saveDir: destPdfDir
+    });
+    assert.equal(impRes.isError, undefined);
+    const impInfo = impRes.structuredContent.lastDownload;
+    assert.ok(existsSync(impInfo.pdfPath));
+    assert.equal(existsSync(join(impInfo.outDir, "paper.pdf")), false);
+
+    // 3. export_files (.bib, .ris, .csv with BOM, .md, .svg) with tag filtering
+    const pA = { ...paper("exp-a", "Catalysis Study A"), user_tags: ["catalysis"], user_note: "Key baseline" };
+    const pB = { ...paper("exp-b", "Battery Study B"), user_tags: ["battery"] };
+    await call("manage_basket", { action: "add", papers: [pA, pB] });
+    const expDir = join(workspace, "exports-v112");
+    for (const [format, ext] of [["bibtex", ".bib"], ["ris", ".ris"], ["csv", ".csv"], ["markdown", ".md"]]) {
+      const expRes = await call("manage_basket", { action: "export_files", format, tag: "catalysis", saveDir: expDir });
+      assert.equal(expRes.isError, undefined);
+      const outPath = expRes.structuredContent.exportResult.exportedPath;
+      assert.ok(outPath.endsWith(ext));
+      assert.equal(expRes.structuredContent.exportResult.count, 1);
+      const body = readFileSync(outPath, "utf8");
+      assert.ok(body.includes("Catalysis Study A"));
+      assert.ok(!body.includes("Battery Study B"));
+      if (format === "csv") assert.equal(body.charCodeAt(0), 0xFEFF);
+    }
+    const svgRes = await call("manage_basket", {
+      action: "export_files",
+      format: "svg",
+      svgContent: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="10"/></svg>',
+      saveDir: expDir
+    });
+    assert.equal(svgRes.isError, undefined);
+    assert.ok(svgRes.structuredContent.exportResult.exportedPath.endsWith(".svg"));
+
+    // 4. export_backup omits all API keys & import_backup restores basket/evidence safely
+    await call("save_config", { exaApiKey: "secret-exa-never-backup", exportSubdir: "custom-exports" });
+    const bkRes = await call("manage_basket", { action: "export_backup", saveDir: expDir });
+    assert.equal(bkRes.isError, undefined);
+    const bkPath = bkRes.structuredContent.backupResult.exportedPath;
+    const bkText = readFileSync(bkPath, "utf8");
+    assert.equal(bkText.includes("secret-exa-never-backup"), false);
+    await call("manage_basket", { action: "clear" });
+    const impBk = await call("manage_basket", { action: "import_backup", backupPath: bkPath });
+    assert.equal(impBk.isError, undefined);
+    assert.equal(impBk.structuredContent.restoreResult.basketAdded, 2);
+    assert.equal(impBk.structuredContent.basket.length, 2);
+
+    // 5. manage_runs storage_info & prune preserve basket while reclaiming older run dirs
+    makeRun("prune-run-1", [paper("pr1")]);
+    makeRun("prune-run-2", [paper("pr2")]);
+    makeRun("prune-run-3", [paper("pr3")]);
+    const stRes = await call("manage_runs", { operation: "storage_info" });
+    assert.equal(stRes.isError, undefined);
+    assert.ok(stRes.structuredContent.storage.runsCount >= 3);
+    const prRes = await call("manage_runs", { operation: "prune", keepCount: 1 });
+    assert.equal(prRes.isError, undefined);
+    assert.ok(prRes.structuredContent.pruneResult.deletedCount >= 2);
+    assert.equal(prRes.structuredContent.basket.length, 2);
+
+    // 6. manage_doc2md cancel on non-running job reports cleanly without throwing
+    const fakeJobDir = join(data, "doc2md-jobs", "doc2md-cancel-test");
+    mkdirSync(fakeJobDir, { recursive: true });
+    json(join(fakeJobDir, "job-meta.json"), { jobId: "doc2md-cancel-test", status: "completed", phase: "completed", title: "Done Job", outDir: expDir });
+    const cancelRes = await call("manage_doc2md", { action: "cancel", jobId: "doc2md-cancel-test" });
+    assert.equal(cancelRes.isError, undefined);
+    assert.equal(cancelRes.structuredContent.canceledDoc2mdJobId, null);
+  });
+
+  await t.test("P2 defaults, legacy vault auto-detection, state single-copy migration and proxy redaction", async () => {
+    reset();
+    const prevExp = process.env.USER_CONFIG_EXPORT_SUBDIR;
+    const prevDoc = process.env.USER_CONFIG_DOC2MD_SUBDIR;
+    const prevProxy = process.env.HTTPS_PROXY;
+    try {
+      delete process.env.USER_CONFIG_EXPORT_SUBDIR;
+      delete process.env.USER_CONFIG_DOC2MD_SUBDIR;
+      // 1. Fresh workspace uses universal public-market defaults (sanmu-library/*)
+      const fresh = await call("open_panel", {});
+      assert.equal(fresh.structuredContent.settings.exportSubdir, "sanmu-library/papers");
+      assert.equal(fresh.structuredContent.settings.doc2mdSubdir, "sanmu-library/notes");
+
+      // 2. Existing legacy inbox workspace automatically keeps legacy Chinese inbox paths
+      mkdirSync(join(workspace, "00-收件箱-待整理"), { recursive: true });
+      const legacy = await call("open_panel", {});
+      assert.equal(legacy.structuredContent.settings.exportSubdir, "00-收件箱-待整理/文献检索");
+      assert.equal(legacy.structuredContent.settings.doc2mdSubdir, "00-收件箱-待整理/文献解析");
+
+      // 3. Legacy state.json containing only `evidence` migrates cleanly into single-copy `evidenceMap`
+      json(join(data, "state.json"), {
+        basket: [{ paper_key: "doi:10.1000/legacy", title: "Legacy Paper", identifiers: { doi: ["10.1000/legacy"] } }],
+        evidence: { "doi:10.1000/legacy": { user_tags: ["迁移课题"], user_note: "旧版笔记" } }
+      });
+      const migrated = await call("manage_basket", { action: "add", paper: { title: "Second", identifiers: { doi: ["10.1000/second"] } } });
+      assert.equal(migrated.isError, undefined);
+      const savedOnDisk = JSON.parse(readFileSync(join(data, "state.json"), "utf8"));
+      assert.equal(savedOnDisk.evidence, undefined);
+      assert.deepEqual(savedOnDisk.evidenceMap["doi:10.1000/legacy"].user_tags, ["迁移课题"]);
+
+      // 4. Proxy URL credentials are stripped from configStatus.network_proxy
+      process.env.HTTPS_PROXY = "http://user:supersecretpass@127.0.0.1:7890";
+      const proxied = await call("open_panel", {});
+      const np = proxied.structuredContent.configStatus.network_proxy;
+      assert.equal(np.configured, true);
+      assert.ok(np.source.includes("127.0.0.1:7890"));
+      assert.equal(np.source.includes("supersecretpass"), false);
+    } finally {
+      if (prevExp === undefined) delete process.env.USER_CONFIG_EXPORT_SUBDIR;
+      else process.env.USER_CONFIG_EXPORT_SUBDIR = prevExp;
+      if (prevDoc === undefined) delete process.env.USER_CONFIG_DOC2MD_SUBDIR;
+      else process.env.USER_CONFIG_DOC2MD_SUBDIR = prevDoc;
+      if (prevProxy === undefined) delete process.env.HTTPS_PROXY;
+      else process.env.HTTPS_PROXY = prevProxy;
+    }
   });
 });

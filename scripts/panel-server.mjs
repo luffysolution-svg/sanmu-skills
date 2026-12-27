@@ -225,17 +225,20 @@ function browserBridge(config) {
     return { root, box, close };
   }
   function showHandoff(params, context = modelContext) {
-    const text = (params.content || []).filter((item) => item?.type === "text")
-      .map((item) => item.text).join("\n\n");
-    const { box, close } = overlay("复制精读 / 分析指令到对话");
+    const text = typeof params?.text === "string"
+      ? params.text
+      : (params.content || []).filter((item) => item?.type === "text")
+          .map((item) => item.text).join("\n\n");
+    const { box, close } = overlay("复制精读 / 分析草稿到对话");
     const notice = document.createElement("p");
-    notice.textContent = "浏览器宿主无法直接发送到 Claude / Codex / Pi / DSH 当前对话。请复制以下指令并粘贴到终端或 AI 对话中；内容尚未发送。";
+    notice.textContent = "浏览器宿主无法直接填入对话输入框。可先在此编辑以下草稿，再复制粘贴到当前对话；内容尚未发送。";
     const input = document.createElement("textarea");
     input.id = "sanmu-browser-handoff-text";
-    input.readOnly = true;
-    input.setAttribute("aria-label", "待复制的精读指令");
-    const contextText = (context?.content || []).filter((item) => item?.type === "text")
-      .map((item) => item.text).join("\n\n");
+    input.setAttribute("aria-label", "待复制的对话草稿");
+    const contextText = params?.text !== undefined
+      ? ""
+      : (context?.content || []).filter((item) => item?.type === "text")
+          .map((item) => item.text).join("\n\n");
     input.value = text + (contextText ? "\n\n补充上下文（尚未发送）：\n" + contextText : "");
     input.style.cssText = "display:block;width:100%;min-height:300px;max-height:55vh;margin:12px 0;padding:12px;box-sizing:border-box;resize:vertical;font:13px/1.6 monospace;color:#1f2328;background:#f6f8fa";
     const status = document.createElement("p");
@@ -354,6 +357,7 @@ function browserBridge(config) {
       let opened;
       if (request.method === "ui/open-link") opened = openLink(request.params?.url);
       if (request.method === "ui/update-model-context") modelContext = request.params;
+      if (request.method === "ui/insert-draft") showHandoff({ text: String(request.params?.text || "") }, null);
       if (request.method === "ui/message") showHandoff(request.params || {});
       const http = await fetch("/rpc", {
         method: "POST", credentials: "same-origin", signal: controller.signal,
@@ -486,8 +490,8 @@ export async function startPanelServer({
     if (!isObject(params)) throw rpcError(-32602, "RPC params must be an object");
     if (method === "ui/initialize") return {
       protocolVersion: "2026-01-26",
-      hostInfo: { name: "sanmu-browser", version: "1.11.1" },
-      hostCapabilities: { serverTools: {}, openLinks: {} },
+      hostInfo: { name: "sanmu-browser", version: "1.12.0" },
+      hostCapabilities: { serverTools: {}, openLinks: {}, draft: {} },
       hostContext: { theme: "light", locale: "zh-CN", displayMode: "standalone" }
     };
     if (method === "tools/list") return toolsResult;
@@ -503,6 +507,11 @@ export async function startPanelServer({
       if (!Array.isArray(params.content)) throw rpcError(-32602, "Model context requires content blocks");
       modelContext = params;
       return { storedLocally: true, delivered: false, fallback: "copy" };
+    }
+    if (method === "ui/insert-draft") {
+      const text = typeof params.text === "string" ? params.text.trim() : promptText(params).trim();
+      if (!text) throw rpcError(-32602, "Draft text is empty");
+      return { status: "applied", delivered: false, fallback: "copy", prompt: text };
     }
     if (method === "ui/message") return {
       isError: true, delivered: false, fallback: "copy", prompt: promptText(params), context: modelContext,
@@ -599,7 +608,7 @@ export async function startPanelServer({
   server.once("close", () => { if (!closed) void close(); });
   try {
     const initialization = await client.request("initialize", {
-      protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "sanmu-browser", version: "1.11.1" }
+      protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "sanmu-browser", version: "1.12.0" }
     }, Math.min(rpcTimeoutMs, 30000));
     client.notify("notifications/initialized");
     toolsResult = { tools: [] };

@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter as pathDelimiter, join, resolve } from "node:path";
 import { CONFIG_PATH, DOC2MD_JOBS_DIR, EASYSCHOLAR_CACHE_PATH, OFFICIAL_ZOTERO_KEYS_PATH, RUNS_DIR, ZOTERO_KEYS_PATH, readUserConfigFromEnv, requestScope, resolveDoc2mdScriptsDir, resolveEnvPath, resolveKatexNodeModules, resolvePythonRuntime, workspaceRoot } from "./runtime-context.mjs";
 import { readJsonSafe, readStoredObject, resolveOutputDir, withFileLockSync, writeJsonSafe } from "./storage.mjs";
-import { API_PORTAL_URLS, CHANNELS, CHANNEL_BY_FIELD, SECRET_ENV_NAMES, cleanSecretInput, maskCredentialValue } from "../shared/contracts.mjs";
+import { API_PORTAL_URLS, CHANNELS, CHANNEL_BY_FIELD, DEFAULT_SETTINGS, SECRET_ENV_NAMES, cleanSecretInput, maskCredentialValue } from "../shared/contracts.mjs";
 
 // Host data directories differ. Only non-secret appearance preferences cross hosts.
 function appearancePath() {
@@ -174,6 +174,28 @@ function applyChannelConfig(cfg, childEnv) {
   return status;
 }
 
+function defaultSubdirForWorkspace(kind) {
+  const legacyInbox = join(workspaceRoot(), "00-收件箱-待整理");
+  if (existsSync(legacyInbox)) {
+    return kind === "doc2md" ? "00-收件箱-待整理/文献解析" : "00-收件箱-待整理/文献检索";
+  }
+  return kind === "doc2md" ? DEFAULT_SETTINGS.doc2mdSubdir : DEFAULT_SETTINGS.exportSubdir;
+}
+
+function detectSanitizedProxyStatus(env) {
+  for (const key of ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"]) {
+    const raw = resolveEnvPath(env?.[key]);
+    if (!raw) continue;
+    try {
+      const parsed = new URL(raw.includes("://") ? raw : `http://${raw}`);
+      return { configured: true, source: `${parsed.protocol}//${parsed.host} (${key})` };
+    } catch {
+      return { configured: true, source: `${key} (custom)` };
+    }
+  }
+  return { configured: false, source: "direct" };
+}
+
 function getEffectiveConfig() {
   const cfg = loadPanelConfig();
   const appearance = readJsonSafe(appearancePath(), {}) || {};
@@ -185,8 +207,8 @@ function getEffectiveConfig() {
   } catch {
     zoteroUrl = "http://127.0.0.1:23119";
   }
-  const exportSubdir = resolveCredential(cfg.exportSubdir, "USER_CONFIG_EXPORT_SUBDIR", []).value || "00-收件箱-待整理/文献检索";
-  const doc2mdSubdir = resolveCredential(cfg.doc2mdSubdir, "USER_CONFIG_DOC2MD_SUBDIR", []).value || "00-收件箱-待整理/文献解析";
+  const exportSubdir = resolveCredential(cfg.exportSubdir, "USER_CONFIG_EXPORT_SUBDIR", []).value || defaultSubdirForWorkspace("export");
+  const doc2mdSubdir = resolveCredential(cfg.doc2mdSubdir, "USER_CONFIG_DOC2MD_SUBDIR", []).value || defaultSubdirForWorkspace("doc2md");
   const doc2mdScriptsDir = resolveDoc2mdScriptsDir();
   const katexInfo = resolveKatexNodeModules(doc2mdScriptsDir);
 
@@ -204,6 +226,7 @@ function getEffectiveConfig() {
   }
   const channels = applyChannelConfig(cfg, childEnv);
   const pyRt = resolvePythonRuntime();
+  const networkProxy = detectSanitizedProxyStatus(childEnv);
 
   return {
     childEnv,
@@ -211,7 +234,8 @@ function getEffectiveConfig() {
       python_runtime: { configured: pyRt.supported, source: pyRt.version ? `Python ${pyRt.version}` : "missing" },
       ...channels,
       katex_validator: { configured: Boolean(katexInfo.nodeModulesDir), source: katexInfo.nodeModulesDir ? "local" : "missing" },
-      europepmc_public_access: { configured: true, source: "public" }
+      europepmc_public_access: { configured: true, source: "public" },
+      network_proxy: networkProxy
     },
     settings: {
       uiPalette: ["warm-paper", "graphite", "slate", "pine"].includes(appearance.uiPalette) ? appearance.uiPalette : null,

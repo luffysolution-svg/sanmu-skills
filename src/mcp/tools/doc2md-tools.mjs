@@ -7,7 +7,7 @@ const DOC2MD_TOOLS = [
   {
     name: "pick_system_path",
     description:
-      "调起本机系统原生文件或文件夹选择对话框（供侧栏「📝 文档解析」直接从文件管理器挑选本地 PDF / PPTX / JSON 文件或选择 Markdown 输出保存目录，并自动探测同目录关联的 SI PDF 或 PPTX）。",
+      "调起本机系统原生文件或文件夹选择对话框（供工作台选择本地 PDF / PPTX / JSON / 图片文件或输出目录，并自动探测同目录关联的 SI PDF 或 PPTX）。",
     visibility: ["app"],
     inputSchema: {
       $schema: "http://json-schema.org/draft-07/schema#",
@@ -21,7 +21,7 @@ const DOC2MD_TOOLS = [
         },
         filter: {
           type: "string",
-          enum: ["pdf_pptx", "pdf", "pptx", "json", "all"],
+          enum: ["pdf_pptx", "pdf", "pptx", "json", "image", "all"],
           default: "pdf_pptx",
           description: "文件扩展名过滤器"
         },
@@ -30,7 +30,7 @@ const DOC2MD_TOOLS = [
       }
     },
     execute: async (input) => {
-      const picked = pickSystemPath(input || {});
+      const picked = await pickSystemPath(input || {});
       return {
         text: picked.canceled
           ? "已取消文件/目录选择。"
@@ -42,7 +42,7 @@ const DOC2MD_TOOLS = [
   {
     name: "list_zotero_pdf_items",
     description:
-      "从本机 Zotero 桌面端检索条目并提取已关联的本地 PDF 附件路径（自动区分主文 PDF 与补充材料 SI PDF）及完整题录元数据，供「📝 文档解析」直接点选 Zotero 文献转换 Markdown。",
+      "从本机 Zotero 桌面端检索条目并提取已关联的本地 PDF 附件路径（自动区分主文 PDF 与补充材料 SI PDF）及完整题录元数据，供文档解析直接点选 Zotero 文献转换 Markdown。",
     visibility: ["model", "app"],
     inputSchema: {
       $schema: "http://json-schema.org/draft-07/schema#",
@@ -67,7 +67,7 @@ const DOC2MD_TOOLS = [
       );
       return {
         text: zotRes.zoteroOnline
-          ? `📚 已从本机 Zotero 读取到 ${zotRes.items.length} 条含本地 PDF 的文献条目：\n\n${itemLines.join("\n")}`
+          ? `已从本机 Zotero 读取到 ${zotRes.items.length} 条含本地 PDF 的文献条目：\n\n${itemLines.join("\n")}`
           : zotRes.message || "本机 Zotero 未在线。",
         structured: {
           ...panelState,
@@ -198,7 +198,7 @@ const DOC2MD_TOOLS = [
       properties: {
         action: {
           type: "string",
-          enum: ["excerpt", "status", "resume", "rebuild", "validate", "preview", "stop_preview", "delete", "clear_all", "doctor"],
+          enum: ["excerpt", "status", "resume", "rebuild", "validate", "preview", "stop_preview", "cancel", "delete", "clear_all", "doctor"],
           default: "status"
         },
         jobId: { type: "string", description: "目标文档解析任务 ID" },

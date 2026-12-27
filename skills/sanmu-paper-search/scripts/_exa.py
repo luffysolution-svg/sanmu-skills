@@ -51,7 +51,7 @@ def post(client, payload):
     request = Request(ENDPOINT, data=json.dumps(payload, allow_nan=False).encode("utf-8"),
                       headers={"x-api-key": key, "Content-Type": "application/json", "Accept": "application/json",
                                "User-Agent": "sanmu-paper-search/1.5 (Exa; Python stdlib)"}, method="POST")
-    budget = RequestBudget(client, "exa", key, 1.05)
+    budget = RequestBudget(client, "exa", key, 0.12)
     for attempt in range(budget.attempts):
         budget.wait()
         audit = {"provider": "exa", "url": ENDPOINT, "method": "POST", "attempt": attempt + 1,
@@ -59,7 +59,7 @@ def post(client, payload):
         headers = {}
         try:
             try:
-                with client.opener(request, timeout=25) as response:
+                with client.open_request(request, timeout=25) as response:
                     audit["status"] = response.status
                     headers = dict(response.headers)
                     content = response.read(MAX_RESPONSE + 1)

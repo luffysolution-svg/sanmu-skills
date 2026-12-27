@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -179,7 +179,43 @@ function inspectLocalDocumentFile(rawPath) {
   };
 }
 
-function pickSystemPath(input = {}) {
+function runDialogProcess(cmd, args, options = {}) {
+  const timeoutMs = Number(options.timeout) || 180000;
+  return new Promise((resolvePromise) => {
+    let stdout = "";
+    let settled = false;
+    let timer = null;
+    const finish = (status) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolvePromise({ status, stdout });
+    };
+    let child;
+    try {
+      child = spawn(cmd, args, {
+        windowsHide: options.windowsHide !== false,
+        env: options.env || process.env,
+        stdio: ["ignore", "pipe", "ignore"]
+      });
+    } catch {
+      return finish(1);
+    }
+    child.stdout?.setEncoding("utf8");
+    child.stdout?.on("data", (chunk) => {
+      if (stdout.length < 65536) stdout += chunk;
+    });
+    child.once("error", () => finish(1));
+    child.once("close", (code) => finish(code ?? 1));
+    timer = setTimeout(() => {
+      try { child.kill(); } catch {}
+      finish(124);
+    }, timeoutMs);
+    if (typeof timer.unref === "function") timer.unref();
+  });
+}
+
+async function pickSystemPath(input = {}) {
   const mode = ["file", "files", "folder"].includes(input.mode) ? input.mode : "file";
   const filterKey = input.filter || "pdf_pptx";
   const filterMap = {
@@ -187,6 +223,7 @@ function pickSystemPath(input = {}) {
     pdf: "PDF Documents (*.pdf)|*.pdf|All Files (*.*)|*.*",
     pptx: "PowerPoint Slides (*.pptx)|*.pptx|All Files (*.*)|*.*",
     json: "JSON Files (*.json)|*.json|All Files (*.*)|*.*",
+    image: "Image Files (*.png;*.jpg;*.jpeg;*.webp;*.svg)|*.png;*.jpg;*.jpeg;*.webp;*.svg|All Files (*.*)|*.*",
     all: "All Files (*.*)|*.*"
   };
   const winFilter = filterMap[filterKey] || filterMap.pdf_pptx;
@@ -195,6 +232,7 @@ function pickSystemPath(input = {}) {
   ).slice(0, 120);
   const rawInitDir = input.initialDir ? String(input.initialDir).trim() : "";
   const initialDir = rawInitDir ? resolveWorkspacePath(rawInitDir) : workspaceRoot();
+  const validInitDir = existsSync(initialDir) ? initialDir : workspaceRoot();
 
   let chosenPaths = [];
   let canceled = false;
@@ -216,21 +254,34 @@ function pickSystemPath(input = {}) {
     const psScript = [
       "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
       "Add-Type -AssemblyName System.Windows.Forms",
+      "[System.Windows.Forms.Application]::EnableVisualStyles()",
       "$top = New-Object System.Windows.Forms.Form",
       "$top.TopMost = $true",
       "$top.ShowInTaskbar = $false",
       "$top.WindowState = 'Minimized'",
       "$mode = $env:SANMU_DLG_MODE",
       "if ($mode -eq 'folder') {",
-      "  $dlg = New-Object System.Windows.Forms.FolderBrowserDialog",
-      "  $dlg.Description = $env:SANMU_DLG_TITLE",
-      "  $dlg.ShowNewFolderButton = $true",
-      "  if ($env:SANMU_DLG_INIT_DIR -and (Test-Path -LiteralPath $env:SANMU_DLG_INIT_DIR)) {",
-      "    $dlg.SelectedPath = $env:SANMU_DLG_INIT_DIR",
+      "  $picked = $null",
+      "  try {",
+      "    $dlg = New-Object System.Windows.Forms.OpenFileDialog",
+      "    $dlg.Title = $env:SANMU_DLG_TITLE",
+      "    $dlg.ValidateNames = $false",
+      "    $dlg.CheckFileExists = $false",
+      "    $dlg.CheckPathExists = $true",
+      "    $dlg.FileName = '选择此文件夹'",
+      "    if ($env:SANMU_DLG_INIT_DIR -and (Test-Path -LiteralPath $env:SANMU_DLG_INIT_DIR)) { $dlg.InitialDirectory = $env:SANMU_DLG_INIT_DIR }",
+      "    if ($dlg.ShowDialog($top) -eq [System.Windows.Forms.DialogResult]::OK -and $dlg.FileName) {",
+      "      $picked = Split-Path -LiteralPath $dlg.FileName -Parent",
+      "    }",
+      "  } catch {",
+      "    $fb = New-Object System.Windows.Forms.FolderBrowserDialog",
+      "    $fb.Description = $env:SANMU_DLG_TITLE",
+      "    $fb.ShowNewFolderButton = $true",
+      "    if ($env:SANMU_DLG_INIT_DIR -and (Test-Path -LiteralPath $env:SANMU_DLG_INIT_DIR)) { $fb.SelectedPath = $env:SANMU_DLG_INIT_DIR }",
+      "    if ($fb.ShowDialog($top) -eq [System.Windows.Forms.DialogResult]::OK -and $fb.SelectedPath) { $picked = $fb.SelectedPath }",
       "  }",
-      "  $res = $dlg.ShowDialog($top)",
-      "  if ($res -eq [System.Windows.Forms.DialogResult]::OK -and $dlg.SelectedPath) {",
-      "    Write-Output (@{ canceled = $false; paths = @($dlg.SelectedPath) } | ConvertTo-Json -Compress)",
+      "  if ($picked) {",
+      "    Write-Output (@{ canceled = $false; paths = @($picked) } | ConvertTo-Json -Compress)",
       "  } else {",
       "    Write-Output '{\"canceled\":true,\"paths\":[]}'",
       "  }",
@@ -252,8 +303,7 @@ function pickSystemPath(input = {}) {
       "$top.Dispose()"
     ].join("\n");
 
-    const res = spawnSync("powershell.exe", ["-NoProfile", "-STA", "-Command", psScript], {
-      encoding: "utf8",
+    const res = await runDialogProcess("powershell.exe", ["-NoProfile", "-STA", "-Command", psScript], {
       windowsHide: true,
       timeout: 180000,
       env: {
@@ -261,7 +311,7 @@ function pickSystemPath(input = {}) {
         SANMU_DLG_MODE: mode,
         SANMU_DLG_FILTER: winFilter,
         SANMU_DLG_TITLE: dialogTitle,
-        SANMU_DLG_INIT_DIR: existsSync(initialDir) ? initialDir : workspaceRoot()
+        SANMU_DLG_INIT_DIR: validInitDir
       }
     });
     const outText = String(res.stdout || "").trim().split(/\r?\n/).pop() || "";
@@ -277,24 +327,51 @@ function pickSystemPath(input = {}) {
       canceled = true;
     }
   } else if (process.platform === "darwin") {
+    const extByFilter = {
+      pdf_pptx: ["pdf", "pptx"],
+      pdf: ["pdf"],
+      pptx: ["pptx"],
+      json: ["json"],
+      image: ["png", "jpg", "jpeg", "webp", "svg"]
+    };
+    const locClause = existsSync(validInitDir) ? ` default location POSIX file ${JSON.stringify(validInitDir)}` : "";
+    const typeList = extByFilter[filterKey];
+    const typeClause = typeList ? ` of type {${typeList.map((e) => JSON.stringify(e)).join(", ")}}` : "";
     const osa =
       mode === "folder"
-        ? `POSIX path of (choose folder with prompt ${JSON.stringify(dialogTitle)})`
-        : `POSIX path of (choose file with prompt ${JSON.stringify(dialogTitle)})`;
-    const res = spawnSync("osascript", ["-e", osa], { encoding: "utf8", timeout: 180000 });
+        ? `POSIX path of (choose folder with prompt ${JSON.stringify(dialogTitle)}${locClause})`
+        : mode === "files"
+          ? [
+              `set pickedList to choose file with prompt ${JSON.stringify(dialogTitle)}${typeClause}${locClause} with multiple selections allowed`,
+              `set outLines to ""`,
+              `repeat with f in pickedList`,
+              `  set outLines to outLines & (POSIX path of f) & linefeed`,
+              `end repeat`,
+              `return outLines`
+            ].join("\n")
+          : `POSIX path of (choose file with prompt ${JSON.stringify(dialogTitle)}${typeClause}${locClause})`;
+    const res = await runDialogProcess("osascript", ["-e", osa], { timeout: 180000 });
     if (res.status === 0 && res.stdout && res.stdout.trim()) {
-      chosenPaths = [res.stdout.trim()];
+      chosenPaths = res.stdout.trim().split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
     } else {
       canceled = true;
     }
   } else {
-    const zArgs =
-      mode === "folder"
-        ? ["--file-selection", "--directory", `--title=${dialogTitle}`]
-        : ["--file-selection", `--title=${dialogTitle}`];
-    const res = spawnSync("zenity", zArgs, { encoding: "utf8", timeout: 180000 });
+    const zFilterMap = {
+      pdf_pptx: "Academic Documents | *.pdf *.pptx",
+      pdf: "PDF Documents | *.pdf",
+      pptx: "PowerPoint Slides | *.pptx",
+      json: "JSON Files | *.json",
+      image: "Image Files | *.png *.jpg *.jpeg *.webp *.svg"
+    };
+    const zArgs = ["--file-selection", `--title=${dialogTitle}`];
+    if (mode === "folder") zArgs.push("--directory");
+    if (mode === "files") zArgs.push("--multiple", "--separator=\n");
+    if (existsSync(validInitDir)) zArgs.push(`--filename=${validInitDir.replace(/\/+$/, "")}/`);
+    if (mode !== "folder" && zFilterMap[filterKey]) zArgs.push(`--file-filter=${zFilterMap[filterKey]}`);
+    const res = await runDialogProcess("zenity", zArgs, { timeout: 180000 });
     if (res.status === 0 && res.stdout && res.stdout.trim()) {
-      chosenPaths = res.stdout.trim().split("\n").filter(Boolean);
+      chosenPaths = res.stdout.trim().split("\n").map((s) => s.trim()).filter(Boolean);
     } else {
       canceled = true;
     }
@@ -403,12 +480,10 @@ async function listZoteroPdfItems(input = {}) {
     return !d.deleted && !["attachment", "note", "annotation"].includes(d.itemType);
   });
 
-  const results = [];
-  for (const item of topPapers) {
-    if (results.length >= limit) break;
+  const inspectItem = async (item) => {
     const data = item?.data || {};
     const itemKey = item.key;
-    if (!itemKey || !/^[A-Z0-9]{8}$/.test(itemKey)) continue;
+    if (!itemKey || !/^[A-Z0-9]{8}$/.test(itemKey)) return null;
 
     let children = [];
     try {
@@ -422,45 +497,46 @@ async function listZoteroPdfItems(input = {}) {
       }
     } catch {}
 
-    const pdfAttachments = [];
-    for (const child of children) {
-      const cd = child?.data || {};
-      if (cd.deleted || cd.itemType !== "attachment") continue;
-      const isPdf =
-        String(cd.contentType || "").toLowerCase() === "application/pdf" ||
-        String(cd.filename || cd.title || "").toLowerCase().endsWith(".pdf");
-      if (!isPdf || !child.key) continue;
+    const pdfAttachments = await Promise.all(
+      children.map(async (child) => {
+        const cd = child?.data || {};
+        if (cd.deleted || cd.itemType !== "attachment") return null;
+        const isPdf =
+          String(cd.contentType || "").toLowerCase() === "application/pdf" ||
+          String(cd.filename || cd.title || "").toLowerCase().endsWith(".pdf");
+        if (!isPdf || !child.key) return null;
 
-      let localPath = null;
-      if (typeof cd.path === "string" && isAbsolutePath(cd.path) && existsSync(cd.path)) {
-        localPath = resolve(cd.path);
-      } else {
-        try {
-          const fileResp = await fetch(`${baseUrl}/api/users/0/items/${child.key}/file`, {
-            method: "GET",
-            headers: { "Zotero-Allowed-Request": "1" },
-            redirect: "manual",
-            signal: AbortSignal.timeout(1500)
-          });
-          if (fileResp.status === 302 || fileResp.status === 301) {
-            localPath = resolveZoteroRedirectLocation(fileResp.headers.get("location"));
-          }
-        } catch {}
-      }
+        let localPath = null;
+        if (typeof cd.path === "string" && isAbsolutePath(cd.path) && existsSync(cd.path)) {
+          localPath = resolve(cd.path);
+        } else {
+          try {
+            const fileResp = await fetch(`${baseUrl}/api/users/0/items/${child.key}/file`, {
+              method: "GET",
+              headers: { "Zotero-Allowed-Request": "1" },
+              redirect: "manual",
+              signal: AbortSignal.timeout(1500)
+            });
+            if (fileResp.status === 302 || fileResp.status === 301) {
+              localPath = resolveZoteroRedirectLocation(fileResp.headers.get("location"));
+            }
+          } catch {}
+        }
 
-      const labelName = cd.filename || cd.title || `${child.key}.pdf`;
-      const isSi = isSupplementalFilename(labelName) || isSupplementalFilename(cd.title || "");
-      pdfAttachments.push({
-        attachmentKey: child.key,
-        title: cd.title || labelName,
-        filename: labelName,
-        localPath,
-        role: isSi ? "si" : "main"
-      });
-    }
+        const labelName = cd.filename || cd.title || `${child.key}.pdf`;
+        const isSi = isSupplementalFilename(labelName) || isSupplementalFilename(cd.title || "");
+        return {
+          attachmentKey: child.key,
+          title: cd.title || labelName,
+          filename: labelName,
+          localPath,
+          role: isSi ? "si" : "main"
+        };
+      })
+    ).then((arr) => arr.filter(Boolean));
 
     const readyPdfs = pdfAttachments.filter((a) => a.localPath && existsSync(a.localPath));
-    if (onlyWithPdf && readyPdfs.length === 0) continue;
+    if (onlyWithPdf && readyPdfs.length === 0) return null;
 
     const mainAtt = readyPdfs.find((a) => a.role === "main") || null;
     const siAtt =
@@ -494,7 +570,7 @@ async function listZoteroPdfItems(input = {}) {
       zotero_item_uri: `zotero://select/library/items/${itemKey}`
     };
 
-    results.push({
+    return {
       itemKey,
       title: data.title || `Zotero Item ${itemKey}`,
       itemType: data.itemType || "journalArticle",
@@ -513,8 +589,22 @@ async function listZoteroPdfItems(input = {}) {
       suggestedFolderName: formatZoteroBasenameJs(metadata, data.title || itemKey),
       metadata,
       rawZoteroItem: item
-    });
-  }
+    };
+  };
+
+  const slots = new Array(topPapers.length).fill(null);
+  let cursor = 0;
+  const workerCount = Math.min(8, topPapers.length);
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (true) {
+        const idx = cursor++;
+        if (idx >= topPapers.length) break;
+        slots[idx] = await inspectItem(topPapers[idx]);
+      }
+    })
+  );
+  const results = slots.filter(Boolean).slice(0, limit);
 
   return {
     zoteroOnline: true,

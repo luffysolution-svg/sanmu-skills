@@ -105,6 +105,11 @@
                 ...(ev.doc2md_out_dir || sp.doc2md_out_dir ? { doc2md_out_dir: ev.doc2md_out_dir || sp.doc2md_out_dir } : {}),
                 ...(ev.doc2md_md_path || sp.doc2md_md_path ? { doc2md_md_path: ev.doc2md_md_path || sp.doc2md_md_path } : {}),
                 ...(ev.doc2md_si_out_dir || sp.doc2md_si_out_dir ? { doc2md_si_out_dir: ev.doc2md_si_out_dir || sp.doc2md_si_out_dir } : {}),
+                ...(ev.doc2md_job_id || sp.doc2md_job_id ? { doc2md_job_id: ev.doc2md_job_id || sp.doc2md_job_id } : {}),
+                ...(ev.sciverse_saved_dir || sp.sciverse_saved_dir ? { sciverse_saved_dir: ev.sciverse_saved_dir || sp.sciverse_saved_dir } : {}),
+                ...(Array.isArray(ev.sciverse_figure_files) ? { sciverse_figure_files: ev.sciverse_figure_files } : {}),
+                ...(ev.sciverse_excerpt_path || sp.sciverse_excerpt_path ? { sciverse_excerpt_path: ev.sciverse_excerpt_path || sp.sciverse_excerpt_path } : {}),
+                ...(ev.sciverse_materials_path || sp.sciverse_materials_path ? { sciverse_materials_path: ev.sciverse_materials_path || sp.sciverse_materials_path } : {}),
                 zotero_match: nextZ
               };
             });
@@ -160,8 +165,20 @@
             }
           }
         }
-        if (data.settings?.doc2mdSubdir && isFirstLoad) {
-          document.getElementById("doc2mdSaveDirInput").value = data.settings.doc2mdSubdir;
-          updateDoc2mdOutputPreview();
+        if (isFirstLoad && data.settings) {
+          if (data.settings.doc2mdSubdir) {
+            document.getElementById("doc2mdSaveDirInput").value = data.settings.doc2mdSubdir;
+            updateDoc2mdOutputPreview();
+          }
+          if (Array.isArray(data.settings.defaultSources) && data.settings.defaultSources.length) {
+            document.querySelectorAll(".src-chk").forEach((chk) => {
+              chk.checked = data.settings.defaultSources.includes(chk.value);
+            });
+          }
+          const dl = Number(data.settings.defaultLimit);
+          if (Number.isInteger(dl) && dl >= 1 && dl <= 20) {
+            const qLim = document.getElementById("qSearchLimit");
+            if (qLim) qLim.value = String(dl);
+          }
         }
       }

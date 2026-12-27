@@ -70,9 +70,11 @@
               </div>
             </div>
             <div class="config-tools">
+              <button type="button" class="btn config-link api-test-btn" data-channel="${item.key}">测试连接</button>
               <button type="button" class="btn config-link api-get-link-btn" data-target-input="${id}" data-url="${item.url}"
                 title="${item.url}">${item.isEmail ? "查看邮箱用途" : "获取 " + credential} ↗</button>
-              ${item.channel === "ai4s" ? `<button class="btn config-link" id="btnCheckAi4sCredits">查询剩余积分</button>` : ""}
+              ${item.channel === "ai4s" ? `<button type="button" class="btn config-link" id="btnCheckAi4sCredits">查询剩余积分</button>` : ""}
+              ${item.isEmail ? "" : `<button type="button" class="btn config-link api-clear-one-btn" data-field="${item.field}" data-target="${id}" data-label="${esc(item.label)}">清除密钥</button>`}
             </div>
           </div>
         </details>`;
@@ -199,6 +201,7 @@
       const settingsButton = document.getElementById("btnToggleConfig");
       function setConfigOpen(open, focusId, trigger = settingsButton) {
         if (open) configReturn = { trigger, top: window.scrollY };
+        const pendingBeforeClose = !open ? syncConfigEdits() : 0;
         configPanel.classList.toggle("hidden", !open);
         settingsButton.setAttribute("aria-expanded", String(open));
         if (open) {
@@ -214,6 +217,9 @@
           (configReturn?.trigger || settingsButton).focus({ preventScroll: true });
           window.scrollTo({ top: configReturn?.top || 0 });
           configReturn = null;
+          if (pendingBeforeClose > 0) {
+            showBanner(`有 ${pendingBeforeClose} 项设置更改尚未保存（草稿已保留，可重新打开设置保存）。`, "warn");
+          }
         }
       }
       settingsButton.addEventListener("click", () => setConfigOpen(settingsButton.getAttribute("aria-expanded") !== "true"));
@@ -247,6 +253,22 @@
         }
         syncConfigEdits();
 
+        const defSrcs = Array.isArray(data?.settings?.defaultSources) ? data.settings.defaultSources : null;
+        const defLimit = Number(data?.settings?.defaultLimit) || 10;
+        if (defSrcs) {
+          document.querySelectorAll(".cfg-default-src").forEach((chk) => {
+            chk.checked = defSrcs.includes(chk.value);
+          });
+        }
+        const cfgDefLim = document.getElementById("cfgDefaultLimit");
+        if (cfgDefLim && document.activeElement !== cfgDefLim) cfgDefLim.value = String(defLimit);
+        const defState = document.getElementById("defaultSearchStateLabel");
+        if (defState) {
+          const cnt = defSrcs ? defSrcs.length : 3;
+          defState.dataset.source = `${cnt} 源 · 每源 ${defLimit} 篇`;
+          defState.textContent = defState.dataset.source;
+        }
+
         const zColSelect = document.getElementById("globalZoteroColSelect");
         const globalUndoBtn = document.getElementById("btnGlobalUndoZotero");
         const cols = zOnline ? data?.settings?.zoteroCollections || [] : [];
@@ -265,4 +287,19 @@
         }
 
         updateExtChannelHint();
+      }
+
+      function renderDoctorChecklistHtml(rows, rawData, showSetupBtn = false) {
+        const listHtml = rows.map(([label, ok, detail]) => `
+          <div class="doctor-row">
+            <span><strong>${esc(label)}</strong> · ${esc(detail)}</span>
+            <span class="${ok ? "doctor-ok" : "doctor-warn"}">${ok ? "正常" : "待处理"}</span>
+          </div>`).join("");
+        return `
+          <div class="doctor-summary-list">${listHtml}</div>
+          ${showSetupBtn ? `<div class="task-items"><button type="button" class="btn sm primary exec-btn" id="btnSetupDocRuntime">一键准备文档解析环境</button></div>` : ""}
+          <details>
+            <summary>查看完整自检 JSON</summary>
+            <pre class="pre-viewer">${esc(JSON.stringify(rawData, null, 2))}</pre>
+          </details>`;
       }

@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { getEffectiveConfig } from "./config.mjs";
@@ -11,8 +11,10 @@ import { progressSummary } from "../shared/panel-model.mjs";
 import { ERROR_CODES, SanmuError } from "../shared/errors.mjs";
 
 const activeDoc2mdJobs = new Set();
+const doc2mdAbortControllers = new Map();
 const activePreviewServers = new Map();
 const JOB_LEASE_FILE = ".job-lease.json";
+const JOB_CANCEL_FILE = ".cancel-requested";
 const JOB_LEASE_TTL_MS = 30000;
 const JOB_HEARTBEAT_MS = 5000;
 const PREVIEW_REGISTRY_PATH = join(DOC2MD_JOBS_DIR, ".preview-servers.json");
@@ -122,9 +124,9 @@ function reconcileStaleDoc2mdJob(jobId, jobDir, meta) {
       ...fresh,
       status: "failed",
       phase: "interrupted",
-      phaseLabel: "⚠ 解析进程意外中断，已保留断点，可点击「断点续传」恢复",
+      phaseLabel: "解析进程意外中断，已保留断点，可点击「继续原批次」恢复",
       progress: { ...liveProg, canResume: true },
-      error: "解析任务进程异常退出或连接中断，已保留断点数据，可点击「断点续传」或「重新装配」恢复。"
+      error: "解析任务进程异常退出或连接中断，已保留断点数据，可点击「继续原批次」或「重新装配并校验」恢复。"
     });
   });
 }
@@ -251,7 +253,7 @@ function listRecentDoc2mdJobs(limit = 25) {
   return entries.slice(0, limit);
 }
 
-async function buildLocalNativeRaw(ocrWorkDir, filesSpec, mode = "research") {
+async function buildLocalNativeRaw(ocrWorkDir, filesSpec, mode = "research", signal = null) {
   const pyCode = [
     "import hashlib, json, os, re, sys",
     "from pathlib import Path",
@@ -353,14 +355,17 @@ async function buildLocalNativeRaw(ocrWorkDir, filesSpec, mode = "research") {
   ].join("\n");
 
   const payload = JSON.stringify({ ocrWorkDir, files: filesSpec, mode });
-  const res = await runPython("-c", [pyCode, payload], 120000);
+  const res = await runPython("-c", [pyCode, payload], 120000, { signal });
+  if (res.canceled) {
+    throw Object.assign(new Error("已手动停止解析（已保留断点，可点击「继续原批次」恢复）"), { canceled: true });
+  }
   if (res.exitCode !== 0) {
     throw new Error(pythonFailure(res, "本地原生文字/图片提取失败"));
   }
   return res.parsed;
 }
 
-async function autoGenerateBookChapters(pdfPath, manifestPath, outChaptersPath) {
+async function autoGenerateBookChapters(pdfPath, manifestPath, outChaptersPath, signal = null) {
   const pyCode = [
     "import json, re, sys",
     "from pathlib import Path",
@@ -391,7 +396,10 @@ async function autoGenerateBookChapters(pdfPath, manifestPath, outChaptersPath) 
     "out_path.write_text(json.dumps(chapters, ensure_ascii=False, indent=2) + '\\n', encoding='utf-8')",
     "print(json.dumps({'status': 'ok', 'chapters': chapters}, ensure_ascii=False))"
   ].join("\n");
-  const res = await runPython("-c", [pyCode, pdfPath, manifestPath, outChaptersPath], 30000);
+  const res = await runPython("-c", [pyCode, pdfPath, manifestPath, outChaptersPath], 30000, { signal });
+  if (res.canceled) {
+    throw Object.assign(new Error("已手动停止解析（已保留断点，可点击「继续原批次」恢复）"), { canceled: true });
+  }
   if (res.exitCode !== 0) {
     throw new Error(pythonFailure(res, "自动生成教材章节表失败"));
   }
@@ -614,10 +622,15 @@ function assertResearchBuildSucceeded(pyRes, fallbackMsg, requirePass = false) {
   }
 }
 
-function runDoc2mdPythonWithProgress(scriptPath, args, jobId, phaseLabelPrefix, timeoutMs = 1800000) {
+function runDoc2mdPythonWithProgress(scriptPath, args, jobId, phaseLabelPrefix, timeoutMs = 1800000, signal = null) {
   const jobDir = resolveDoc2mdJobDir(jobId, true);
   const pollTimer = setInterval(() => {
     try {
+      if (existsSync(join(jobDir, JOB_CANCEL_FILE))) {
+        const ctrl = doc2mdAbortControllers.get(jobId);
+        if (ctrl && !ctrl.signal.aborted) ctrl.abort();
+        return;
+      }
       const cur = readJsonSafe(join(jobDir, "job-meta.json"), null);
       if (!cur || cur.status !== "running") return;
       const liveProg = readDoc2mdLiveProgress(jobDir, cur.progress || {});
@@ -635,9 +648,36 @@ function runDoc2mdPythonWithProgress(scriptPath, args, jobId, phaseLabelPrefix, 
     } catch {}
   }, 1500);
 
-  return runPython(scriptPath, args, timeoutMs).finally(() => {
+  return runPython(scriptPath, args, timeoutMs, { signal }).finally(() => {
     clearInterval(pollTimer);
   });
+}
+
+function cancelDoc2mdJob(jobId) {
+  const jobDir = resolveDoc2mdJobDir(jobId, true);
+  const cur = loadDoc2mdJob(jobId);
+  const wasActive = isDoc2mdJobActive(jobId) || cur.status === "running";
+  try {
+    writeFileSync(join(jobDir, JOB_CANCEL_FILE), new Date().toISOString() + "\n", "utf8");
+  } catch {}
+  const controller = doc2mdAbortControllers.get(jobId);
+  if (controller && !controller.signal.aborted) {
+    controller.abort();
+  }
+  if (!wasActive) {
+    try { rmSync(join(jobDir, JOB_CANCEL_FILE), { force: true }); } catch {}
+    return { canceled: false, job: cur };
+  }
+  const liveProg = readDoc2mdLiveProgress(jobDir, cur.progress || {});
+  const updated = saveDoc2mdJob(jobId, {
+    ...cur,
+    status: "failed",
+    phase: "canceled",
+    phaseLabel: "已手动停止解析（已保留断点，可继续原批次）",
+    progress: { ...liveProg, canResume: true },
+    error: "已手动停止解析。"
+  });
+  return { canceled: true, job: updated };
 }
 
 
@@ -822,4 +862,4 @@ function stopKatexPreviewServer(outDir = null) {
   return stopped;
 }
 
-export { acquireJobLease, activeDoc2mdJobs, assertResearchBuildSucceeded, autoGenerateBookChapters, buildLocalNativeRaw, collectDoc2mdOutputStats, isDoc2mdJobActive, listRecentDoc2mdJobs, loadDoc2mdJob, readDoc2mdLiveProgress, resolveDoc2mdJobDir, runDoc2mdPythonWithProgress, runStandaloneDoc2mdValidators, saveDoc2mdJob, startKatexPreviewServer, stopKatexPreviewServer, withDoc2mdJobLock };
+export { JOB_CANCEL_FILE, acquireJobLease, activeDoc2mdJobs, assertResearchBuildSucceeded, autoGenerateBookChapters, buildLocalNativeRaw, cancelDoc2mdJob, collectDoc2mdOutputStats, doc2mdAbortControllers, isDoc2mdJobActive, listRecentDoc2mdJobs, loadDoc2mdJob, readDoc2mdLiveProgress, resolveDoc2mdJobDir, runDoc2mdPythonWithProgress, runStandaloneDoc2mdValidators, saveDoc2mdJob, startKatexPreviewServer, stopKatexPreviewServer, withDoc2mdJobLock };

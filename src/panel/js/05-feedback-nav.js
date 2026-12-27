@@ -98,7 +98,10 @@
 
       document.getElementById("btnDismissBanner").addEventListener("click", hideBanner);
       document.getElementById("btnBannerOpenAction").addEventListener("click", () => {
-        if (bannerOpenPath) openLocalPathInSystem(bannerOpenPath, "local").catch(reportActionError);
+        if (!bannerOpenPath) return;
+        const label = document.getElementById("btnBannerOpenAction")?.textContent || "";
+        const fn = label.includes("文件位置") ? revealLocalPathInSystem : openLocalPathInSystem;
+        fn(bannerOpenPath, "local").catch(reportActionError);
       });
       onAction(document.getElementById("btnBannerUndoZotero"), "click", async (e) => {
         if (bannerUndoZotero?.itemKey) {

@@ -105,14 +105,16 @@
             </div>`
           : "";
 
-        const delivFilesHtml = deliverableFiles.length
-          ? `<div style="margin-top: var(--space-2); padding-top: var(--space-2); border-top:1px dashed var(--border-primary);">
-              <div style="font-size: var(--type-caption);font-weight:600;color:var(--text-secondary);margin-bottom: var(--space-1);">已抓取的全文与补充材料文件（点击直接预览或打开）：</div>
+        const reportFile = deliverableFiles.find((f) => /^report\.md$/i.test(String(f.path || "")));
+        const mediaFiles = deliverableFiles.filter((f) => !/^report\.md$/i.test(String(f.path || "")));
+        const delivFilesHtml = mediaFiles.length
+          ? `<div class="run-deliverables">
+              <span class="parse-meta">已抓取文件</span>
               <div class="file-grid">
-                ${deliverableFiles
+                ${mediaFiles
                   .map(
                     (f) =>
-                      `<button class="btn sm success run-file-btn" data-run="${esc(bundle.runId)}" data-path="${esc(f.path)}">${esc(f.path)} (${Math.max(1, Math.round((f.size || 0) / 1024))} KB)</button>`
+                      `<button type="button" class="btn sm run-file-btn" data-run="${esc(bundle.runId)}" data-path="${esc(f.path)}">${esc(f.path)} (${Math.max(1, Math.round((f.size || 0) / 1024))} KB)</button>`
                   )
                   .join("")}
               </div>
@@ -132,6 +134,7 @@
                   ${papers.length ? `<button class="btn" id="btnToggleAllAbstracts">${state.expandAllAbstracts ? "收起全部摘要" : "展开全部摘要"}</button>` : ""}
                   <button class="btn" id="btnJumpToGraphFromRun">查看关系图谱</button>
                   <button class="btn" id="btnSendRunToChat">发送到对话筛选</button>
+                  ${reportFile ? `<button type="button" class="btn run-file-btn" data-run="${esc(bundle.runId)}" data-path="${esc(reportFile.path)}">查看检索报告</button>` : ""}
                 </div>
               </div>
             </details>
@@ -158,8 +161,7 @@
           });
         });
         onAction(headerEl.querySelector("#btnSendRunToChat"), "click", async () => {
-          const prompt = `我已经完成了文献检索（${human.title || bundle.runId}，共 ${totalCount} 条结果，保存在 \`${bundle.runDir}\`）。请读取该批次的结果文件，帮我按课题相关性做筛选并给出精读建议。`;
-          await sendToChat(prompt, { runId: bundle.runId, runDir: bundle.runDir, query: r.query });
+          await sendToChat(buildRunScreeningDraft(bundle, human.title, totalCount));
         });
 
         let bodySections = "";
@@ -346,33 +348,34 @@
           const sc = r.sciverse_content;
           const figs = Array.isArray(sc.downloaded_figures) ? sc.downloaded_figures : [];
           const prevOff = Math.max(0, Number(sc.offset || 0) - Number(sc.limit || 6000));
+          const exportTarget = sc.exported_excerpt_path || r.exported_save_dir || "";
           bodySections += `
-            <div class="card" style="margin-bottom: var(--space-2);">
+            <div class="card sciverse-card">
               <div class="card-header">
                 <div>
-                  <h3 class="card-title">SciVerse 论文原文 Markdown 切片与原图 (${esc(sc.title || sc.doc_id)})</h3>
-                  <div style="font-size: var(--type-caption); color:var(--text-secondary); margin-top: var(--space-1);">
-                    doc_id: <code>${esc((sc.doc_id || "").slice(0, 16))}...</code> · 起始偏移: <code>${esc(sc.offset)}</code> · 返回字符: <code>${esc(sc.chars_returned)}</code> · 下一偏移: <code>${esc(sc.next_offset ?? "已到文末")}</code>
+                  <h3 class="card-title">SciVerse 原文切片与原图 (${esc(sc.title || sc.doc_id)})</h3>
+                  <div class="parse-meta">
+                    offset: <code>${esc(sc.offset)}</code> · 返回 ${esc(sc.chars_returned)} 字符 · 下一偏移: <code>${esc(sc.next_offset ?? "已到文末")}</code>
                   </div>
                 </div>
-                <div style="display:flex; gap: var(--space-1); flex-wrap:wrap;">
-                  ${sc.offset > 0 ? `<button type="button" class="btn sm run-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${prevOff}">上一段 (${prevOff})</button>` : ""}
-                  ${sc.more && sc.next_offset != null ? `<button type="button" class="btn sm primary run-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${esc(sc.next_offset)}">下一段 (${esc(sc.next_offset)})</button>` : ""}
-                  <button type="button" class="btn sm primary" id="btnCopyRunSvExcerpt">复制原文切片</button>
-                  ${sc.exported_excerpt_path ? `<button type="button" class="btn sm success open-exp-file-btn" data-path="${esc(sc.exported_excerpt_path)}">打开本地 Markdown</button>` : ""}
+                <div class="task-items">
+                  ${sc.offset > 0 ? `<button type="button" class="btn sm run-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${prevOff}">上一段</button>` : ""}
+                  ${sc.more && sc.next_offset != null ? `<button type="button" class="btn sm primary run-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${esc(sc.next_offset)}">下一段</button>` : ""}
+                  <button type="button" class="btn sm" id="btnToggleRunSvSource" aria-pressed="false">源码</button>
+                  ${sc.exported_excerpt_path ? `<button type="button" class="btn sm preview-exp-file-btn" data-path="${esc(sc.exported_excerpt_path)}">全屏预览</button>` : ""}
+                  ${exportTarget ? `<button type="button" class="btn sm reveal-exp-file-btn" data-path="${esc(exportTarget)}">打开文件位置</button>` : ""}
                 </div>
               </div>
               ${
                 figs.length
-                  ? `<div class="section-box" style="margin-bottom: var(--space-2);">
-                      <h4>已从本段 Markdown 自动提取并保存的高清论文原图 (${figs.length} 张)</h4>
-                      <div style="display:flex; flex-wrap:wrap; gap: var(--space-2);">
-                        ${figs.map((f) => `<button type="button" class="btn sm success open-exp-file-btn" data-path="${esc(f.saved_path || "")}">打开原图 #${esc(f.index)}: ${esc(f.alt || f.file_name)} (${Math.max(1, Math.round((f.bytes || 0) / 1024))} KB)</button>`).join("")}
-                      </div>
+                  ? `<div class="sv-fig-bar">
+                      <span class="parse-meta">已提取 ${figs.length} 张原图：</span>
+                      ${figs.map((f) => `<button type="button" class="btn sm reveal-exp-file-btn" data-path="${esc(f.saved_path || "")}">原图 #${esc(f.index)} (${Math.max(1, Math.round((f.bytes || 0) / 1024))} KB)</button>`).join("")}
                     </div>`
                   : ""
               }
-              <pre class="pre-viewer" id="runSvExcerptBox" style="max-height: var(--preview-max);">${esc(sc.text || "")}</pre>
+              <div class="md-preview sciverse-md-box" id="runSvExcerptBox">${MarkdownView.renderMarkdown(sc.text || "", sc.inlineImages || null)}</div>
+              <pre class="pre-viewer sciverse-md-box hidden" id="runSvRawBox">${esc(sc.text || "")}</pre>
             </div>
           `;
         }
@@ -394,8 +397,8 @@
                     schema_id: <code>${esc(m0.schema_id || "")}</code> · 结构对象 ${ents.length} 项 · 内部关系 ${rels.length} 条 · 结构证据 ${evs.length} 条
                   </div>
                 </div>
-                <div style="display:flex; gap: var(--space-1); flex-wrap:wrap;">
-                  ${sm.exported_materials_path ? `<button type="button" class="btn sm primary open-exp-file-btn" data-path="${esc(sm.exported_materials_path)}">打开本地材料包 Markdown</button>` : ""}
+                <div class="task-items">
+                  ${sm.exported_materials_path ? `<button type="button" class="btn sm primary preview-exp-file-btn" data-path="${esc(sm.exported_materials_path)}">预览</button><button type="button" class="btn sm reveal-exp-file-btn" data-path="${esc(sm.exported_materials_path)}">打开文件位置</button>` : ""}
                 </div>
               </div>
               <div class="section-box" style="margin-bottom: var(--space-2); font-size: var(--type-caption); line-height:1.6; display:flex; flex-direction:column; gap: var(--space-1);">
@@ -474,6 +477,9 @@
                 <button class="btn exec-btn" id="btnBatchAddBasket">收藏</button>
                 ${zOnline ? `<button class="btn exec-btn" id="btnBatchSaveZotero">存入 Zotero</button>` : ""}
                 <button class="btn exec-btn" id="btnBatchDownloadPdf">下载 OA PDF</button>
+                <button class="btn" id="btnBatchCompareChat">发到对话对比</button>
+                <button class="btn exec-btn" id="btnBatchExportBib">导出 .bib</button>
+                <button class="btn exec-btn" id="btnBatchExportCsv">导出 .csv</button>
                 <button class="btn" id="clearPaperSelection">取消选择</button>
               </div>
             </div>
@@ -514,9 +520,19 @@
             if (btn.dataset.path) await openLocalPathInSystem(btn.dataset.path, "local");
           });
         });
-        contentEl.querySelectorAll(".ext-url-direct-btn").forEach((btn) => {
+        contentEl.querySelectorAll(".ext-url-direct-btn, .md-link.ext-link-btn").forEach((btn) => {
           onAction(btn, "click", async () => {
             if (btn.dataset.url) await openExternalUrl(btn.dataset.url);
+          });
+        });
+        contentEl.querySelectorAll(".preview-exp-file-btn").forEach((btn) => {
+          onAction(btn, "click", async () => {
+            if (btn.dataset.path) await inspectRunFile("local", btn.dataset.path);
+          });
+        });
+        contentEl.querySelectorAll(".reveal-exp-file-btn").forEach((btn) => {
+          onAction(btn, "click", async () => {
+            if (btn.dataset.path) await revealLocalPathInSystem(btn.dataset.path, "local");
           });
         });
         onAction(contentEl.querySelector("#btnVectorizeThisImg"), "click", async (e) => {
@@ -547,10 +563,13 @@
           await copyTextToClipboard(bib);
           showBanner("已复制 BibTeX 参考文献到剪贴板！", "success");
         });
-        onAction(contentEl.querySelector("#btnCopyRunSvExcerpt"), "click", async () => {
-          const txt = r.sciverse_content?.text || "";
-          await copyTextToClipboard(txt, contentEl.querySelector("#runSvExcerptBox"));
-          showBanner("已复制 SciVerse 原文 Markdown 切片到剪贴板！", "success");
+        const toggleSvBtn = contentEl.querySelector("#btnToggleRunSvSource");
+        toggleSvBtn?.addEventListener("click", () => {
+          const showRaw = toggleSvBtn.getAttribute("aria-pressed") !== "true";
+          toggleSvBtn.setAttribute("aria-pressed", String(showRaw));
+          toggleSvBtn.textContent = showRaw ? "渲染预览" : "源码";
+          contentEl.querySelector("#runSvExcerptBox")?.classList.toggle("hidden", showRaw);
+          contentEl.querySelector("#runSvRawBox")?.classList.toggle("hidden", !showRaw);
         });
         contentEl.querySelectorAll(".run-sv-page-btn").forEach((btn) => {
           onAction(btn, "click", async () => {
@@ -689,21 +708,40 @@
             const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));
             if (!selectedList.length) return showBanner("请先勾选要批量存入 Zotero 的文献", "warn");
             const colKey = getChosenZoteroCol();
-            let savedCnt = 0;
-            let existCnt = 0;
-            for (let i = 0; i < selectedList.length; i++) {
-              const p = selectedList[i];
+            const res = await callTool(
+              "manage_basket",
+              { action: "batch_save_to_zotero", papers: selectedList, collectionKey: colKey },
+              `正在批量存入 ${selectedList.length} 篇文献到本机 Zotero...`,
+              e.currentTarget
+            );
+            const bz = res?.batchZoteroResult;
+            if (bz) {
+              showBanner(
+                `批量存入 Zotero 完成：新增 ${bz.savedCount} 篇${bz.existingCount ? `，已存在跳过 ${bz.existingCount} 篇` : ""}${bz.failedCount ? `，失败 ${bz.failedCount} 篇` : ""}。`,
+                bz.failedCount ? "warn" : "success"
+              );
+            }
+          });
+          onAction(contentEl.querySelector("#btnBatchCompareChat"), "click", async () => {
+            const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));
+            if (!selectedList.length) return showBanner("请先勾选要对比的文献", "warn");
+            await sendToChat(buildBasketComparisonDraft(selectedList));
+          });
+          for (const [btnId, format] of [["#btnBatchExportBib", "bibtex"], ["#btnBatchExportCsv", "csv"]]) {
+            onAction(contentEl.querySelector(btnId), "click", async (e) => {
+              const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));
+              if (!selectedList.length) return showBanner("请先勾选要导出的文献", "warn");
               const res = await callTool(
                 "manage_basket",
-                { action: "save_to_zotero", paper: p, collectionKey: colKey },
-                `正在批量存入本机 Zotero (${i + 1}/${selectedList.length})：《${(p.title || "").slice(0, 24)}...》`,
+                { action: "export_files", format, papers: selectedList, saveDir: getChosenSaveDir() },
+                `正在导出所选 ${selectedList.length} 篇文献为 ${format.toUpperCase()}...`,
                 e.currentTarget
               );
-              if (res?.zoteroSaveResult?.alreadyExists) existCnt++;
-              else if (res?.zoteroSaveResult?.itemKey) savedCnt++;
-            }
-            showBanner(`批量存入 Zotero 完成：新建 ${savedCnt} 篇${existCnt ? `，已存在跳过 ${existCnt} 篇` : ""}。`, "success");
-          });
+              if (res?.exportResult?.exportedPath) {
+                showBanner(`已导出 ${res.exportResult.count} 篇文献至：${res.exportResult.exportedPath}`, "success", res.exportResult.exportedPath, "打开文件位置");
+              }
+            });
+          }
           onAction(contentEl.querySelector("#btnBatchDownloadPdf"), "click", async (e) => {
             const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));
             if (!selectedList.length) return showBanner("请先勾选要批量下载 PDF 的文献", "warn");

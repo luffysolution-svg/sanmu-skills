@@ -120,7 +120,10 @@ SOFTWARE.
               </div>
               <div class="field">
                 <label for="cfgZoteroUrl">本机服务地址</label>
-                <input type="text" id="cfgZoteroUrl" value="http://127.0.0.1:23119" spellcheck="false" />
+                <div class="config-input-row">
+                  <input type="text" id="cfgZoteroUrl" value="http://127.0.0.1:23119" spellcheck="false" />
+                  <button type="button" class="btn config-link" id="btnTestZoteroConn">测试连接</button>
+                </div>
               </div>
               <button class="btn config-link hidden" id="btnGlobalUndoZotero">撤销上次导入</button>
             </div>
@@ -135,13 +138,17 @@ SOFTWARE.
               <div class="field">
                 <label for="globalSaveDirInput">PDF 与补充材料</label>
                 <div class="config-input-row">
-                  <input type="text" id="globalSaveDirInput" value="00-收件箱-待整理/文献检索" spellcheck="false" aria-describedby="configPathHelp" />
-                  <button class="btn config-link" id="btnOpenSaveDir" title="在系统中打开下载目录"><svg class="ui-icon" aria-hidden="true"><use href="#ui-folder-open"/></svg>打开</button>
+                  <input type="text" id="globalSaveDirInput" value="sanmu-library/papers" spellcheck="false" aria-describedby="configPathHelp" />
+                  <button type="button" class="btn config-link" id="btnPickGlobalSaveDir">选择目录</button>
+                  <button type="button" class="btn config-link" id="btnOpenSaveDir" title="在系统中打开下载目录"><svg class="ui-icon" aria-hidden="true"><use href="#ui-folder-open"/></svg>打开</button>
                 </div>
               </div>
               <div class="field">
                 <label for="cfgDoc2mdSubdirInput">解析文档</label>
-                <input type="text" id="cfgDoc2mdSubdirInput" value="00-收件箱-待整理/文献解析" spellcheck="false" aria-describedby="configPathHelp" />
+                <div class="config-input-row">
+                  <input type="text" id="cfgDoc2mdSubdirInput" value="sanmu-library/notes" spellcheck="false" aria-describedby="configPathHelp" />
+                  <button type="button" class="btn config-link" id="btnPickDoc2mdSubdir">选择目录</button>
+                </div>
               </div>
               <span class="config-tip" id="configPathHelp">可使用相对工作区的路径或本机绝对路径。</span>
             </div>
@@ -162,6 +169,43 @@ SOFTWARE.
                 <button type="button" class="palette-chip" data-palette-choice="slate" aria-pressed="false"><span class="palette-swatch" style="background:#f4f7f9;border-color:#42617b"></span>月白</button>
                 <button type="button" class="palette-chip" data-palette-choice="pine" aria-pressed="false"><span class="palette-swatch" style="background:#f3f7f1;border-color:#35614e"></span>松烟</button>
               </div>
+            </div>
+          </details>
+          <details class="config-item" name="settings">
+            <summary>
+              <span class="config-label">默认检索偏好<small>默认数据源与每源条数</small></span>
+              <span class="config-state" id="defaultSearchStateLabel"></span>
+              <svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>
+            </summary>
+            <div class="config-editor">
+              <div class="checkbox-group" role="group" aria-label="默认检索来源">
+                <label class="checkbox-label"><input type="checkbox" class="cfg-default-src" value="openalex" checked /> OpenAlex</label>
+                <label class="checkbox-label"><input type="checkbox" class="cfg-default-src" value="semantic-scholar" checked /> Semantic Scholar</label>
+                <label class="checkbox-label"><input type="checkbox" class="cfg-default-src" value="crossref" checked /> Crossref</label>
+              </div>
+              <div class="field">
+                <label for="cfgDefaultLimit">每源默认条数 (1-20)</label>
+                <input type="number" id="cfgDefaultLimit" value="10" min="1" max="20" />
+              </div>
+              <div class="config-tools">
+                <button type="button" class="btn config-link" id="btnSaveDefaultSearchPrefs">保存检索偏好</button>
+              </div>
+            </div>
+          </details>
+          <details class="config-item" name="settings">
+            <summary>
+              <span class="config-label">数据备份与缓存清理<small>备份收藏与阅读记录，或清理旧历史占用</small></span>
+              <span class="config-state" id="storageStateLabel"></span>
+              <svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>
+            </summary>
+            <div class="config-editor">
+              <div class="config-tools">
+                <button type="button" class="btn config-link" id="btnExportBackup">导出脱敏备份</button>
+                <button type="button" class="btn config-link" id="btnImportBackup">从备份恢复</button>
+                <button type="button" class="btn config-link" id="btnCheckStorage">查看缓存占用</button>
+                <button type="button" class="btn config-link" id="btnPruneRuns">清理旧历史（保留 35 条）</button>
+              </div>
+              <div id="storageInfoSummary" class="parse-meta"></div>
             </div>
           </details>
         </div>
@@ -366,7 +410,7 @@ SOFTWARE.
                 </div>
                 <div class="field">
                   <label for="qExtLimit">条数上限</label>
-                  <input type="number" id="qExtLimit" value="10" min="1" max="20" />
+                  <input type="number" id="qExtLimit" value="10" min="1" max="50" />
                 </div>
                 <div class="field submit-field">
                   <button class="btn primary exec-btn" id="btnExecExtSearch">开始检索</button>
@@ -536,7 +580,10 @@ SOFTWARE.
               </div>
               <div class="field" id="studioImageInputWrap">
                 <label for="qStudioRefImage">参考图网址或本地路径</label>
-                <input type="text" id="qStudioRefImage" placeholder="PNG 或 JPG" />
+                <div class="parse-path">
+                  <input type="text" id="qStudioRefImage" placeholder="PNG 或 JPG" />
+                  <button type="button" class="btn" id="btnPickStudioRefImage">选择图片</button>
+                </div>
               </div>
               <div class="form-row hidden" id="studioAutoCiteOptionsRow">
                 <div class="field">
@@ -602,6 +649,9 @@ SOFTWARE.
             </div>
             <label class="checkbox-label"><input type="checkbox" id="graphFocus" />只看选中文献及直接关联</label>
             <label class="checkbox-label"><input type="checkbox" id="chkPinDraggedNode" />拖动后固定位置</label>
+            <div class="task-items">
+              <button type="button" class="btn" id="btnExportGraphSvg" title="将当前关系图谱保存为 SVG 矢量图">导出 SVG 矢量图</button>
+            </div>
           </div>
           <div class="graph-options hidden" id="graphLegend">
             <div id="graphRoles"></div>
@@ -634,7 +684,7 @@ SOFTWARE.
       <div id="tab-basket" class="tab-pane hidden">
         <div class="shelf-toolbar">
           <header class="shelf-heading">
-            <h2>收藏文献 <span id="basketTotal"></span></h2>
+            <h2><span id="basketHeadingLabel">收藏文献</span> <span id="basketTotal"></span></h2>
             <button class="btn" id="basketCiteToggle" aria-expanded="false" aria-controls="basketCitation">引用</button>
             <button class="btn" id="basketManageToggle" aria-expanded="false" aria-controls="basketManage">管理</button>
           </header>
@@ -642,6 +692,7 @@ SOFTWARE.
             <div class="shelf-actions" role="group" aria-label="引用格式">
               <button class="filter-chip cite-tab active" data-cite="gbt7714" aria-pressed="true">GB/T 7714</button>
               <button class="filter-chip cite-tab" data-cite="bibtex" aria-pressed="false">BibTeX</button>
+              <button class="filter-chip cite-tab" data-cite="ris" aria-pressed="false">RIS</button>
               <button class="filter-chip cite-tab" data-cite="apa" aria-pressed="false">APA</button>
               <button class="btn" id="btnCopyCitation">复制全部</button>
             </div>
@@ -650,9 +701,16 @@ SOFTWARE.
           <section id="basketManage" class="shelf-panel hidden" aria-label="管理全部收藏">
             <div class="task-group">
               <strong id="basketScope"></strong>
+              <label class="checkbox-label hidden" id="basketTagScopeWrap"><input type="checkbox" id="chkBasketActiveTagOnly" /> <span id="basketTagScopeLabel">仅针对当前筛选课题</span></label>
               <div class="task-items">
                 <button class="btn exec-btn" id="btnBatchSaveBasketToZotero">存入 Zotero</button>
                 <button class="btn" id="btnSendBasketToChat">发到对话作比较</button>
+              </div>
+              <div class="task-items">
+                <button type="button" class="btn exec-btn" id="btnExportBasketBib">导出 .bib</button>
+                <button type="button" class="btn exec-btn" id="btnExportBasketRis">导出 .ris</button>
+                <button type="button" class="btn exec-btn" id="btnExportBasketCsv">导出 .csv</button>
+                <button type="button" class="btn exec-btn" id="btnExportBasketMd">导出 .md</button>
               </div>
             </div>
             <div class="task-items shelf-cleanup">
@@ -694,7 +752,10 @@ SOFTWARE.
       <section id="tab-doc2md" class="tab-pane hidden" aria-labelledby="parseHeading">
         <header class="parse-heading">
           <h2 id="parseHeading">文档解析</h2>
-          <button type="button" class="btn parse-secondary exec-btn" id="btnDoc2mdDoctor">检查环境</button>
+          <div class="task-items">
+            <button type="button" class="btn parse-secondary exec-btn" id="btnPickDoc2mdBatchFiles" title="多选 PDF 文件依次加入后台解析队列">批量解析</button>
+            <button type="button" class="btn parse-secondary exec-btn" id="btnDoc2mdDoctor">检查环境</button>
+          </div>
         </header>
         <div class="mode-bar" id="doc2mdSourceBar" role="group" aria-label="选择文档来源">
           <button type="button" class="mode-chip active doc2md-src-chip" data-src="local" aria-pressed="true" aria-controls="doc2mdForm">本地文件</button>
@@ -809,15 +870,15 @@ SOFTWARE.
                 <div class="field">
                   <label for="doc2mdSaveDirInput">保存位置</label>
                   <div class="parse-path">
-                    <input type="text" id="doc2mdSaveDirInput" value="00-收件箱-待整理/文献解析" placeholder="工作区相对路径或绝对路径" />
+                    <input type="text" id="doc2mdSaveDirInput" value="sanmu-library/notes" placeholder="工作区相对路径或绝对路径" />
                     <button type="button" class="btn" id="btnPickDoc2mdSaveDir">选择目录</button>
                     <button type="button" class="btn parse-secondary" id="btnOpenDoc2mdSaveDir" aria-label="打开保存目录">打开</button>
                   </div>
                   <div class="task-items" role="group" aria-label="常用目录">
-                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="00-收件箱-待整理/文献解析">收件箱</button>
-                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="01-科研基石">科研基石</button>
-                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="02-课程笔记">课程笔记</button>
-                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="03-项目实战">项目实战</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="__default__">默认目录</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="sanmu-library/papers">论文笔记</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="sanmu-library/slides">课件笔记</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="sanmu-library/books">教材专著</button>
                   </div>
                 </div>
                 <div class="field">

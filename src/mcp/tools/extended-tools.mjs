@@ -320,7 +320,7 @@ const EXTENDED_TOOLS = [
       return {
         text: text +
           (Object.keys(copiedPaths).length
-            ? `\n\n✅ 已自动将生成文件保存至本地目录：\`${destDir}\`\n` +
+            ? `\n\n已自动将生成文件保存至本地目录：\`${destDir}\`\n` +
               Object.entries(copiedPaths)
                 .map(([k, p]) => `- ${k}: \`${p}\``)
                 .join("\n")
@@ -662,13 +662,14 @@ const EXTENDED_TOOLS = [
 
       const { text, structured } = await completeRun(runId, { preserveActiveRun: input.preserveActiveRun });
       const targetBundle = structured.subRun || structured.activeRun;
+      const sciverseContent = targetBundle?.run?.sciverse_content || null;
       return {
         text: text +
-          (exportedSaveDir ? `\n\n✅ SciVerse 原文切片/原图/结构化材料包已自动保存至目录：\`${exportedSaveDir}\`` : ""),
+          (exportedSaveDir ? `\n\nSciVerse 原文切片/原图/结构化材料包已自动保存至目录：\`${exportedSaveDir}\`` : ""),
         structured: {
           ...structured,
           ...(exportedSaveDir ? { exportedSaveDir } : {}),
-          sciverseContent: targetBundle?.run?.sciverse_content || null,
+          sciverseContent,
           sciverseMaterials: targetBundle?.run?.sciverse_materials || null
         }
       };

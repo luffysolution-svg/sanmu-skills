@@ -3,7 +3,7 @@
       // =========================================================================
       function getChosenDoc2mdSaveDir() {
         const val = document.getElementById("doc2mdSaveDirInput")?.value?.trim();
-        return val || state.panelData?.settings?.doc2mdSubdir || "00-收件箱-待整理/文献解析";
+        return val || state.panelData?.settings?.doc2mdSubdir || DEFAULT_SETTINGS.doc2mdSubdir;
       }
 
       function computeClientFolderPreview(meta, fallbackPath = "") {
@@ -332,8 +332,10 @@
               ${measured ? `<progress aria-label="已提取 ${count} / ${total} 页" max="${total}" value="${count}"></progress>` : ""}
               ${review.length ? `<div class="parse-meta review">${esc(review.join("，"))}</div>` : ""}
               <div class="parse-job-actions task-items">
+                ${running ? `<button type="button" class="btn danger doc2md-cancel-btn" data-job-id="${id}">停止解析</button>` : ""}
                 ${done && st.primaryMarkdownPath ? inlinePreview(j.jobId) : ""}
-                ${done && st.primaryMarkdownPath ? `<button type="button" class="btn doc2md-view-md-btn" data-path="${esc(st.primaryMarkdownPath)}">打开 Markdown</button>` : ""}
+                ${done && st.primaryMarkdownPath ? `<button type="button" class="btn doc2md-view-md-btn" data-path="${esc(st.primaryMarkdownPath)}">预览</button>` : ""}
+                ${done && (st.primaryMarkdownPath || j.outDir) ? `<button type="button" class="btn doc2md-reveal-dir-btn" data-path="${esc(st.primaryMarkdownPath || j.outDir)}">打开文件位置</button>` : ""}
                 ${resume ? `<button type="button" class="btn doc2md-resume-btn exec-btn" data-job-id="${id}">继续原批次</button>` : ""}
                 ${draft || (failed && !resume) ? rebuild : ""}
                 ${j.previewUrl ? `<button type="button" class="btn doc2md-stop-preview-btn exec-btn" data-job-id="${id}">停止预览</button>` : ""}
@@ -370,7 +372,10 @@
 
         const jobById = new Map(jobs.map((j) => [j.jobId, j]));
         container.querySelectorAll(".doc2md-open-dir-btn").forEach((btn) => {
-          onAction(btn, "click", async () => openLocalPathInSystem(btn.dataset.path, "local"));
+          onAction(btn, "click", async () => revealLocalPathInSystem(btn.dataset.path, "local"));
+        });
+        container.querySelectorAll(".doc2md-reveal-dir-btn").forEach((btn) => {
+          onAction(btn, "click", async () => revealLocalPathInSystem(btn.dataset.path, "local"));
         });
         container.querySelectorAll(".doc2md-view-md-btn").forEach((btn) => {
           onAction(btn, "click", async () => {
@@ -418,6 +423,14 @@
             showBanner("已启动重新装配与校验！", "success");
           });
         });
+        container.querySelectorAll(".doc2md-cancel-btn").forEach((btn) => {
+          onAction(btn, "click", async () => {
+            const job = jobById.get(btn.dataset.jobId);
+            if (!job || !await confirmAction("停止当前解析任务？", `将中止“${job.title || job.jobId}”的后台解析进程并保留已有断点，稍后可点击「继续原批次」恢复。`, "停止解析")) return;
+            await callTool("manage_doc2md", { action: "cancel", jobId: btn.dataset.jobId }, "正在停止解析任务...", btn);
+            showBanner("已请求停止解析任务（已保留断点）", "info");
+          });
+        });
         container.querySelectorAll(".doc2md-del-job-btn").forEach((btn) => {
           onAction(btn, "click", async () => {
             const job = jobById.get(btn.dataset.jobId);
@@ -439,7 +452,7 @@
               ...(j.input?.pdfPath ? [`- **源 PDF 路径**：\`${j.input.pdfPath}\``] : []),
               `请直接基于已解析的 Markdown 与 \`images/\` 高清原图生成结构化图文对照精读笔记。`
             ].join("\n");
-            await sendToChat(prompt, j);
+            await sendToChat(prompt);
           });
         });
         container.querySelectorAll(".doc2md-ai-repair-btn").forEach((btn) => {
@@ -455,7 +468,7 @@
               ...(j.stats?.warnings?.length ? [`- **待复核告警列表**：\n${j.stats.warnings.map((w) => `  - ${w}`).join("\n")}`] : []),
               `请对照源 PDF 原页核实这些告警或章节边界，按需编写 repairs.json / chapters.json 并完成终验。`
             ].join("\n");
-            await sendToChat(prompt, j);
+            await sendToChat(prompt);
           });
         });
       }

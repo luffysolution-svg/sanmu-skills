@@ -718,3 +718,41 @@
       document.getElementById("btnResetGraphZoom")?.addEventListener("click", resetAndCenterGraph);
       document.getElementById("btnGraphZoomIn")?.addEventListener("click", () => zoomGraphByFactor(1.2));
       document.getElementById("btnGraphZoomOut")?.addEventListener("click", () => zoomGraphByFactor(0.84));
+
+      onAction(document.getElementById("btnExportGraphSvg"), "click", async (e) => {
+        const svgEl = document.getElementById("graphSvg");
+        if (!svgEl || !graphSim.nodes.length) {
+          return showBanner("当前没有可导出的关系图谱节点。", "warn");
+        }
+        const rootStyle = getComputedStyle(document.documentElement);
+        const resolveCssVars = (str) =>
+          String(str || "").replace(/var\(\s*(--[\w-]+)(?:\s*,\s*([^)]+))?\s*\)/g, (_, name, fb) => {
+            const v = rootStyle.getPropertyValue(name).trim();
+            return v || (fb || "").trim() || "#666666";
+          });
+        const clone = svgEl.cloneNode(true);
+        clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        const bgColor = resolveCssVars("var(--bg-primary)") || "#faf9f5";
+        const bgRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        bgRect.setAttribute("width", "100%");
+        bgRect.setAttribute("height", "100%");
+        bgRect.setAttribute("fill", bgColor);
+        clone.insertBefore(bgRect, clone.firstChild);
+        const rawSvg = new XMLSerializer().serializeToString(clone);
+        const svgContent = `<?xml version="1.0" encoding="UTF-8"?>\n${resolveCssVars(rawSvg)}`;
+        const res = await callTool(
+          "manage_basket",
+          {
+            action: "export_files",
+            format: "svg",
+            svgContent,
+            saveDir: getChosenSaveDir(),
+            filenameStem: "sanmu-literature-graph"
+          },
+          "正在导出关系图谱 SVG...",
+          e.currentTarget
+        );
+        if (res?.exportResult?.exportedPath) {
+          showBanner(`已导出关系图谱 SVG：${res.exportResult.exportedPath}`, "success", res.exportResult.exportedPath, "打开文件位置");
+        }
+      });

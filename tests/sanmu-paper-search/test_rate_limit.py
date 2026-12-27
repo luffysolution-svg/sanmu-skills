@@ -127,5 +127,38 @@ class LockDirTests(unittest.TestCase):
         self.assertEqual(os.stat(limiter._lock_dir()).st_mode & 0o777, 0o700)
 
 
+class ParallelExecutionTests(unittest.TestCase):
+    def test_parallel_collect_preserves_deterministic_source_order(self):
+        import paper_search
+        import threading
+        import time
+
+        client = Client({}, opener=lambda *a, **kw: None, sleep=lambda _: None, allow_parallel=True)
+        started = []
+        lock = threading.Lock()
+
+        class FakeAdapter:
+            def __init__(self, c):
+                self.client = c
+
+            def search(self, source, query, limit):
+                with lock:
+                    started.append(source)
+                # Make earlier source slower so concurrent completion arrives out-of-order.
+                if source == "openalex":
+                    time.sleep(0.05)
+                return [{"title": f"paper-{source}"}], {"status": "ok", "fetched": 1}
+
+        papers, statuses = paper_search.collect(
+            FakeAdapter(client),
+            ["openalex", "semantic-scholar", "crossref"],
+            "search",
+            "mxene",
+            5,
+        )
+        self.assertEqual([p["title"] for p in papers], ["paper-openalex", "paper-semantic-scholar", "paper-crossref"])
+        self.assertEqual(list(statuses.keys()), ["openalex", "semantic-scholar", "crossref"])
+
+
 if __name__ == "__main__":
     unittest.main()

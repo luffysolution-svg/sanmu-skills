@@ -2449,14 +2449,218 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       padding-inline-start: var(--space-3);
       border-inline-start: 2px solid var(--border-primary);
       font-family: var(--font-serif);
-      white-space: pre-wrap;
       overflow-wrap: anywhere;
       overflow: auto;
       max-height: var(--preview-max);
       padding-block: var(--space-3);
-      line-height: 1.82;
+      line-height: 1.75;
     }
+    .document-excerpt.note { white-space: pre-wrap; }
     .document-excerpt img { display: block; max-width: 100%; margin-block: var(--space-3); }
+    .run-deliverables {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin-top: var(--space-2);
+      padding-top: var(--space-2);
+      border-top: 1px solid var(--border-secondary);
+    }
+    .file-preview-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+    .file-preview-path { word-break: break-all; margin-top: var(--space-1); }
+    .file-preview-body { max-height: 64vh; overflow: auto; }
+    .sciverse-card { border-color: var(--accent); margin-bottom: var(--space-2); }
+    .sciverse-card h4 { margin: 0; color: var(--accent); }
+    .sciverse-md-box { max-height: var(--preview-max); overflow: auto; margin-top: var(--space-2); }
+    .sv-fig-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-1-5);
+      margin-top: var(--space-2);
+      padding: var(--space-2);
+      background: var(--bg-primary);
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-sm);
+    }
+    .md-preview {
+      font-family: var(--font-serif);
+      font-size: var(--type-body);
+      line-height: 1.75;
+      color: var(--text-primary);
+      background: var(--bg-primary);
+      padding: var(--space-3) var(--space-4);
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-sm);
+      overflow-wrap: anywhere;
+    }
+    .document-excerpt.md-preview {
+      background: transparent;
+      border: 0;
+      border-inline-start: 2px solid var(--border-primary);
+      border-radius: 0;
+      padding: var(--space-2) 0 var(--space-2) var(--space-3);
+    }
+    .md-preview > :first-child { margin-top: 0; }
+    .md-preview > :last-child { margin-bottom: 0; }
+    .md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6 {
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      line-height: 1.35;
+      margin: var(--space-4) 0 var(--space-2);
+      font-weight: 600;
+    }
+    .md-h1 { font-size: var(--type-title); padding-bottom: var(--space-1); border-bottom: 1px solid var(--border-secondary); }
+    .md-h2 { font-size: var(--type-heading); }
+    .md-h3 { font-size: var(--type-reading); }
+    .md-h4, .md-h5, .md-h6 { font-size: var(--type-body); color: var(--text-secondary); }
+    .md-p { margin: var(--space-2) 0; }
+    .md-list { margin: var(--space-2) 0; padding-inline-start: var(--space-5); }
+    .md-list li { margin: var(--space-1) 0; }
+    .md-task { list-style: none; display: flex; align-items: baseline; gap: var(--space-1-5); margin-inline-start: calc(-1 * var(--space-4)); }
+    .md-quote {
+      margin: var(--space-3) 0;
+      padding: var(--space-2) var(--space-3);
+      border-inline-start: 3px solid var(--accent);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+    }
+    .md-code {
+      position: relative;
+      margin: var(--space-3) 0;
+      padding: var(--space-3);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: var(--type-caption);
+      line-height: 1.55;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .md-code-lang {
+      display: block;
+      font-family: var(--font-sans);
+      font-size: var(--type-caption);
+      color: var(--text-tertiary);
+      margin-bottom: var(--space-1);
+    }
+    .md-preview code {
+      font-family: var(--font-mono);
+      font-size: var(--type-meta);
+      background: var(--bg-secondary);
+      padding: 0 var(--space-1);
+      border-radius: var(--radius-xs);
+    }
+    .md-preview pre code { background: transparent; padding: 0; font-size: inherit; }
+    .md-hr { border: 0; border-top: 1px solid var(--border-primary); margin: var(--space-4) 0; }
+    .md-table-wrap { width: 100%; overflow-x: auto; margin: var(--space-3) 0; }
+    .md-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-sans);
+      font-size: var(--type-meta);
+      line-height: 1.5;
+    }
+    .md-table th, .md-table td {
+      padding: var(--space-1-5) var(--space-2-5);
+      border: 1px solid var(--border-primary);
+      vertical-align: top;
+    }
+    .md-table th {
+      background: var(--bg-secondary);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .md-table tbody tr:nth-child(even) { background: var(--surface-subtle); }
+    .md-figure {
+      margin: var(--space-3) 0;
+      padding: var(--space-2);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-sm);
+      text-align: center;
+    }
+    .md-figure img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+      border-radius: var(--radius-xs);
+    }
+    .md-figure figcaption {
+      margin-top: var(--space-1-5);
+      font-family: var(--font-sans);
+      font-size: var(--type-caption);
+      color: var(--text-secondary);
+    }
+    .md-img-missing {
+      display: inline-block;
+      font-family: var(--font-sans);
+      font-size: var(--type-caption);
+      color: var(--text-secondary);
+      background: var(--bg-secondary);
+      border: 1px dashed var(--border-primary);
+      border-radius: var(--radius-xs);
+      padding: 0 var(--space-2);
+    }
+    .md-math-block {
+      margin: var(--space-3) 0;
+      padding: var(--space-2) var(--space-3);
+      overflow-x: auto;
+      text-align: center;
+      font-size: var(--type-reading);
+    }
+    .md-math-inline { font-size: var(--type-reading); }
+    .md-math-inline math, .md-math-block math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", serif; }
+    .md-preview .math-bf { font-weight: 700; font-style: normal; }
+    .md-preview sup, .md-preview sub { font-size: 0.74em; line-height: 0; }
+    .md-link {
+      display: inline;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+    }
+    .md-link:hover { color: var(--accent-hover); }
+    .doctor-summary-list {
+      display: grid;
+      gap: var(--space-1-5);
+      margin: var(--space-2) 0;
+      padding: var(--space-2) var(--space-3);
+      background: var(--bg-primary);
+      border: 1px solid var(--border-secondary);
+      border-radius: var(--radius-sm);
+      font-size: var(--type-caption);
+    }
+    .doctor-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+    .doctor-ok { color: var(--accent); font-weight: 600; }
+    .doctor-warn { color: var(--danger); font-weight: 600; }
+    .file-preview-pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+      margin-top: var(--space-2);
+    }
   </style>
 </head>
 <body>
@@ -2570,7 +2774,10 @@ SOFTWARE.
               </div>
               <div class="field">
                 <label for="cfgZoteroUrl">本机服务地址</label>
-                <input type="text" id="cfgZoteroUrl" value="http://127.0.0.1:23119" spellcheck="false" />
+                <div class="config-input-row">
+                  <input type="text" id="cfgZoteroUrl" value="http://127.0.0.1:23119" spellcheck="false" />
+                  <button type="button" class="btn config-link" id="btnTestZoteroConn">测试连接</button>
+                </div>
               </div>
               <button class="btn config-link hidden" id="btnGlobalUndoZotero">撤销上次导入</button>
             </div>
@@ -2585,13 +2792,17 @@ SOFTWARE.
               <div class="field">
                 <label for="globalSaveDirInput">PDF 与补充材料</label>
                 <div class="config-input-row">
-                  <input type="text" id="globalSaveDirInput" value="00-收件箱-待整理/文献检索" spellcheck="false" aria-describedby="configPathHelp" />
-                  <button class="btn config-link" id="btnOpenSaveDir" title="在系统中打开下载目录"><svg class="ui-icon" aria-hidden="true"><use href="#ui-folder-open"/></svg>打开</button>
+                  <input type="text" id="globalSaveDirInput" value="sanmu-library/papers" spellcheck="false" aria-describedby="configPathHelp" />
+                  <button type="button" class="btn config-link" id="btnPickGlobalSaveDir">选择目录</button>
+                  <button type="button" class="btn config-link" id="btnOpenSaveDir" title="在系统中打开下载目录"><svg class="ui-icon" aria-hidden="true"><use href="#ui-folder-open"/></svg>打开</button>
                 </div>
               </div>
               <div class="field">
                 <label for="cfgDoc2mdSubdirInput">解析文档</label>
-                <input type="text" id="cfgDoc2mdSubdirInput" value="00-收件箱-待整理/文献解析" spellcheck="false" aria-describedby="configPathHelp" />
+                <div class="config-input-row">
+                  <input type="text" id="cfgDoc2mdSubdirInput" value="sanmu-library/notes" spellcheck="false" aria-describedby="configPathHelp" />
+                  <button type="button" class="btn config-link" id="btnPickDoc2mdSubdir">选择目录</button>
+                </div>
               </div>
               <span class="config-tip" id="configPathHelp">可使用相对工作区的路径或本机绝对路径。</span>
             </div>
@@ -2614,6 +2825,43 @@ SOFTWARE.
               </div>
             </div>
           </details>
+          <details class="config-item" name="settings">
+            <summary>
+              <span class="config-label">默认检索偏好<small>默认数据源与每源条数</small></span>
+              <span class="config-state" id="defaultSearchStateLabel"></span>
+              <svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>
+            </summary>
+            <div class="config-editor">
+              <div class="checkbox-group" role="group" aria-label="默认检索来源">
+                <label class="checkbox-label"><input type="checkbox" class="cfg-default-src" value="openalex" checked /> OpenAlex</label>
+                <label class="checkbox-label"><input type="checkbox" class="cfg-default-src" value="semantic-scholar" checked /> Semantic Scholar</label>
+                <label class="checkbox-label"><input type="checkbox" class="cfg-default-src" value="crossref" checked /> Crossref</label>
+              </div>
+              <div class="field">
+                <label for="cfgDefaultLimit">每源默认条数 (1-20)</label>
+                <input type="number" id="cfgDefaultLimit" value="10" min="1" max="20" />
+              </div>
+              <div class="config-tools">
+                <button type="button" class="btn config-link" id="btnSaveDefaultSearchPrefs">保存检索偏好</button>
+              </div>
+            </div>
+          </details>
+          <details class="config-item" name="settings">
+            <summary>
+              <span class="config-label">数据备份与缓存清理<small>备份收藏与阅读记录，或清理旧历史占用</small></span>
+              <span class="config-state" id="storageStateLabel"></span>
+              <svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron-down"/></svg>
+            </summary>
+            <div class="config-editor">
+              <div class="config-tools">
+                <button type="button" class="btn config-link" id="btnExportBackup">导出脱敏备份</button>
+                <button type="button" class="btn config-link" id="btnImportBackup">从备份恢复</button>
+                <button type="button" class="btn config-link" id="btnCheckStorage">查看缓存占用</button>
+                <button type="button" class="btn config-link" id="btnPruneRuns">清理旧历史（保留 35 条）</button>
+              </div>
+              <div id="storageInfoSummary" class="parse-meta"></div>
+            </div>
+          </details>
         </div>
       </section>
       <div id="apiFields"></div>
@@ -2627,7 +2875,7 @@ SOFTWARE.
       <div id="configDoctorReport" role="status"></div>
       <footer class="config-about">
         <span id="apiStatus"></span>
-        <span class="brand-sub">v1.11.1</span>
+        <span class="brand-sub">v1.12.0</span>
       </footer>
     </section>
 
@@ -2816,7 +3064,7 @@ SOFTWARE.
                 </div>
                 <div class="field">
                   <label for="qExtLimit">条数上限</label>
-                  <input type="number" id="qExtLimit" value="10" min="1" max="20" />
+                  <input type="number" id="qExtLimit" value="10" min="1" max="50" />
                 </div>
                 <div class="field submit-field">
                   <button class="btn primary exec-btn" id="btnExecExtSearch">开始检索</button>
@@ -2986,7 +3234,10 @@ SOFTWARE.
               </div>
               <div class="field" id="studioImageInputWrap">
                 <label for="qStudioRefImage">参考图网址或本地路径</label>
-                <input type="text" id="qStudioRefImage" placeholder="PNG 或 JPG" />
+                <div class="parse-path">
+                  <input type="text" id="qStudioRefImage" placeholder="PNG 或 JPG" />
+                  <button type="button" class="btn" id="btnPickStudioRefImage">选择图片</button>
+                </div>
               </div>
               <div class="form-row hidden" id="studioAutoCiteOptionsRow">
                 <div class="field">
@@ -3052,6 +3303,9 @@ SOFTWARE.
             </div>
             <label class="checkbox-label"><input type="checkbox" id="graphFocus" />只看选中文献及直接关联</label>
             <label class="checkbox-label"><input type="checkbox" id="chkPinDraggedNode" />拖动后固定位置</label>
+            <div class="task-items">
+              <button type="button" class="btn" id="btnExportGraphSvg" title="将当前关系图谱保存为 SVG 矢量图">导出 SVG 矢量图</button>
+            </div>
           </div>
           <div class="graph-options hidden" id="graphLegend">
             <div id="graphRoles"></div>
@@ -3084,7 +3338,7 @@ SOFTWARE.
       <div id="tab-basket" class="tab-pane hidden">
         <div class="shelf-toolbar">
           <header class="shelf-heading">
-            <h2>收藏文献 <span id="basketTotal"></span></h2>
+            <h2><span id="basketHeadingLabel">收藏文献</span> <span id="basketTotal"></span></h2>
             <button class="btn" id="basketCiteToggle" aria-expanded="false" aria-controls="basketCitation">引用</button>
             <button class="btn" id="basketManageToggle" aria-expanded="false" aria-controls="basketManage">管理</button>
           </header>
@@ -3092,6 +3346,7 @@ SOFTWARE.
             <div class="shelf-actions" role="group" aria-label="引用格式">
               <button class="filter-chip cite-tab active" data-cite="gbt7714" aria-pressed="true">GB/T 7714</button>
               <button class="filter-chip cite-tab" data-cite="bibtex" aria-pressed="false">BibTeX</button>
+              <button class="filter-chip cite-tab" data-cite="ris" aria-pressed="false">RIS</button>
               <button class="filter-chip cite-tab" data-cite="apa" aria-pressed="false">APA</button>
               <button class="btn" id="btnCopyCitation">复制全部</button>
             </div>
@@ -3100,9 +3355,16 @@ SOFTWARE.
           <section id="basketManage" class="shelf-panel hidden" aria-label="管理全部收藏">
             <div class="task-group">
               <strong id="basketScope"></strong>
+              <label class="checkbox-label hidden" id="basketTagScopeWrap"><input type="checkbox" id="chkBasketActiveTagOnly" /> <span id="basketTagScopeLabel">仅针对当前筛选课题</span></label>
               <div class="task-items">
                 <button class="btn exec-btn" id="btnBatchSaveBasketToZotero">存入 Zotero</button>
                 <button class="btn" id="btnSendBasketToChat">发到对话作比较</button>
+              </div>
+              <div class="task-items">
+                <button type="button" class="btn exec-btn" id="btnExportBasketBib">导出 .bib</button>
+                <button type="button" class="btn exec-btn" id="btnExportBasketRis">导出 .ris</button>
+                <button type="button" class="btn exec-btn" id="btnExportBasketCsv">导出 .csv</button>
+                <button type="button" class="btn exec-btn" id="btnExportBasketMd">导出 .md</button>
               </div>
             </div>
             <div class="task-items shelf-cleanup">
@@ -3144,7 +3406,10 @@ SOFTWARE.
       <section id="tab-doc2md" class="tab-pane hidden" aria-labelledby="parseHeading">
         <header class="parse-heading">
           <h2 id="parseHeading">文档解析</h2>
-          <button type="button" class="btn parse-secondary exec-btn" id="btnDoc2mdDoctor">检查环境</button>
+          <div class="task-items">
+            <button type="button" class="btn parse-secondary exec-btn" id="btnPickDoc2mdBatchFiles" title="多选 PDF 文件依次加入后台解析队列">批量解析</button>
+            <button type="button" class="btn parse-secondary exec-btn" id="btnDoc2mdDoctor">检查环境</button>
+          </div>
         </header>
         <div class="mode-bar" id="doc2mdSourceBar" role="group" aria-label="选择文档来源">
           <button type="button" class="mode-chip active doc2md-src-chip" data-src="local" aria-pressed="true" aria-controls="doc2mdForm">本地文件</button>
@@ -3259,15 +3524,15 @@ SOFTWARE.
                 <div class="field">
                   <label for="doc2mdSaveDirInput">保存位置</label>
                   <div class="parse-path">
-                    <input type="text" id="doc2mdSaveDirInput" value="00-收件箱-待整理/文献解析" placeholder="工作区相对路径或绝对路径" />
+                    <input type="text" id="doc2mdSaveDirInput" value="sanmu-library/notes" placeholder="工作区相对路径或绝对路径" />
                     <button type="button" class="btn" id="btnPickDoc2mdSaveDir">选择目录</button>
                     <button type="button" class="btn parse-secondary" id="btnOpenDoc2mdSaveDir" aria-label="打开保存目录">打开</button>
                   </div>
                   <div class="task-items" role="group" aria-label="常用目录">
-                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="00-收件箱-待整理/文献解析">收件箱</button>
-                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="01-科研基石">科研基石</button>
-                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="02-课程笔记">课程笔记</button>
-                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="03-项目实战">项目实战</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="__default__">默认目录</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="sanmu-library/papers">论文笔记</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="sanmu-library/slides">课件笔记</button>
+                    <button type="button" class="btn doc2md-quick-dir-chip" data-dir="sanmu-library/books">教材专著</button>
                   </div>
                 </div>
                 <div class="field">
@@ -3334,7 +3599,7 @@ SOFTWARE.
 
   <script>
     (() => {
-      const SANMU_VERSION = "1.11.1";
+      const SANMU_VERSION = "1.12.0";
 
       const STAGE_LABELS = {
         discovered: "待初筛",
@@ -3347,8 +3612,8 @@ SOFTWARE.
 
       const DEFAULT_SETTINGS = {
         zoteroUrl: "http://127.0.0.1:23119",
-        exportSubdir: "00-收件箱-待整理/文献检索",
-        doc2mdSubdir: "00-收件箱-待整理/文献解析",
+        exportSubdir: "sanmu-library/papers",
+        doc2mdSubdir: "sanmu-library/notes",
         defaultSources: ["openalex", "semantic-scholar", "crossref"],
         defaultLimit: 10
       };
@@ -3770,6 +4035,679 @@ function filterAndSortPapers(papers, state) {
 return Object.freeze({ safeJournalStr, safeTldrStr, safeWebUrl, esc, paperPdfUrls, hasDeepReadFiles, paperByline, paperFacts, paperNotices, PAPER_FILTERS, matchesPaperFilter, filterAndSortPapers });
 })();
 const __mod_src_panel_modules_paper_view = PaperView;
+const MarkdownView = (() => {
+const { esc, safeWebUrl } = __mod_src_panel_modules_paper_view;
+// Offline pure-JS Markdown + native MathML + GFM table + safe image renderer.
+
+const SAFE_DATA_IMAGE_RE = /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+
+/** @type {Record<string, string>} */
+const MATH_SYMBOLS = {
+  alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ϵ", varepsilon: "ε",
+  zeta: "ζ", eta: "η", theta: "θ", vartheta: "ϑ", iota: "ι", kappa: "κ",
+  lambda: "λ", mu: "μ", nu: "ν", xi: "ξ", pi: "π", varpi: "ϖ", rho: "ρ",
+  varrho: "ϱ", sigma: "σ", varsigma: "ς", tau: "τ", upsilon: "υ", phi: "ϕ",
+  varphi: "φ", chi: "χ", psi: "ψ", omega: "ω",
+  Gamma: "Γ", Delta: "Δ", Theta: "Θ", Lambda: "Λ", Xi: "Ξ", Pi: "Π",
+  Sigma: "Σ", Upsilon: "Υ", Phi: "Φ", Psi: "Ψ", Omega: "Ω",
+  times: "×", cdot: "·", pm: "±", mp: "∓", div: "÷", ast: "∗", star: "⋆",
+  circ: "∘", bullet: "•", oplus: "⊕", otimes: "⊗", odot: "⊙",
+  leq: "≤", le: "≤", geq: "≥", ge: "≥", neq: "≠", ne: "≠", approx: "≈",
+  sim: "∼", simeq: "≃", cong: "≅", equiv: "≡", propto: "∝", ll: "≪", gg: "≫",
+  in: "∈", notin: "∉", ni: "∋", subset: "⊂", supset: "⊃", subseteq: "⊆",
+  supseteq: "⊇", cup: "∪", cap: "∩", setminus: "∖", emptyset: "∅", varnothing: "∅",
+  forall: "∀", exists: "∃", neg: "¬", lnot: "¬", land: "∧", lor: "∨",
+  infty: "∞", partial: "∂", nabla: "∇", hbar: "ℏ", ell: "ℓ", Re: "ℜ", Im: "ℑ",
+  aleph: "ℵ", wp: "℘", prime: "′", angle: "∠", perp: "⊥", parallel: "∥",
+  degree: "°", deg: "°", angstrom: "Å", AA: "Å",
+  rightarrow: "→", to: "→", leftarrow: "←", gets: "←", leftrightarrow: "↔",
+  Rightarrow: "⇒", Leftarrow: "⇐", Leftrightarrow: "⇔", iff: "⇔",
+  longrightarrow: "⟶", longleftarrow: "⟵", longleftrightarrow: "⟷",
+  mapsto: "↦", rightleftharpoons: "⇌", leftrightharpoons: "⇋",
+  uparrow: "↑", downarrow: "↓", updownarrow: "↕",
+  sum: "∑", prod: "∏", coprod: "∐", int: "∫", iint: "∬", iiint: "∭", oint: "∮",
+  bigcup: "⋃", bigcap: "⋂", bigoplus: "⨁", bigotimes: "⨂",
+  dots: "…", ldots: "…", cdots: "⋯", vdots: "⋮", ddots: "⋱",
+  dagger: "†", ddagger: "‡", therefore: "∴", because: "∵",
+  boxtimes: "⊠", square: "□", blacksquare: "■", triangle: "△", diamond: "◇", checkmark: "✓", textdegree: "°",
+  langle: "⟨", rangle: "⟩", lfloor: "⌊", rfloor: "⌋", lceil: "⌈", rceil: "⌉",
+  mid: "|", Vert: "‖", lvert: "|", rvert: "|", lVert: "‖", rVert: "‖",
+  backslash: "\\", "%": "%", "_": "_", "{": "{", "}": "}", "$": "$", "&": "&", "#": "#",
+  ",": "\u2009", ";": "\u2005", ":": "\u2005", quad: "\u2001", qquad: "\u2001\u2001", " ": "\u00A0", "!": ""
+};
+
+/** @type {Record<string, string>} */
+const FONT_VARIANTS = {
+  mathrm: "normal", rm: "normal",
+  mathbf: "bold", bf: "bold", bm: "bold", boldsymbol: "bold",
+  mathit: "italic", it: "italic",
+  mathcal: "script", mathbb: "double-struck", mathsf: "sans-serif", mathtt: "monospace",
+  mathfrak: "fraktur"
+};
+
+/** @type {Record<string, string>} */
+const ACCENTS = {
+  hat: "^", widehat: "^", bar: "¯", overline: "¯", vec: "→", tilde: "~", widetilde: "~",
+  dot: "˙", ddot: "¨", check: "ˇ", breve: "˘", acute: "´", grave: "`"
+};
+
+const BIG_OPS = new Set(["sum", "prod", "coprod", "int", "iint", "iiint", "oint", "bigcup", "bigcap", "lim", "max", "min", "sup", "inf"]);
+const NAMED_FUNCS = new Set([
+  "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan",
+  "sinh", "cosh", "tanh", "exp", "ln", "log", "lg", "lim", "limsup", "liminf",
+  "max", "min", "sup", "inf", "arg", "det", "dim", "gcd", "ker", "Pr", "hom", "deg", "mod"
+]);
+
+/**
+ * @param {string} src
+ * @param {number} pos
+ * @returns {{ text: string, end: number }}
+ */
+function readBraced(src, pos) {
+  let i = pos;
+  while (i < src.length && /\s/.test(src[i])) i++;
+  if (i >= src.length) return { text: "", end: i };
+  if (src[i] !== "{") {
+    if (src[i] === "\\") {
+      const m = src.slice(i).match(/^\\(?:[A-Za-z]+|.)/);
+      const tok = m ? m[0] : src[i];
+      return { text: tok, end: i + tok.length };
+    }
+    return { text: src[i], end: i + 1 };
+  }
+  let depth = 0;
+  const start = i + 1;
+  for (; i < src.length; i++) {
+    if (src[i] === "\\" && i + 1 < src.length) { i++; continue; }
+    if (src[i] === "{") depth++;
+    else if (src[i] === "}") {
+      depth--;
+      if (depth === 0) return { text: src.slice(start, i), end: i + 1 };
+    }
+  }
+  return { text: src.slice(start), end: src.length };
+}
+
+/**
+ * @param {string} src
+ * @param {number} pos
+ * @returns {{ text: string | null, end: number }}
+ */
+function readBracket(src, pos) {
+  let i = pos;
+  while (i < src.length && /\s/.test(src[i])) i++;
+  if (src[i] !== "[") return { text: null, end: pos };
+  let depth = 0;
+  const start = i + 1;
+  for (; i < src.length; i++) {
+    if (src[i] === "\\" && i + 1 < src.length) { i++; continue; }
+    if (src[i] === "[") depth++;
+    else if (src[i] === "]") {
+      depth--;
+      if (depth === 0) return { text: src.slice(start, i), end: i + 1 };
+    }
+  }
+  return { text: null, end: pos };
+}
+
+/**
+ * Convert a chemical formula like H2O, Ti3C2Tx, CO2, Fe^{2+} to MathML.
+ * @param {string} formula
+ * @returns {string}
+ */
+function renderChemical(formula) {
+  const s = formula.trim();
+  /** @type {string[]} */
+  const out = [];
+  let i = 0;
+  while (i < s.length) {
+    if (/\s/.test(s[i])) { out.push("<mspace width=\"0.2em\"/>"); i++; continue; }
+    if (s.startsWith("->", i)) { out.push("<mo>→</mo>"); i += 2; continue; }
+    if (s.startsWith("<=>", i)) { out.push("<mo>⇌</mo>"); i += 3; continue; }
+    if (s[i] === "^" || s[i] === "_") {
+      const op = s[i];
+      const arg = readBraced(s, i + 1);
+      const inner = renderMathNodes(arg.text, false, "normal");
+      const base = out.length ? String(out.pop()) : "<mrow></mrow>";
+      out.push(op === "^" ? `<msup>${base}<mrow>${inner}</mrow></msup>` : `<msub>${base}<mrow>${inner}</mrow></msub>`);
+      i = arg.end;
+      continue;
+    }
+    const elem = s.slice(i).match(/^([A-Z][a-z]*)(\d+)?/);
+    if (elem) {
+      const sym = `<mi mathvariant="normal">${esc(elem[1])}</mi>`;
+      out.push(elem[2] ? `<msub>${sym}<mn>${esc(elem[2])}</mn></msub>` : sym);
+      i += elem[0].length;
+      continue;
+    }
+    const num = s.slice(i).match(/^\d+(?:\.\d+)?/);
+    if (num) {
+      out.push(`<mn>${esc(num[0])}</mn>`);
+      i += num[0].length;
+      continue;
+    }
+    out.push(`<mo>${esc(s[i])}</mo>`);
+    i++;
+  }
+  return `<mrow>${out.join("")}</mrow>`;
+}
+
+/**
+ * @param {string} env
+ * @param {string} body
+ * @param {boolean} display
+ * @param {string} variant
+ * @param {number} depth
+ * @returns {string}
+ */
+function renderMatrixEnv(env, body, display, variant, depth) {
+  const rows = body.trim().split(/\\\\(?:\[[^\]]*\])?/).filter((r) => r.trim() !== "");
+  const mrows = rows.map((row) => {
+    const cells = row.split("&").map((c) => `<mtd>${renderMathNodes(c.trim(), display, variant, depth + 1)}</mtd>`).join("");
+    return `<mtr>${cells}</mtr>`;
+  }).join("");
+  const table = `<mtable>${mrows}</mtable>`;
+  if (env === "pmatrix") return `<mrow><mo stretchy="true">(</mo>${table}<mo stretchy="true">)</mo></mrow>`;
+  if (env === "bmatrix") return `<mrow><mo stretchy="true">[</mo>${table}<mo stretchy="true">]</mo></mrow>`;
+  if (env === "Bmatrix") return `<mrow><mo stretchy="true">{</mo>${table}<mo stretchy="true">}</mo></mrow>`;
+  if (env === "vmatrix") return `<mrow><mo stretchy="true">|</mo>${table}<mo stretchy="true">|</mo></mrow>`;
+  if (env === "Vmatrix") return `<mrow><mo stretchy="true">‖</mo>${table}<mo stretchy="true">‖</mo></mrow>`;
+  if (env === "cases") return `<mrow><mo stretchy="true">{</mo>${table}</mrow>`;
+  return table;
+}
+
+/**
+ * Recursive-descent LaTeX math -> MathML translator.
+ * @param {string} src
+ * @param {boolean} [display=false]
+ * @param {string} [variant=""]
+ * @param {number} [depth=0]
+ * @returns {string}
+ */
+function renderMathNodes(src, display = false, variant = "", depth = 0) {
+  if (!src || depth > 24) return esc(src || "");
+  /** @type {{ html: string, bigOp?: boolean }[]} */
+  const atoms = [];
+  let i = 0;
+
+  /** @param {string} raw @param {string} [overrideVariant] */
+  const emitLetter = (raw, overrideVariant) => {
+    const v = overrideVariant || variant;
+    const cls = v === "bold" ? " class=\"math-bf\"" : "";
+    const attr = v ? ` mathvariant="${v}"` : "";
+    return `<mi${cls}${attr}>${esc(raw)}</mi>`;
+  };
+
+  while (i < src.length) {
+    const ch = src[i];
+    if (/\s/.test(ch)) { i++; continue; }
+
+    if (ch === "^" || ch === "_") {
+      const baseItem = atoms.length ? atoms.pop() : { html: "<mrow></mrow>", bigOp: false };
+      let sub = null;
+      let sup = null;
+      while (i < src.length && (src[i] === "^" || src[i] === "_")) {
+        const op = src[i];
+        const arg = readBraced(src, i + 1);
+        const rendered = `<mrow>${renderMathNodes(arg.text, false, "", depth + 1)}</mrow>`;
+        if (op === "_") sub = rendered;
+        else sup = rendered;
+        i = arg.end;
+        while (i < src.length && /\s/.test(src[i])) i++;
+      }
+      const baseHtml = baseItem?.html || "<mrow></mrow>";
+      const useLimits = Boolean(display && baseItem?.bigOp);
+      if (sub && sup) {
+        atoms.push({ html: useLimits ? `<munderover>${baseHtml}${sub}${sup}</munderover>` : `<msubsup>${baseHtml}${sub}${sup}</msubsup>` });
+      } else if (sub) {
+        atoms.push({ html: useLimits ? `<munder>${baseHtml}${sub}</munder>` : `<msub>${baseHtml}${sub}</msub>` });
+      } else if (sup) {
+        atoms.push({ html: useLimits ? `<mover>${baseHtml}${sup}</mover>` : `<msup>${baseHtml}${sup}</msup>` });
+      }
+      continue;
+    }
+
+    if (ch === "{") {
+      const grp = readBraced(src, i);
+      atoms.push({ html: `<mrow>${renderMathNodes(grp.text, display, variant, depth + 1)}</mrow>` });
+      i = grp.end;
+      continue;
+    }
+
+    if (ch === "\\") {
+      const m = src.slice(i + 1).match(/^([A-Za-z]+|.)/);
+      if (!m) { i++; continue; }
+      const cmd = m[1];
+      i += 1 + cmd.length;
+
+      if (cmd === "frac" || cmd === "dfrac" || cmd === "tfrac" || cmd === "cfrac") {
+        const num = readBraced(src, i);
+        const den = readBraced(src, num.end);
+        i = den.end;
+        atoms.push({ html: `<mfrac><mrow>${renderMathNodes(num.text, false, variant, depth + 1)}</mrow><mrow>${renderMathNodes(den.text, false, variant, depth + 1)}</mrow></mfrac>` });
+        continue;
+      }
+      if (cmd === "sqrt") {
+        const root = readBracket(src, i);
+        const rad = readBraced(src, root.end);
+        i = rad.end;
+        const inner = `<mrow>${renderMathNodes(rad.text, false, variant, depth + 1)}</mrow>`;
+        atoms.push({ html: root.text !== null ? `<mroot>${inner}<mrow>${renderMathNodes(root.text, false, variant, depth + 1)}</mrow></mroot>` : `<msqrt>${inner}</msqrt>` });
+        continue;
+      }
+      if (cmd === "text" || cmd === "textrm" || cmd === "textbf" || cmd === "textit" || cmd === "mbox" || cmd === "operatorname") {
+        const arg = readBraced(src, i);
+        i = arg.end;
+        const style = cmd === "textbf" ? ' mathvariant="bold"' : cmd === "textit" ? ' mathvariant="italic"' : "";
+        atoms.push({ html: `<mtext${style}>${esc(arg.text)}</mtext>` });
+        continue;
+      }
+      if (cmd === "ce") {
+        const arg = readBraced(src, i);
+        i = arg.end;
+        atoms.push({ html: renderChemical(arg.text) });
+        continue;
+      }
+      if (Object.prototype.hasOwnProperty.call(FONT_VARIANTS, cmd)) {
+        const arg = readBraced(src, i);
+        i = arg.end;
+        atoms.push({ html: `<mrow>${renderMathNodes(arg.text, display, FONT_VARIANTS[cmd], depth + 1)}</mrow>` });
+        continue;
+      }
+      if (Object.prototype.hasOwnProperty.call(ACCENTS, cmd)) {
+        const arg = readBraced(src, i);
+        i = arg.end;
+        atoms.push({ html: `<mover accent="true"><mrow>${renderMathNodes(arg.text, false, variant, depth + 1)}</mrow><mo>${ACCENTS[cmd]}</mo></mover>` });
+        continue;
+      }
+      if (cmd === "underline") {
+        const arg = readBraced(src, i);
+        i = arg.end;
+        atoms.push({ html: `<munder accentunder="true"><mrow>${renderMathNodes(arg.text, false, variant, depth + 1)}</mrow><mo>_</mo></munder>` });
+        continue;
+      }
+      if (cmd === "left" || cmd === "right" || cmd === "big" || cmd === "Big" || cmd === "bigg" || cmd === "Bigg") {
+        while (i < src.length && /\s/.test(src[i])) i++;
+        if (src[i] === ".") { i++; continue; }
+        let delim = src[i] || "";
+        if (delim === "\\") {
+          const dm = src.slice(i + 1).match(/^([A-Za-z]+|.)/);
+          if (dm) { delim = MATH_SYMBOLS[dm[1]] ?? dm[1]; i += 1 + dm[1].length; }
+        } else if (delim) { i++; }
+        if (delim) atoms.push({ html: `<mo stretchy="true">${esc(delim)}</mo>` });
+        continue;
+      }
+      if (cmd === "begin") {
+        const envArg = readBraced(src, i);
+        const envName = envArg.text.trim();
+        const endTag = `\\end{${envName}}`;
+        const endIdx = src.indexOf(endTag, envArg.end);
+        if (endIdx >= 0) {
+          let body = src.slice(envArg.end, endIdx);
+          if (envName === "array") {
+            const colSpec = readBraced(body, 0);
+            body = body.slice(colSpec.end);
+          }
+          atoms.push({ html: renderMatrixEnv(envName, body, display, variant, depth + 1) });
+          i = endIdx + endTag.length;
+          continue;
+        }
+        i = envArg.end;
+        continue;
+      }
+      if (cmd === "limits" || cmd === "nolimits" || cmd === "displaystyle" || cmd === "textstyle") continue;
+      if (cmd === "not") {
+        while (i < src.length && /\s/.test(src[i])) i++;
+        if (src[i] === "=") { i++; atoms.push({ html: "<mo>≠</mo>" }); continue; }
+        continue;
+      }
+      if (NAMED_FUNCS.has(cmd)) {
+        atoms.push({ html: `<mi mathvariant="normal">${esc(cmd)}</mi>`, bigOp: BIG_OPS.has(cmd) });
+        continue;
+      }
+      if (Object.prototype.hasOwnProperty.call(MATH_SYMBOLS, cmd)) {
+        const sym = MATH_SYMBOLS[cmd];
+        if (!sym) continue;
+        const isLetter = /^[α-ωΑ-ΩϵεϑϖϱςϕφÅℏℓℜℑℵ℘]$/.test(sym);
+        atoms.push({
+          html: isLetter ? emitLetter(sym) : `<mo>${esc(sym)}</mo>`,
+          bigOp: BIG_OPS.has(cmd)
+        });
+        continue;
+      }
+      if (cmd === "\\") { atoms.push({ html: "<mspace linebreak=\"newline\"/>" }); continue; }
+      atoms.push({ html: `<mi mathvariant="normal">${esc(cmd)}</mi>` });
+      continue;
+    }
+
+    if (/[0-9]/.test(ch)) {
+      const m = src.slice(i).match(/^\d+(?:\.\d+)?/);
+      const num = m ? m[0] : ch;
+      atoms.push({ html: `<mn>${esc(num)}</mn>` });
+      i += num.length;
+      continue;
+    }
+
+    if (/[A-Za-z]/.test(ch)) {
+      if (variant === "normal") {
+        const m = src.slice(i).match(/^[A-Za-z]+/);
+        const word = m ? m[0] : ch;
+        atoms.push({ html: emitLetter(word, "normal") });
+        i += word.length;
+      } else {
+        atoms.push({ html: emitLetter(ch) });
+        i++;
+      }
+      continue;
+    }
+
+    if (ch === "'") { atoms.push({ html: "<mo>′</mo>" }); i++; continue; }
+    if (ch === "-") { atoms.push({ html: "<mo>−</mo>" }); i++; continue; }
+    atoms.push({ html: `<mo>${esc(ch)}</mo>` });
+    i++;
+  }
+  return atoms.map((a) => a.html).join("");
+}
+
+/**
+ * Render one LaTeX math expression as safe native MathML.
+ * @param {string} tex
+ * @param {boolean} [display=false]
+ * @returns {string}
+ */
+function renderLatexToMathMl(tex, display = false) {
+  const inner = renderMathNodes(String(tex || "").trim(), display);
+  const tag = `<math xmlns="http://www.w3.org/1998/Math/MathML" display="${display ? "block" : "inline"}"><mrow>${inner}</mrow></math>`;
+  return display ? `<div class="md-math-block">${tag}</div>` : `<span class="md-math-inline">${tag}</span>`;
+}
+
+/**
+ * Resolve a Markdown image reference against inlineImages or safe HTTP(S) URLs.
+ * @param {string} rawSrc
+ * @param {Record<string, string> | null | undefined} inlineImages
+ * @returns {string | null}
+ */
+function resolveImageSrc(rawSrc, inlineImages) {
+  const clean = String(rawSrc || "").trim().replace(/^<|>$/g, "").replace(/\s+"[^"]*"\s*$/, "").trim();
+  if (!clean) return null;
+  if (inlineImages && typeof inlineImages === "object") {
+    const direct = inlineImages[clean];
+    if (typeof direct === "string" && SAFE_DATA_IMAGE_RE.test(direct)) return direct;
+    let decoded = clean;
+    try { decoded = decodeURIComponent(clean); } catch {}
+    const byDecoded = inlineImages[decoded];
+    if (typeof byDecoded === "string" && SAFE_DATA_IMAGE_RE.test(byDecoded)) return byDecoded;
+    const base = decoded.split(/[\\/]/).pop() || "";
+    if (base && typeof inlineImages[base] === "string" && SAFE_DATA_IMAGE_RE.test(inlineImages[base])) {
+      return inlineImages[base];
+    }
+  }
+  if (SAFE_DATA_IMAGE_RE.test(clean)) return clean;
+  return safeWebUrl(clean);
+}
+
+/**
+ * Render inline Markdown (code, math, images, links, bold, italic, strike).
+ * @param {string} text
+ * @param {Record<string, string> | null | undefined} inlineImages
+ * @returns {string}
+ */
+function renderInline(text, inlineImages) {
+  /** @type {string[]} */
+  const slots = [];
+  /** @param {string} html */
+  const hold = (html) => {
+    const idx = slots.push(html) - 1;
+    return `\uE000${idx}\uE001`;
+  };
+
+  let out = String(text || "");
+
+  // 1. Inline code spans
+  out = out.replace(/`([^`\n]+)`/g, (_m, code) => hold(`<code>${esc(code)}</code>`));
+
+  // 2. Display math written inline ($$...$$ or \[...\])
+  out = out.replace(/\$\$([\s\S]+?)\$\$/g, (_m, tex) => hold(renderLatexToMathMl(tex, true)));
+  out = out.replace(/\\\[([\s\S]+?)\\\]/g, (_m, tex) => hold(renderLatexToMathMl(tex, true)));
+
+  // 3. Inline LaTeX math ($...$ and \(...\))
+  out = out.replace(/\\\(([^)\n]+?)\\\)/g, (_m, tex) => hold(renderLatexToMathMl(tex, false)));
+  out = out.replace(/(?<!\\)\$(?!\s)((?:\\.|[^$\n\\])+?)(?<!\s)\$/g, (full, tex) => {
+    // Avoid misparsing currency ranges like "$10 and $20" unless math-like.
+    if (/^\d+(?:[.,]\d+)?$/.test(tex.trim())) return full;
+    return hold(renderLatexToMathMl(tex, false));
+  });
+  out = out.replace(/(?<!\\)\$\s*((?:\\.|[^$\n\\])+?)\s*\$/g, (full, tex) => {
+    if (!/[\\^_{}=]/.test(tex)) return full;
+    return hold(renderLatexToMathMl(tex, false));
+  });
+
+  // 4. Obsidian wikilink images ![[file|alt]]
+  out = out.replace(/!\[\[([^\]|\n]+)(?:\|([^\]\n]*))?\]\]/g, (_m, ref, alt) => {
+    const src = resolveImageSrc(ref, inlineImages);
+    const label = (alt || ref || "").trim();
+    if (!src) return hold(`<span class="md-img-missing">[图片: ${esc(label)}]</span>`);
+    return hold(`<figure class="md-figure"><img src="${esc(src)}" alt="${esc(label)}" loading="lazy">${alt ? `<figcaption>${esc(alt.trim())}</figcaption>` : ""}</figure>`);
+  });
+
+  // 5. Standard Markdown images ![alt](src)
+  out = out.replace(/!\[([^\]\n]*)\]\(([^)\n]+)\)/g, (_m, alt, ref) => {
+    const src = resolveImageSrc(ref, inlineImages);
+    const label = (alt || "").trim();
+    if (!src) return hold(`<span class="md-img-missing">[图片${label ? `: ${esc(label)}` : ""}]</span>`);
+    return hold(`<figure class="md-figure"><img src="${esc(src)}" alt="${esc(label || "论文配图")}" loading="lazy">${label ? `<figcaption>${esc(label)}</figcaption>` : ""}</figure>`);
+  });
+
+  // 6. Standard Markdown links [label](url)
+  out = out.replace(/\[([^\]\n]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_m, label, rawUrl) => {
+    const url = safeWebUrl(rawUrl.replace(/^<|>$/g, ""));
+    if (!url) return esc(label);
+    return hold(`<button type="button" class="md-link ext-link-btn" data-url="${esc(url)}" title="${esc(url)}">${esc(label)}</button>`);
+  });
+
+  // 6b. Safe academic inline sub/sup and line breaks (strictly attribute-free, inner text escaped)
+  out = out.replace(/<(sup|sub)>([^<>\n]{1,40})<\/\1>/gi, (_m, tag, inner) => {
+    const safeTag = tag.toLowerCase();
+    return hold(`<${safeTag}>${esc(inner)}</${safeTag}>`);
+  });
+  out = out.replace(/<br\s*\/?>/gi, () => hold("<br>"));
+
+  // Escape all remaining plain text before applying typography tags.
+  out = esc(out);
+
+  // 7. Bold, italic, strikethrough
+  out = out.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+  out = out.replace(/__([^_\n]+)__/g, "<strong>$1</strong>");
+  out = out.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
+  out = out.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, "<em>$1</em>");
+
+  // Restore placeholder tokens
+  out = out.replace(/\uE000(\d+)\uE001/g, (_m, idx) => slots[Number(idx)] ?? "");
+  return out;
+}
+
+/**
+ * Split one Markdown table row into trimmed cell strings.
+ * @param {string} line
+ * @returns {string[]}
+ */
+function splitTableRow(line) {
+  let trimmed = line.trim();
+  if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
+  if (trimmed.endsWith("|")) trimmed = trimmed.slice(0, -1);
+  const cells = [];
+  let cur = "";
+  for (let i = 0; i < trimmed.length; i++) {
+    if (trimmed[i] === "\\" && trimmed[i + 1] === "|") { cur += "|"; i++; continue; }
+    if (trimmed[i] === "|") { cells.push(cur.trim()); cur = ""; continue; }
+    cur += trimmed[i];
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+/** @param {string} line */
+function isTableSeparator(line) {
+  const trimmed = line.trim();
+  if (!trimmed.includes("|") && !trimmed.includes("-")) return false;
+  const cells = splitTableRow(trimmed);
+  return cells.length >= 1 && cells.every((c) => /^:?-{3,}:?$/.test(c));
+}
+
+/**
+ * Render Markdown text with headings, GFM tables, lists, code blocks, images, and LaTeX MathML.
+ * @param {string} markdown
+ * @param {Record<string, string> | null} [inlineImages=null]
+ * @returns {string}
+ */
+function renderMarkdown(markdown, inlineImages = null) {
+  const lines = String(markdown || "").replace(/\r\n?/g, "\n").split("\n");
+  /** @type {string[]} */
+  const blocks = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed) { i++; continue; }
+
+    // Fenced code blocks
+    const fence = trimmed.match(/^(```+|~~~+)(.*)$/);
+    if (fence) {
+      const marker = fence[1][0].repeat(fence[1].length);
+      const lang = fence[2].trim();
+      const codeLines = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith(marker)) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++;
+      blocks.push(`<pre class="md-code">${lang ? `<span class="md-code-lang">${esc(lang)}</span>` : ""}<code>${esc(codeLines.join("\n"))}</code></pre>`);
+      continue;
+    }
+
+    // Display math blocks ($$ ... $$ or \[ ... \])
+    if (trimmed.startsWith("$$") || trimmed === "\\[") {
+      const isBracket = trimmed === "\\[";
+      const closeTok = isBracket ? "\\]" : "$$";
+      if (!isBracket && trimmed.length > 4 && trimmed.endsWith("$$")) {
+        blocks.push(renderLatexToMathMl(trimmed.slice(2, -2), true));
+        i++;
+        continue;
+      }
+      const mathLines = [];
+      const firstRest = isBracket ? "" : trimmed.slice(2);
+      if (firstRest) mathLines.push(firstRest);
+      i++;
+      while (i < lines.length) {
+        const cur = lines[i].trim();
+        if (cur.endsWith(closeTok)) {
+          const before = cur.slice(0, cur.length - closeTok.length);
+          if (before) mathLines.push(before);
+          i++;
+          break;
+        }
+        mathLines.push(lines[i]);
+        i++;
+      }
+      blocks.push(renderLatexToMathMl(mathLines.join("\n"), true));
+      continue;
+    }
+
+    // Headings
+    const heading = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
+    if (heading) {
+      const level = heading[1].length;
+      blocks.push(`<h${level} class="md-h${level}">${renderInline(heading[2], inlineImages)}</h${level}>`);
+      i++;
+      continue;
+    }
+
+    // Horizontal rule
+    if (/^\s{0,3}(?:---+|\*\*\*+|___+)\s*$/.test(line)) {
+      blocks.push("<hr class=\"md-hr\">");
+      i++;
+      continue;
+    }
+
+    // GFM Table
+    if (line.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+      const headers = splitTableRow(line);
+      const sepCells = splitTableRow(lines[i + 1]);
+      const aligns = sepCells.map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : "left"));
+      i += 2;
+      const bodyRows = [];
+      while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
+        bodyRows.push(splitTableRow(lines[i]));
+        i++;
+      }
+      const thead = `<thead><tr>${headers.map((h, idx) => `<th style="text-align:${aligns[idx] || "left"}">${renderInline(h, inlineImages)}</th>`).join("")}</tr></thead>`;
+      const tbody = bodyRows.length
+        ? `<tbody>${bodyRows.map((row) => `<tr>${headers.map((_h, idx) => `<td style="text-align:${aligns[idx] || "left"}">${renderInline(row[idx] || "", inlineImages)}</td>`).join("")}</tr>`).join("")}</tbody>`
+        : "";
+      blocks.push(`<div class="md-table-wrap"><table class="md-table">${thead}${tbody}</table></div>`);
+      continue;
+    }
+
+    // Blockquote
+    if (/^\s{0,3}>\s?/.test(line)) {
+      const quoteLines = [];
+      while (i < lines.length && /^\s{0,3}>\s?/.test(lines[i])) {
+        quoteLines.push(lines[i].replace(/^\s{0,3}>\s?/, ""));
+        i++;
+      }
+      blocks.push(`<blockquote class="md-quote">${renderMarkdown(quoteLines.join("\n"), inlineImages)}</blockquote>`);
+      continue;
+    }
+
+    // Unordered or ordered list
+    const ulMatch = line.match(/^\s*[-*+]\s+(.+)$/);
+    const olMatch = line.match(/^\s*\d+[.)]\s+(.+)$/);
+    if (ulMatch || olMatch) {
+      const ordered = Boolean(olMatch);
+      const items = [];
+      while (i < lines.length) {
+        const m = ordered ? lines[i].match(/^\s*\d+[.)]\s+(.+)$/) : lines[i].match(/^\s*[-*+]\s+(.+)$/);
+        if (!m) break;
+        let body = m[1];
+        const task = !ordered && body.match(/^\[([ xX])\]\s+(.+)$/);
+        if (task) {
+          const checked = task[1].toLowerCase() === "x";
+          items.push(`<li class="md-task"><input type="checkbox" disabled ${checked ? "checked" : ""}><span>${renderInline(task[2], inlineImages)}</span></li>`);
+        } else {
+          items.push(`<li>${renderInline(body, inlineImages)}</li>`);
+        }
+        i++;
+      }
+      blocks.push(ordered ? `<ol class="md-list">${items.join("")}</ol>` : `<ul class="md-list">${items.join("")}</ul>`);
+      continue;
+    }
+
+    // Paragraph (collect contiguous plain lines)
+    const para = [];
+    while (i < lines.length) {
+      const cur = lines[i];
+      const t = cur.trim();
+      if (!t || /^\s{0,3}(?:#{1,6}\s|>\s?|(?:---+|\*\*\*+|___+)\s*$|```|~~~|\$\$|\\\[)/.test(cur) ||
+          /^\s*(?:[-*+]|\d+[.)])\s+/.test(cur) ||
+          (cur.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1]))) {
+        break;
+      }
+      para.push(cur);
+      i++;
+    }
+    if (para.length) {
+      blocks.push(`<p class="md-p">${renderInline(para.join("\n"), inlineImages).replace(/\n/g, "<br>")}</p>`);
+    } else {
+      i++;
+    }
+  }
+  return blocks.join("");
+}
+return Object.freeze({ renderLatexToMathMl, renderMarkdown });
+})();
+const __mod_src_panel_modules_markdown_view = MarkdownView;
 const Workbench = (() => {
 // @ts-check
 const languages = {
@@ -3783,7 +4721,149 @@ const languages = {
     nav: ["Find", "Hits", "Map", "Saved", "Past", "PDF", "Prefs"],
     help: "Keyboard shortcuts", close: "Close", search: "Keywords, DOI or paper ID",
     history: "Search titles, DOIs, authors, tags or notes", submit: "Find", clear: "Clear",
-    keys: ["Focus search", "Next / previous paper", "Toggle bookmark", "Open paper", "Close current layer", "Show shortcuts"]
+    keys: ["Focus search", "Next / previous paper", "Toggle bookmark", "Open paper", "Close current layer", "Show shortcuts"],
+    ids: {
+      configTitle: "Settings",
+      btnCloseConfig: "Back",
+      btnSaveConfig: "Save changes",
+      btnTestZoteroConn: "Test",
+      btnGlobalUndoZotero: "Undo last import",
+      btnPickGlobalSaveDir: "Browse",
+      btnOpenSaveDir: "Open",
+      btnPickDoc2mdSubdir: "Browse",
+      configPathHelp: "Use a workspace-relative path or an absolute local path.",
+      btnSaveDefaultSearchPrefs: "Save defaults",
+      btnExportBackup: "Export backup",
+      btnImportBackup: "Restore backup",
+      btnCheckStorage: "Check cache",
+      btnPruneRuns: "Prune old runs (keep 35)",
+      btnRunDoctorInCfg: "Diagnostics",
+      showShortcuts: "Shortcuts",
+      copyDiagnostics: "Copy diagnostics",
+      btnClearSavedKeys: "Clear saved keys",
+      currentMode: "Topic Search",
+      filterToggle: "Filters",
+      btnAskAiTranslateSearch: "Translate & search",
+      btnSwitchExaForZh: "Search Chinese via Exa",
+      btnGetExtKeyLink: "Get key ↗",
+      btnJumpConfigFromSerper: "Configure key",
+      btnExecExtSearch: "Search",
+      btnExecAuthor: "Find author & works",
+      btnExecEpmc: "Search",
+      btnPickStudioRefImage: "Pick image",
+      btnExecStudio: "Run Studio",
+      graphLegendToggle: "Legend",
+      graphFilterState: "Filters",
+      btnExportGraphSvg: "Export SVG",
+      btnResetGraphZoom: "Reset",
+      basketHeadingLabel: "Saved Papers",
+      basketCiteToggle: "Cite",
+      basketManageToggle: "Manage",
+      btnCopyCitation: "Copy all",
+      basketTagScopeLabel: "Active topic tag only",
+      btnBatchSaveBasketToZotero: "Save to Zotero",
+      btnSendBasketToChat: "Compare in chat",
+      btnExportBasketBib: "Export .bib",
+      btnExportBasketRis: "Export .ris",
+      btnExportBasketCsv: "Export .csv",
+      btnExportBasketMd: "Export .md",
+      btnClearBasket: "Clear saved",
+      runsManageToggle: "Manage",
+      btnMergeSelectedRuns: "Merge",
+      btnDiffSelectedRuns: "Diff two runs",
+      btnDeleteSelectedRuns: "Delete selected",
+      btnClearAllRuns: "Clear all history",
+      parseHeading: "Document Parsing",
+      btnPickDoc2mdBatchFiles: "Batch parse",
+      btnDoc2mdDoctor: "Diagnostics",
+      btnLoadZoteroPdfs: "Find PDFs",
+      btnClearDoc2mdMeta: "Clear metadata",
+      btnPickDoc2mdRawDir: "Browse",
+      btnPickDoc2mdMainFile: "Browse file",
+      btnPickDoc2mdSiFile: "Pick PDF",
+      btnClearDoc2mdSiFile: "Remove",
+      btnPickDoc2mdPptxFile: "Pick PPTX",
+      btnPickDoc2mdChaptersJson: "Pick JSON",
+      btnPickDoc2mdSaveDir: "Browse",
+      btnOpenDoc2mdSaveDir: "Open",
+      btnJumpConfigFromDoc2md: "Set Token",
+      btnSwitchLocalFastEngine: "Use local engine",
+      btnExecDoc2md: "Convert to Markdown",
+      doc2mdHistoryHeading: "Parse History",
+      btnRefreshDoc2mdJobs: "Refresh",
+      btnClearDoc2mdJobs: "Clear finished",
+      btnBackToList: "Back to list",
+      confirmActionCancel: "Cancel"
+    },
+    placeholders: {
+      qSearchYearFrom: "e.g. 2021",
+      qSearchYearTo: "e.g. 2026",
+      qExtQuery: "e.g. single atom NiO carbon nitride photocatalytic hydrogen",
+      qExtYearFrom: "e.g. 2021",
+      qExtYearTo: "e.g. 2026",
+      qAuthorName: "e.g. Tian Xie",
+      qAuthorTopic: "e.g. photocatalysis",
+      qAuthorFromPaper: "Paper DOI",
+      qAuthorId: "Optional, e.g. A5047449616",
+      qAuthorYearFrom: "Optional",
+      qEpmcQuery: "e.g. PMC12710600 or DOI",
+      qStudioPrompt: "Describe the figure or paste text for citation matching",
+      qStudioRefImage: "PNG or JPG URL / path",
+      qStudioCiteField: "e.g. materials science",
+      doc2mdZoteroQueryInput: "Title, author, year or DOI",
+      doc2mdMainFileInput: "Paste local file path",
+      doc2mdSiFileInput: "Supplementary PDF path",
+      doc2mdSaveDirInput: "Workspace relative or absolute path",
+      doc2mdFolderNameInput: "Auto-named from paper metadata"
+    },
+    selectors: [
+      [".rail-name", "Sanmu Scholar"],
+      [".wordmark h1", "Literature Search"],
+      ["#tab-runs .shelf-heading h2", "Search History"],
+      ['#searchModeBar [data-mode="search"]', "Topic Search"],
+      ['#searchModeBar [data-mode="serper"]', "Extended Search"],
+      ['#searchModeBar [data-mode="author"]', "Author Works"],
+      ['#searchModeBar [data-mode="epmc"]', "Fulltext & SI"],
+      ['#searchModeBar [data-mode="ai4s-studio"]', "Draw & Auto-Cite"],
+      ['.graph-layout-btn[data-layout="force"]', "Network"],
+      ['.graph-layout-btn[data-layout="timeline"]', "Timeline"],
+      ['#doc2mdSourceBar [data-src="local"]', "Local file"],
+      ['#doc2mdSourceBar [data-src="papers"]', "Downloaded"],
+      ['.doc2md-quick-dir-chip[data-dir="__default__"]', "Default"],
+      ['.doc2md-quick-dir-chip[data-dir="sanmu-library/papers"]', "Papers"],
+      ['.doc2md-quick-dir-chip[data-dir="sanmu-library/slides"]', "Slides"],
+      ['.doc2md-quick-dir-chip[data-dir="sanmu-library/books"]', "Books"],
+      ['label[for="qTopicSort"]', "Sort by"],
+      ['label[for="qSearchYearFrom"]', "Year from"],
+      ['label[for="qSearchYearTo"]', "Year to"],
+      ['label[for="qSearchLimit"]', "Per-source limit (1-20)"],
+      ['label[for="qExtChannel"]', "Provider"],
+      ['label[for="qExtQuery"]', "Query"],
+      ['label[for="qExtYearFrom"]', "Year from"],
+      ['label[for="qExtYearTo"]', "Year to"],
+      ['label[for="qExtLimit"]', "Result limit"],
+      ['label[for="qAuthorName"]', "Author name"],
+      ['label[for="qAuthorProvider"]', "Provider"],
+      ['label[for="qAuthorTopic"]', "Research topic"],
+      ['label[for="qAuthorSort"]', "Sort works"],
+      ['label[for="qAuthorLimit"]', "Max results"],
+      ['label[for="qEpmcQuery"]', "Query, DOI, PMCID or PMID"],
+      ['label[for="qEpmcSort"]', "Sort by"],
+      ['label[for="qEpmcLimit"]', "Result limit"],
+      ['label[for="qStudioToolMode"]', "AI4Scholar tool"],
+      ['label[for="qStudioRefImage"]', "Reference image URL or local path"],
+      ['label[for="doc2mdModeSelect"]', "Document type"],
+      ['label[for="doc2mdEngineSelect"]', "Parser engine"],
+      ['label[for="doc2mdLangSelect"]', "OCR language"],
+      ['label[for="doc2mdReadingOrderSelect"]', "Reading order"],
+      ['label[for="doc2mdSaveDirInput"]', "Save directory"],
+      ['label[for="doc2mdFolderNameInput"]', "Subfolder name"],
+      ['label[for="globalZoteroColSelect"]', "Import target collection"],
+      ['label[for="cfgZoteroUrl"]', "Local Zotero URL"],
+      ['label[for="globalSaveDirInput"]', "PDF & SI folder"],
+      ['label[for="cfgDoc2mdSubdirInput"]', "Parsed Markdown folder"],
+      ['label[for="cfgDefaultLimit"]', "Default per-source limit (1-20)"]
+    ]
   }
 };
 
@@ -3833,6 +4913,7 @@ const __mod_src_panel_modules_workbench = Workbench;
       let rpcId = 1;
       const pendingRpc = new Map();
       let hostInitialized = false;
+      let hostCapabilities = {};
       let initPromise = null;
       let bannerOpenPath = null;
       let bannerUndoZotero = null;
@@ -3958,7 +5039,7 @@ const __mod_src_panel_modules_workbench = Workbench;
 
       function getChosenSaveDir() {
         const val = document.getElementById("globalSaveDirInput")?.value?.trim();
-        return val || state.panelData?.settings?.exportSubdir || "00-收件箱-待整理/文献检索";
+        return val || state.panelData?.settings?.exportSubdir || DEFAULT_SETTINGS.exportSubdir;
       }
 
       function getChosenZoteroCol() {
@@ -4296,7 +5377,7 @@ const __mod_src_panel_modules_workbench = Workbench;
         } else if (data.method === "ui/notifications/tool-result") {
           const sc = data.params?.structuredContent;
           if (data.params?.isError || sc?.error) {
-            reportActionError(new Error(sc?.error?.message || data.params?.content?.[0]?.text || "操作未成功"));
+            reportActionError(new Error(cleanToolErrorText(sc?.error?.message || data.params?.content?.[0]?.text || "操作未成功")));
           } else if (isPanelState(sc)) {
             updatePanelData(sc, true);
           }
@@ -4310,10 +5391,11 @@ const __mod_src_panel_modules_workbench = Workbench;
           try {
             const res = await sendRpcRequest("ui/initialize", {
               appCapabilities: {},
-              appInfo: { name: "sanmu-paper-search", version: "1.11.1" },
+              appInfo: { name: "sanmu-paper-search", version: "1.12.0" },
               protocolVersion: "2026-01-26"
             }, 10000);
             if (res?.hostContext) applyHostContext(res.hostContext);
+            hostCapabilities = res?.hostCapabilities && typeof res.hostCapabilities === "object" ? res.hostCapabilities : {};
             sendRpcNotification("ui/notifications/initialized", {});
             hostInitialized = true;
           } catch (err) {
@@ -4400,7 +5482,9 @@ const __mod_src_panel_modules_workbench = Workbench;
         target.scrollIntoView?.({ block: "start" });
       }
 
-      // Never retain inputs, payloads, free-form exception messages or file paths.
+      function cleanToolErrorText(raw) {
+        return String(raw || "操作未成功").replace(/^\[sanmu-paper-search error\]\s*/i, "").trim() || "操作未成功";
+      }
       const recentRequests = [];
       const knownErrors = new Set(["validation_error", "not_found", "conflict", "lock_busy", "job_active",
         "corrupt_data", "dependency_missing", "timeout", "permission_denied", "execution_failed"]);
@@ -4449,7 +5533,7 @@ const __mod_src_panel_modules_workbench = Workbench;
             const sc = res?.structuredContent;
             if (res?.isError || sc?.error) {
               if (knownErrors.has(sc?.error?.kind)) outcome = sc.error.kind;
-              throw new Error(sc?.error?.message || (typeof sc?.error === "string" ? sc.error : null) || res?.content?.[0]?.text || "操作未成功");
+              throw new Error(cleanToolErrorText(sc?.error?.message || (typeof sc?.error === "string" ? sc.error : null) || res?.content?.[0]?.text || "操作未成功"));
             }
             if (lookup) {
               if (!sc?.subRun) throw new Error("未返回查询结果，请在历史中核对。");
@@ -4525,6 +5609,15 @@ const __mod_src_panel_modules_workbench = Workbench;
           runId,
           relativePath: targetPath,
           openInSystem: true
+        });
+      }
+
+      async function revealLocalPathInSystem(targetPath, runId = "local") {
+        if (!targetPath) return;
+        await callTool("read_run_file", {
+          runId,
+          relativePath: targetPath,
+          revealInFolder: true
         });
       }
 
@@ -4614,23 +5707,119 @@ const __mod_src_panel_modules_workbench = Workbench;
         }
       }
 
-      async function sendToChat(promptText, contextData = null) {
+      function stripLeadingIcon(text) {
+        return String(text || "").replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "").trim();
+      }
+
+      function formatCleanVenueRank(paper) {
+        const vr = paper?.venue_rank;
+        if (!vr) return "";
+        const badges = Array.isArray(vr.badges) ? vr.badges.map(stripLeadingIcon).filter(Boolean) : [];
+        if (badges.length) return badges.join(" · ");
+        return stripLeadingIcon(vr.summary || "");
+      }
+
+      function formatCompactAuthors(paper, limit = 3) {
+        const names = (paper?.authors || []).map((a) => a?.name).filter(Boolean);
+        if (!names.length) return "";
+        return names.length > limit ? `${names.slice(0, limit).join(", ")} 等` : names.join(", ");
+      }
+
+      function buildPaperAnalysisDraft(paper) {
+        if (!paper) return "";
+        const title = paper.title || "Untitled";
+        const authors = formatCompactAuthors(paper, 3);
+        const journal = safeJournalStr(paper);
+        const rank = formatCleanVenueRank(paper);
+        const doi = paper.identifiers?.doi?.[0] || "";
+        const url = doi ? `https://doi.org/${doi}` : safeWebUrl(paper.url || paper.clickable_links?.[0]?.url) || "";
+        const venueLine = [journal, paper.year, rank].filter(Boolean).join(" · ");
+        const localFiles = [
+          paper.local_pdf_path ? `PDF: \`${paper.local_pdf_path}\`` : "",
+          paper.doc2md_md_path ? `解析稿: \`${paper.doc2md_md_path}\`` : "",
+          paper.sciverse_excerpt_path ? `SciVerse 切片: \`${paper.sciverse_excerpt_path}\`` : "",
+          paper.epmc_saved_dir ? `SI 目录: \`${paper.epmc_saved_dir}\`` : ""
+        ].filter(Boolean);
+        const tags = Array.isArray(paper.user_tags) ? paper.user_tags.filter(Boolean) : [];
+        const note = String(paper.user_note || "").trim();
+
+        const lines = [
+          `请帮我分析这篇论文：`,
+          `- **标题**：${title}`,
+          ...(authors ? [`- **作者**：${authors}`] : []),
+          ...(venueLine ? [`- **出处**：${venueLine}`] : []),
+          ...(doi ? [`- **DOI**：${doi}`] : url ? [`- **链接**：${url}`] : []),
+          ...(localFiles.length ? [`- **本地文件**：${localFiles.join("；")}`] : []),
+          ...(tags.length ? [`- **标签**：${tags.join("、")}`] : []),
+          ...(note ? [`- **批注**：${note}`] : []),
+          ``,
+          `请总结核心创新点、关键方法与局限性；如需核对完整摘要或原文细节，可按需读取本地文件或调用文献工具。`
+        ];
+        return lines.join("\n");
+      }
+
+      function buildRawItemDraft(item) {
+        if (!item) return "";
+        const title = item.title || item.id || `检索结果 #${item.index || ""}`;
+        const sourceInfo = item.publicationInfo || item.publicationNumber || "";
+        const url = item.link || item.url || "";
+        const rawSnippet = String(item.snippet || item.text || "").replace(/\s+/g, " ").trim();
+        const snippet = rawSnippet.length > 260 ? `${rawSnippet.slice(0, 260)}…` : rawSnippet;
+        return [
+          `请帮我分析这条检索结果：`,
+          `- **标题**：${title}`,
+          ...(sourceInfo ? [`- **来源**：${sourceInfo}`] : []),
+          ...(url ? [`- **链接**：${url}`] : []),
+          ...(snippet ? [`- **摘录**：${snippet}`] : [])
+        ].join("\n");
+      }
+
+      function buildRunScreeningDraft(bundle, humanTitle, totalCount) {
+        const lines = [
+          `我完成了一轮文献检索，请读取该批次结果并按课题相关性做初筛与精读排序：`,
+          `- **检索任务**：${humanTitle || bundle?.runId || "当前批次"}（共 ${totalCount} 条）`,
+          ...(bundle?.runId ? [`- **批次 ID**：\`${bundle.runId}\``] : []),
+          ...(bundle?.runDir ? [`- **本地目录**：\`${bundle.runDir}\``] : [])
+        ];
+        return lines.join("\n");
+      }
+
+      function buildBasketComparisonDraft(basket) {
+        const items = Array.isArray(basket) ? basket : [];
+        const rows = items.map((p, i) => {
+          const doi = p.identifiers?.doi?.[0];
+          const journal = safeJournalStr(p);
+          const meta = [p.year, journal, doi ? `DOI:${doi}` : "", p.local_pdf_path ? "已有本地PDF" : ""].filter(Boolean).join(" · ");
+          return `${i + 1}. **${p.title || "Untitled"}**${meta ? `（${meta}）` : ""}`;
+        });
+        return [
+          `我收藏了以下 ${items.length} 篇候选文献，请帮我做横向对比并规划精读优先级：`,
+          ...rows
+        ].join("\n");
+      }
+
+      async function sendToChat(promptText, _unusedContext = null) {
+        const text = String(promptText || "").trim();
+        if (!text) return;
         try {
           await ensureInitialized();
-          if (contextData) {
-            await sendRpcRequest("ui/update-model-context", {
-              content: [{ type: "text", text: JSON.stringify(contextData, null, 2) }]
-            }, 10000).catch(() => {});
+          if (hostCapabilities?.draft) {
+            const res = await sendRpcRequest("ui/insert-draft", { text }, 10000);
+            if (res?.status === "applied" || res?.status === "preserved") {
+              showBanner("已填入对话框草稿（已保留原有内容），可直接编辑后发送。", "success");
+              return;
+            }
+            if (res?.status === "blocked") {
+              await copyTextToClipboard(text);
+              showBanner("对话框当前正在提交，已将草稿复制到剪贴板，请稍后粘贴。", "info");
+              return;
+            }
           }
-          const res = await sendRpcRequest("ui/message", {
-            role: "user",
-            content: [{ type: "text", text: promptText }]
-          }, 10000);
-          if (res?.isError) throw new Error("宿主未接收消息");
-          showBanner("已发送到当前客户端对话框！", "success");
+          await copyTextToClipboard(text);
+          showBanner("已将分析草稿复制到剪贴板，请粘贴到对话框编辑后发送。", "info");
         } catch {
-          await copyTextToClipboard(promptText);
-          showBanner("已自动复制精读与分析指令！请直接在当前会话（Claude/Codex/Pi/DSH）中粘贴发送给助手。", "info");
+          await copyTextToClipboard(text);
+          showBanner("已将分析草稿复制到剪贴板，请粘贴到对话框编辑后发送。", "info");
         }
       }
 
@@ -4638,11 +5827,11 @@ const __mod_src_panel_modules_workbench = Workbench;
 
       function buildDeepReadHandoffPrompt(paper) {
         if (!paper) return "";
-        const doi = paper.identifiers?.doi?.[0] || "未标注";
-        const journalStr = safeJournalStr(paper) || "未标注";
-        const authorsStr = (paper.authors || []).map((a) => a.name).filter(Boolean).slice(0, 8).join(", ") || "Unknown";
-        const rankBadges = (paper.venue_rank?.badges || []).join(" · ") || paper.venue_rank?.summary || "未标注";
-        const pdfPath = paper.local_pdf_path || "未下载主文 PDF";
+        const doi = paper.identifiers?.doi?.[0] || "";
+        const journalStr = safeJournalStr(paper);
+        const authorsStr = formatCompactAuthors(paper, 5);
+        const rankBadges = formatCleanVenueRank(paper);
+        const pdfPath = paper.local_pdf_path || "";
         const siDir = paper.epmc_saved_dir || "";
         const siFiles = Array.isArray(paper.epmc_suppl_files) ? paper.epmc_suppl_files : [];
         const svDir = paper.sciverse_saved_dir || "";
@@ -4655,52 +5844,32 @@ const __mod_src_panel_modules_workbench = Workbench;
         const saveDir = getChosenSaveDir();
 
         const lines = [
-          `请调用 \`/sanmu-paper-reader\` 技能对以下已落盘文献执行深度图文精读与实验复现充分性评估：`,
+          `请调用 \`/sanmu-paper-reader\` 技能对以下文献执行图文精读与实验复现评估：`,
           ``,
-          `### 1. 论文核心元数据`,
           `- **标题**：${paper.title || "Untitled"}`,
-          `- **作者**：${authorsStr}`,
-          `- **发表年份**：${paper.year || "未知"}`,
-          `- **DOI**：${doi}`,
-          `- **期刊/会议**：${journalStr}`,
-          `- **期刊等级/中科院分区/IF**：${rankBadges}`,
-          ``,
-          `### 2. 本地已落盘全文与补充材料 (SI) 路径`,
-          `- **主文 PDF 绝对路径**：\`${pdfPath}\``,
-          ...(doc2mdDir ? [`- **已解析 Markdown 知识库目录 (sanmu-doc2md)**：\`${doc2mdDir}\``] : []),
-          ...(doc2mdMd ? [`- **主文 Markdown 解析稿**：\`${doc2mdMd}\`（可直接读取此解析稿与同目录 \`images/\` 高清图，无需重复 OCR）`] : []),
-          ...(doc2mdSiDir ? [`- **SI 补充材料 Markdown 解析目录**：\`${doc2mdSiDir}\``] : []),
+          ...(authorsStr ? [`- **作者**：${authorsStr}`] : []),
+          ...([journalStr, paper.year, rankBadges].some(Boolean) ? [`- **出处**：${[journalStr, paper.year, rankBadges].filter(Boolean).join(" · ")}`] : []),
+          ...(doi ? [`- **DOI**：${doi}`] : []),
+          ...(pdfPath ? [`- **主文 PDF**：\`${pdfPath}\``] : []),
+          ...(doc2mdMd ? [`- **已解析 Markdown**：\`${doc2mdMd}\`（可直接读取与同目录 \`images/\`，无需重复 OCR）`] : doc2mdDir ? [`- **解析稿目录**：\`${doc2mdDir}\``] : []),
+          ...(doc2mdSiDir ? [`- **SI 解析目录**：\`${doc2mdSiDir}\``] : []),
           ...(siDir ? [`- **SI 补充材料目录**：\`${siDir}\``] : []),
-          ...(siFiles.length ? [`- **SI 补充材料文件列表**：\n${siFiles.map((f) => `  - \`${f}\``).join("\n")}`] : []),
-          ...(svDir ? [`- **SciVerse 原文切片与原图目录**：\`${svDir}\``] : []),
-          ...(svExcerpt ? [`- **SciVerse 原文 Markdown 切片**：\`${svExcerpt}\``] : []),
-          ...(svMaterials ? [`- **SciVerse Paper Schema 复现材料包**：\`${svMaterials}\``] : []),
-          ...(svFigs.length ? [`- **SciVerse 提取论文原图列表**：\n${svFigs.map((f) => `  - \`${f}\``).join("\n")}`] : []),
+          ...(siFiles.length ? [`- **SI 文件**：${siFiles.map((f) => `\`${f}\``).join("、")}`] : []),
+          ...(svExcerpt ? [`- **SciVerse 原文 Markdown 切片**：\`${svExcerpt}\``] : svDir ? [`- **SciVerse 目录**：\`${svDir}\``] : []),
+          ...(svMaterials ? [`- **SciVerse 复现材料包**：\`${svMaterials}\``] : []),
+          ...(svFigs.length ? [`- **SciVerse 配图**：${svFigs.map((f) => `\`${f}\``).join("、")}`] : []),
           ``,
-          `### 3. 精读与复现评估执行要求`,
-          `1. 调用 \`/sanmu-paper-reader\` 对主文 PDF 执行双模图文对照精读与子图精准切片；`,
-          `2. 若包含 SI PDF 或补充材料，运行 \`si_probe.py\` 评估实验复现充分性，并运行 \`extract_si_figures.py\` 全量抽离 SI 附图、复现 SOP 配方卡与性能基准表；`,
-          `3. 将生成的结构化双模图文精读笔记输出到当前知识库目录（建议目录：\`${saveDir}\`）。`,
-          ...(paper.paper_key ? [`4. 笔记生成成功后，用 manage_basket 的 update_evidence 将不超过 4000 字的 Markdown 摘要写入 readingNote，paperKey 为 ${JSON.stringify(paper.paper_key)}，保留原有用户批注。`] : [])
+          `执行要求：`,
+          `1. 对主文执行图文对照精读与关键子图核查；`,
+          `2. 若含 SI 补充材料，运行 \`si_probe.py\` 评估复现充分性并用 \`extract_si_figures.py\` 提取 SI 附图与参数表；`,
+          `3. 将精读笔记输出至 \`${saveDir}\`${paper.paper_key ? `，并用 manage_basket 的 update_evidence 将摘要写入 readingNote（paperKey: ${JSON.stringify(paper.paper_key)}）` : ""}。`
         ];
         return lines.join("\n");
       }
 
       async function triggerDeepReadHandoff(paper) {
         if (!paper) return;
-        const prompt = buildDeepReadHandoffPrompt(paper);
-        await sendPromptToChat(prompt, {
-          handoffSkill: "sanmu-paper-reader",
-          paper_key: paper.paper_key,
-          title: paper.title,
-          year: paper.year,
-          doi: paper.identifiers?.doi?.[0] || null,
-          journal: safeJournalStr(paper),
-          venue_rank: paper.venue_rank || null,
-          local_pdf_path: paper.local_pdf_path || null,
-          epmc_saved_dir: paper.epmc_saved_dir || null,
-          epmc_suppl_files: paper.epmc_suppl_files || []
-        });
+        await sendPromptToChat(buildDeepReadHandoffPrompt(paper));
       }
 
       const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
@@ -4813,7 +5982,10 @@ const __mod_src_panel_modules_workbench = Workbench;
 
       document.getElementById("btnDismissBanner").addEventListener("click", hideBanner);
       document.getElementById("btnBannerOpenAction").addEventListener("click", () => {
-        if (bannerOpenPath) openLocalPathInSystem(bannerOpenPath, "local").catch(reportActionError);
+        if (!bannerOpenPath) return;
+        const label = document.getElementById("btnBannerOpenAction")?.textContent || "";
+        const fn = label.includes("文件位置") ? revealLocalPathInSystem : openLocalPathInSystem;
+        fn(bannerOpenPath, "local").catch(reportActionError);
       });
       onAction(document.getElementById("btnBannerUndoZotero"), "click", async (e) => {
         if (bannerUndoZotero?.itemKey) {
@@ -5179,6 +6351,7 @@ const __mod_src_panel_modules_workbench = Workbench;
         const fileActions = `
           ${!paper.local_pdf_path && doi ? '<button class="btn exec-btn" id="drwTryDoiPdf">通过 DOI 下载</button>' : ""}
           <button class="btn exec-btn" id="drwClaimBrowserPdf" title="在下载目录匹配论文并归档">导入已下载 PDF</button>
+          <button class="btn exec-btn" id="drwPickLocalPdf" title="手动选择本机任意 PDF 并归档关联">选择本地 PDF</button>
           ${seedId ? '<button class="btn exec-btn" id="drwResolveOa">查找开放全文</button>' : ""}
           ${canFetchEpmcSuppl ? '<button class="btn exec-btn" id="drwFetchEpmcAll">下载补充材料 SI</button>' : ""}`;
         const libraryActions = zMatch?.matched ? `<button class="btn" id="drwOpenZoteroItem">在 Zotero 打开</button>
@@ -5191,11 +6364,12 @@ const __mod_src_panel_modules_workbench = Workbench;
         const svActions = `
           ${svDocId || sciverseConfigured ? '<button class="btn exec-btn" id="drwFetchSciverseContent">获取原文与配图</button>' : ""}
           ${svSchemaId || sciverseConfigured ? '<button class="btn exec-btn" id="drwFetchSciverseMaterials">提取复现材料包</button>' : ""}`;
+        const svPreviewPath = paper.sciverse_excerpt_path || paper.sciverse_materials_path || "";
         const savedFiles = [
-          ["PDF", paper.local_pdf_path, ""],
-          ["解析稿", paper.doc2md_out_dir, '<button class="btn" id="drwOpenDoc2mdMd">打开解析稿</button><button class="btn" id="drwOpenDoc2mdDir">打开目录</button>'],
-          ["补充材料", paper.epmc_saved_dir, ""],
-          ["SciVerse", paper.sciverse_saved_dir, '<button class="btn" id="drwOpenSciverseDir">打开目录</button>']
+          ["PDF", paper.local_pdf_path, '<button class="btn" id="drwOpenLocalPdfRow">打开 PDF</button><button class="btn" id="drwRevealLocalPdf">打开文件位置</button>'],
+          ["解析稿", paper.doc2md_md_path || paper.doc2md_out_dir, `${paper.doc2md_md_path ? '<button class="btn" id="drwPreviewDoc2mdMd">预览</button>' : ""}<button class="btn" id="drwRevealDoc2md">打开文件位置</button>`],
+          ["补充材料", paper.epmc_saved_dir, '<button class="btn" id="drwRevealEpmcDir">打开文件位置</button>'],
+          ["SciVerse", svPreviewPath || paper.sciverse_saved_dir, `${svPreviewPath ? '<button class="btn" id="drwPreviewSciverseMd">预览</button>' : ""}<button class="btn" id="drwRevealSciverseDir">打开文件位置</button>`]
         ].filter(([, path]) => path).map(([kind, path, buttons]) =>
           `<div class="source-row"><div>${kind}<code>${esc(path)}</code></div><div class="task-items">${buttons}</div></div>`).join("");
         const abstract = String(paper.abstract || "").trim();
@@ -5268,7 +6442,11 @@ const __mod_src_panel_modules_workbench = Workbench;
             ${notes}
             <div class="source-row">
               <h3>出版信息</h3>
-              ${journalStr ? '<button class="btn exec-btn" id="drwLookupVenueRank">查询或更新分区</button>' : ""}
+              <div class="task-items">
+                <button type="button" class="btn" id="drwCopyBibtex">复制 BibTeX</button>
+                <button type="button" class="btn" id="drwCopyRis">复制 RIS</button>
+                ${journalStr ? '<button class="btn exec-btn" id="drwLookupVenueRank">查询或更新分区</button>' : ""}
+              </div>
             </div>
             <dl class="record-facts">${details.filter(([, v]) => v || v === 0).map(([k,v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
           </section>
@@ -5400,6 +6578,21 @@ const __mod_src_panel_modules_workbench = Workbench;
               refreshDetail(findUpdatedPaper(paper.paper_key, { ...paper, local_pdf_path: res.lastDownload.pdfPath }));
             }
           });
+          onAction(container.querySelector("#drwPickLocalPdf"), "click", async (e) => {
+            const pick = await callTool("pick_system_path", { mode: "file", filter: "pdf", title: "选择要关联的本地 PDF 文件" }, "正在打开文件选择窗口...", e.currentTarget);
+            if (!pick || pick.canceled || !pick.path) return;
+            const saveDir = getChosenSaveDir();
+            const res = await callTool(
+              "resolve_oa_and_pdf",
+              { action: "import_local_pdf", localPdfPath: pick.path, doi: doi || undefined, title: paper.title || undefined, year: paper.year || undefined, paperKey: paper.paper_key, saveDir },
+              "正在核验并归档本地 PDF...",
+              e.currentTarget
+            );
+            if (res?.lastDownload?.pdfPath) {
+              showBanner(`已导入并归档本地 PDF（首屏核验: ${res.lastDownload.identity_status || "已保存"}）`, "success", res.lastDownload.pdfPath, "打开 PDF");
+              refreshDetail(findUpdatedPaper(paper.paper_key, { ...paper, local_pdf_path: res.lastDownload.pdfPath }));
+            }
+          });
           onAction(container.querySelector("#drwDeepReadHandoff"), "click", async () => {
             await triggerDeepReadHandoff(findUpdatedPaper(paper.paper_key, paper));
           });
@@ -5466,18 +6659,31 @@ const __mod_src_panel_modules_workbench = Workbench;
           onAction(container.querySelector("#drwOpenLocalPdf"), "click", async () => {
             if (paper.local_pdf_path) await openLocalPathInSystem(paper.local_pdf_path, "local");
           });
+          onAction(container.querySelector("#drwOpenLocalPdfRow"), "click", async () => {
+            if (paper.local_pdf_path) await openLocalPathInSystem(paper.local_pdf_path, "local");
+          });
+          onAction(container.querySelector("#drwRevealLocalPdf"), "click", async () => {
+            if (paper.local_pdf_path) await revealLocalPathInSystem(paper.local_pdf_path, "local");
+          });
           onAction(container.querySelector("#drwJumpToDoc2md"), "click", async () => {
             prefillDoc2mdFromPaper(paper);
           });
-          onAction(container.querySelector("#drwOpenDoc2mdDir"), "click", async () => {
-            if (paper.doc2md_out_dir) await openLocalPathInSystem(paper.doc2md_out_dir, "local");
+          onAction(container.querySelector("#drwPreviewDoc2mdMd"), "click", async () => {
+            if (paper.doc2md_md_path) await inspectRunFile("local", paper.doc2md_md_path);
           });
-          onAction(container.querySelector("#drwOpenDoc2mdMd"), "click", async () => {
+          onAction(container.querySelector("#drwRevealDoc2md"), "click", async () => {
             const target = paper.doc2md_md_path || paper.doc2md_out_dir;
-            if (target) await openLocalPathInSystem(target, "local");
+            if (target) await revealLocalPathInSystem(target, "local");
           });
-          onAction(container.querySelector("#drwOpenSciverseDir"), "click", async () => {
-            if (paper.sciverse_saved_dir) await openLocalPathInSystem(paper.sciverse_saved_dir, "local");
+          onAction(container.querySelector("#drwRevealEpmcDir"), "click", async () => {
+            if (paper.epmc_saved_dir) await revealLocalPathInSystem(paper.epmc_saved_dir, "local");
+          });
+          onAction(container.querySelector("#drwPreviewSciverseMd"), "click", async () => {
+            if (svPreviewPath) await inspectRunFile("local", svPreviewPath);
+          });
+          onAction(container.querySelector("#drwRevealSciverseDir"), "click", async () => {
+            const target = svPreviewPath || paper.sciverse_saved_dir;
+            if (target) await revealLocalPathInSystem(target, "local");
           });
           const renderDetailSciverseResult = (res) => {
             if (!stillReading()) return;
@@ -5488,40 +6694,48 @@ const __mod_src_panel_modules_workbench = Workbench;
             if (sc) {
               const figs = Array.isArray(sc.downloaded_figures) ? sc.downloaded_figures : [];
               const prevOff = Math.max(0, Number(sc.offset || 0) - Number(sc.limit || 6000));
+              const exportTarget = sc.exported_excerpt_path || res?.exportedSaveDir || "";
+              const renderedHtml = MarkdownView.renderMarkdown(sc.text || "", sc.inlineImages || null);
               mountEl.innerHTML = `
-                <div class="section-box" style="border-color:var(--accent);">
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap: var(--space-2); flex-wrap:wrap; margin-bottom: var(--space-2);">
+                <div class="section-box sciverse-card">
+                  <div class="file-preview-head">
                     <div>
-                      <h4 style="margin:0; color:var(--accent);">SciVerse 论文原文 Markdown 切片 (offset: ${esc(sc.offset)} · 返回 ${esc(sc.chars_returned)} 字符)</h4>
-                      ${res?.exportedSaveDir ? `<div style="font-size: var(--type-caption); color:var(--text-secondary);">已同步保存至：<code>${esc(res.exportedSaveDir)}</code></div>` : ""}
+                      <h4>SciVerse 原文切片 (offset: ${esc(sc.offset)} · ${esc(sc.chars_returned)} 字符)</h4>
+                      ${res?.exportedSaveDir ? `<div class="parse-meta">已保存至 <code>${esc(res.exportedSaveDir)}</code></div>` : ""}
                     </div>
-                    <div style="display:flex; gap: var(--space-1); flex-wrap:wrap;">
-                      ${sc.offset > 0 ? `<button type="button" class="btn sm drw-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${prevOff}">上一段 (${prevOff})</button>` : ""}
-                      ${sc.more && sc.next_offset != null ? `<button type="button" class="btn sm primary drw-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${esc(sc.next_offset)}">下一段 (${esc(sc.next_offset)})</button>` : ""}
-                      <button type="button" class="btn sm" id="drwCopySvExcerpt">复制原文切片</button>
-                      ${res?.exportedSaveDir ? `<button type="button" class="btn sm success" id="drwOpenSvExportDir">打开保存目录</button>` : ""}
+                    <div class="task-items">
+                      ${sc.offset > 0 ? `<button type="button" class="btn sm drw-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${prevOff}">上一段</button>` : ""}
+                      ${sc.more && sc.next_offset != null ? `<button type="button" class="btn sm primary drw-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${esc(sc.next_offset)}">下一段</button>` : ""}
+                      <button type="button" class="btn sm" id="drwToggleSvSource" aria-pressed="false">源码</button>
+                      ${exportTarget ? `<button type="button" class="btn sm" id="drwOpenSvExportDir">打开文件位置</button>` : ""}
                     </div>
                   </div>
                   ${figs.length ? `
-                    <div style="margin-bottom: var(--space-2); padding: var(--space-2) var(--space-2); background:var(--bg-primary); border:1px dashed var(--border-primary); border-radius: var(--radius-sm);">
-                      <div style="font-size: var(--type-caption); font-weight:600; margin-bottom: var(--space-1);">已自动提取并保存本段中的 ${figs.length} 张论文原图：</div>
-                      <div style="display:flex; flex-wrap:wrap; gap: var(--space-2);">
-                        ${figs.map((f) => `<button type="button" class="btn sm success drw-open-sv-fig-btn" data-path="${esc(f.saved_path || "")}">打开原图 #${esc(f.index)} (${Math.max(1, Math.round((f.bytes || 0) / 1024))} KB)</button>`).join("")}
-                      </div>
+                    <div class="sv-fig-bar">
+                      <span class="parse-meta">已提取 ${figs.length} 张原图（已在正文内联渲染）：</span>
+                      ${figs.map((f) => `<button type="button" class="btn sm drw-open-sv-fig-btn" data-path="${esc(f.saved_path || "")}">打开原图 #${esc(f.index)} (${Math.max(1, Math.round((f.bytes || 0) / 1024))} KB)</button>`).join("")}
                     </div>` : ""}
-                  <pre class="pre-viewer" id="drwSvExcerptBox" style="max-height: var(--preview-max);">${esc(sc.text || "")}</pre>
+                  <div class="md-preview sciverse-md-box" id="drwSvExcerptBox">${renderedHtml}</div>
+                  <pre class="pre-viewer sciverse-md-box hidden" id="drwSvSourceBox">${esc(sc.text || "")}</pre>
                 </div>
               `;
-              onAction(mountEl.querySelector("#drwCopySvExcerpt"), "click", async () => {
-                await copyTextToClipboard(sc.text || "", mountEl.querySelector("#drwSvExcerptBox"));
-                showBanner("已复制 SciVerse 原文 Markdown 切片到剪贴板！", "success");
+              mountEl.querySelectorAll(".ext-link-btn").forEach((linkBtn) => {
+                onAction(linkBtn, "click", async () => openExternalUrl(linkBtn.dataset.url));
+              });
+              const toggleBtn = mountEl.querySelector("#drwToggleSvSource");
+              toggleBtn?.addEventListener("click", () => {
+                const showRaw = toggleBtn.getAttribute("aria-pressed") !== "true";
+                toggleBtn.setAttribute("aria-pressed", String(showRaw));
+                toggleBtn.textContent = showRaw ? "渲染预览" : "源码";
+                mountEl.querySelector("#drwSvExcerptBox")?.classList.toggle("hidden", showRaw);
+                mountEl.querySelector("#drwSvSourceBox")?.classList.toggle("hidden", !showRaw);
               });
               onAction(mountEl.querySelector("#drwOpenSvExportDir"), "click", async () => {
-                if (res?.exportedSaveDir) await openLocalPathInSystem(res.exportedSaveDir, "local");
+                if (exportTarget) await revealLocalPathInSystem(exportTarget, "local");
               });
               mountEl.querySelectorAll(".drw-open-sv-fig-btn").forEach((b) => {
                 onAction(b, "click", async () => {
-                  if (b.dataset.path) await openLocalPathInSystem(b.dataset.path, "local");
+                  if (b.dataset.path) await revealLocalPathInSystem(b.dataset.path, "local");
                 });
               });
               mountEl.querySelectorAll(".drw-sv-page-btn").forEach((b) => {
@@ -5556,9 +6770,9 @@ const __mod_src_panel_modules_workbench = Workbench;
                 <div class="section-box" style="border-color:var(--accent);">
                   <div style="display:flex; justify-content:space-between; align-items:center; gap: var(--space-2); flex-wrap:wrap; margin-bottom: var(--space-2);">
                     <h4 style="margin:0; color:var(--accent);">SciVerse Paper Schema 复现与方法材料包 (<code>${esc(m0.schema_id || "")}</code> · goal: ${esc(sm.goal)})</h4>
-                    <div style="display:flex; gap: var(--space-1); flex-wrap:wrap;">
-                      ${sm.exported_materials_path ? `<button type="button" class="btn sm primary" id="drwOpenSvMatFile">打开材料包 Markdown</button>` : ""}
-                      ${res?.exportedSaveDir ? `<button type="button" class="btn sm success" id="drwOpenSvMatDir">打开目录</button>` : ""}
+                    <div class="task-items">
+                      ${sm.exported_materials_path ? `<button type="button" class="btn sm primary" id="drwOpenSvMatFile">预览</button>` : ""}
+                      ${res?.exportedSaveDir || sm.exported_materials_path ? `<button type="button" class="btn sm" id="drwOpenSvMatDir">打开文件位置</button>` : ""}
                     </div>
                   </div>
                   <div style="font-size: var(--type-caption); line-height:1.6; display:flex; flex-direction:column; gap: var(--space-1); margin-bottom: var(--space-2);">
@@ -5575,10 +6789,11 @@ const __mod_src_panel_modules_workbench = Workbench;
                 </div>
               `;
               onAction(mountEl.querySelector("#drwOpenSvMatFile"), "click", async () => {
-                if (sm.exported_materials_path) await openLocalPathInSystem(sm.exported_materials_path, "local");
+                if (sm.exported_materials_path) await inspectRunFile("local", sm.exported_materials_path);
               });
               onAction(mountEl.querySelector("#drwOpenSvMatDir"), "click", async () => {
-                if (res?.exportedSaveDir) await openLocalPathInSystem(res.exportedSaveDir, "local");
+                const target = sm.exported_materials_path || res?.exportedSaveDir;
+                if (target) await revealLocalPathInSystem(target, "local");
               });
             }
           };
@@ -5708,6 +6923,30 @@ const __mod_src_panel_modules_workbench = Workbench;
             await copyTextToClipboard(citeStr);
             showBanner("已复制该文献的 GB/T 7714 引用格式！", "success");
           });
+          const buildSingleBib = () => {
+            const authors = (paper.authors || []).map((a) => a.name).filter(Boolean);
+            const key = ((authors[0] || "paper").split(/\s+/).pop().replace(/[^A-Za-z0-9]/g, "").toLowerCase() || "paper") + (paper.year || "nd");
+            const ji = paper.journal_info || {};
+            return [`@article{${key},`, `  title = {${paper.title || "Untitled"}},`, `  author = {${authors.join(" and ") || "Unknown"}},`,
+              paper.year ? `  year = {${paper.year}},` : null, journalStr ? `  journal = {${journalStr}},` : null,
+              ji.volume ? `  volume = {${ji.volume}},` : null, ji.pages ? `  pages = {${ji.pages}},` : null,
+              doi ? `  doi = {${doi}},` : null, `}`].filter(Boolean).join("\n");
+          };
+          const buildSingleRis = () => {
+            const authors = (paper.authors || []).map((a) => a.name).filter(Boolean);
+            const ji = paper.journal_info || {};
+            return [`TY  - JOUR`, `TI  - ${paper.title || "Untitled"}`, ...authors.map((a) => `AU  - ${a}`),
+              paper.year ? `PY  - ${paper.year}` : null, journalStr ? `JO  - ${journalStr}` : null,
+              ji.volume ? `VL  - ${ji.volume}` : null, doi ? `DO  - ${doi}` : null, "ER  -"].filter(Boolean).join("\n");
+          };
+          onAction(container.querySelector("#drwCopyBibtex"), "click", async () => {
+            await copyTextToClipboard(buildSingleBib());
+            showBanner("已复制该文献的 BibTeX 引用格式！", "success");
+          });
+          onAction(container.querySelector("#drwCopyRis"), "click", async () => {
+            await copyTextToClipboard(buildSingleRis());
+            showBanner("已复制该文献的 RIS 引用格式！", "success");
+          });
           onAction(container.querySelector("#drwResolveOa"), "click", async (e) => {
             if (!seedId) return;
             const res = await callTool(
@@ -5752,10 +6991,10 @@ const __mod_src_panel_modules_workbench = Workbench;
                 res.exportedSaveDir,
                 "打开文件夹"
               );
-              refreshDetail(findUpdatedPaper(paper.paper_key, { ...paper, epmc_saved_dir: `${res.exportedSaveDir}/supplementary` }));
+              refreshDetail(findUpdatedPaper(paper.paper_key, { ...paper, epmc_saved_dir: res.exportedSaveDir }));
             } else {
               showBanner(
-                "Europe PMC 暂未收录该论文的独立 SI 补充材料压缩包（仅开放获取 PMC 归档文章提供直下 SI），请点击上方「DOI / 原文」在出版商页面下载。",
+                "Europe PMC 暂未收录该论文的独立 SI 补充材料压缩包（仅开放获取 PMC 归档文章提供直下 SI），请在上方「原文来源」中打开出版商页面下载。",
                 "warn"
               );
             }
@@ -5770,8 +7009,7 @@ const __mod_src_panel_modules_workbench = Workbench;
             refreshDetail(findUpdatedPaper(paper.paper_key, paper));
           });
           onAction(container.querySelector("#drwSendPaperChat"), "click", async () => {
-            const prompt = `请帮我深入分析这篇候选文献（根据需要可结合 sanmu-paper-reader 或核对全文/SI）：\n- 标题：${paper.title}\n- 年份：${paper.year}\n- 标识符：${JSON.stringify(paper.identifiers)}\n- 本地PDF路径：${paper.local_pdf_path || "未下载"}\n- 摘要：${paper.abstract || "无"}`;
-            await sendToChat(prompt, paper);
+            await sendToChat(buildPaperAnalysisDraft(findUpdatedPaper(paper.paper_key, paper)));
           });
         }, paper.paper_key || paper.title);
         detailReturn.paper = paper;
@@ -5823,7 +7061,9 @@ const __mod_src_panel_modules_workbench = Workbench;
           ${item.snippet || item.text || item.markdown ? `
           <div class="section-box">
             <h4>摘要片段 / 正文摘录</h4>
-            <div style="font-size: var(--type-meta); line-height:1.65; white-space:pre-wrap; background:var(--bg-primary); padding: var(--space-3); border-radius: var(--radius-sm); border:1px solid var(--border-primary); max-height: var(--preview-max); overflow-y:auto;">${esc(item.markdown || item.text || item.snippet)}</div>
+            ${item.markdown
+              ? `<div class="md-preview file-preview-body">${MarkdownView.renderMarkdown(item.markdown)}</div>`
+              : `<div style="font-size: var(--type-meta); line-height:1.65; white-space:pre-wrap; background:var(--bg-primary); padding: var(--space-3); border-radius: var(--radius-sm); border:1px solid var(--border-primary); max-height: var(--preview-max); overflow-y:auto;">${esc(item.text || item.snippet)}</div>`}
           </div>` : ""}
           ${figuresHtml}
         `;
@@ -5888,8 +7128,7 @@ const __mod_src_panel_modules_workbench = Workbench;
               });
             });
             onAction(container.querySelector("#rawSendChat"), "click", async () => {
-              const prompt = `请帮我分析这条检索结果：\n- 标题：${title}\n- 来源/专利号：${item.publicationInfo || item.publicationNumber || "未知"}\n- 链接：${url}\n- 摘录：${item.snippet || item.text || "无"}`;
-              await sendToChat(prompt, item);
+              await sendToChat(buildRawItemDraft(item));
             });
           }
         );
@@ -5898,31 +7137,78 @@ const __mod_src_panel_modules_workbench = Workbench;
       async function inspectRunFile(runId, relPath) {
         const res = await callTool("read_run_file", { runId, relativePath: relPath, maxChars: 120000 }, "正在读取文件...");
         if (!res) return;
+        const isMarkdown = Boolean(res.isMarkdown || /\.md$/i.test(res.fullPath || relPath || ""));
+        const isImage = Boolean(res.imageDataUri);
+        const displayName = String(res.relativePath || relPath || "").split(/[\\/]/).pop() || relPath;
+        let fullText = res.content || "";
+        let mergedImages = { ...(res.inlineImages || {}) };
+        let nextOffset = res.truncated ? res.nextOffset : null;
+        const totalChars = res.totalChars || fullText.length;
+        const renderedMd = isMarkdown ? MarkdownView.renderMarkdown(fullText, mergedImages) : "";
+        const bodyContent = isImage
+          ? `<figure class="md-figure"><img src="${esc(res.imageDataUri)}" alt="${esc(displayName)}"></figure>`
+          : isMarkdown
+            ? `<div class="md-preview file-preview-body" id="fileMdPreview">${renderedMd}</div><pre class="pre-viewer file-preview-body hidden" id="fileRawSource">${esc(fullText)}</pre>`
+            : `<pre class="pre-viewer file-preview-body" id="filePlainPreview">${esc(fullText)}</pre>`;
         const html = `
           <div class="section-box">
-            <h4>文件操作</h4>
-            <div style="font-size: var(--type-caption); margin-bottom: var(--space-2);">
-              <div><strong>文件名：</strong><code>${esc(res.relativePath)}</code>（大小：${(res.size || 0).toLocaleString()} 字节）</div>
-              <div style="word-break:break-all; color:var(--text-secondary);"><strong>本地路径：</strong><code>${esc(res.fullPath)}</code></div>
+            <div class="file-preview-head">
+              <div>
+                <div class="parse-meta"><strong>${esc(displayName)}</strong> · ${(res.size || 0).toLocaleString()} 字节</div>
+                <div class="parse-meta file-preview-path"><code>${esc(res.fullPath)}</code></div>
+              </div>
+              <div class="task-items">
+                ${isMarkdown ? `<button type="button" class="btn sm primary" id="btnToggleMdSource" aria-pressed="false">源码</button>` : ""}
+                <button type="button" class="btn sm ${isMarkdown ? "" : "primary"}" id="btnRevealFileDir">打开文件位置</button>
+              </div>
             </div>
-            <div style="display:flex; gap: var(--space-2); flex-wrap:wrap;">
-              <button class="btn sm primary" id="btnOpenInSys">用本机默认程序打开</button>
-              <button class="btn sm" id="btnCopyFileText">复制内容</button>
-            </div>
+            ${res.truncated ? `<div class="file-preview-pager" id="filePreviewPager">
+              <span class="parse-meta" id="filePagerText">已加载前 ${res.nextOffset.toLocaleString()} / ${totalChars.toLocaleString()} 字符</span>
+              <button type="button" class="btn sm primary exec-btn" id="btnLoadNextFileSlice">继续加载下一段</button>
+            </div>` : ""}
           </div>
-          <div class="section-box">
-            <h4>内容预览</h4>
-            ${res.truncated ? `<p>仅预览前 ${res.nextOffset.toLocaleString()} 字符（共 ${res.totalChars.toLocaleString()} 字符）。完整内容请用本机默认程序打开。</p>` : ""}
-            <pre class="pre-viewer" style="max-height:62vh;">${esc(res.content || "")}</pre>
-          </div>
+          <div class="section-box">${bodyContent}</div>
         `;
-        openDetailView("文件预览", relPath, html, (container) => {
-          onAction(container.querySelector("#btnOpenInSys"), "click", async () => {
-            await callTool("read_run_file", { runId, relativePath: relPath, openInSystem: true });
+        openDetailView("文件预览", displayName, html, (container) => {
+          const bindMdLinks = (rootEl) => {
+            rootEl.querySelectorAll(".ext-link-btn").forEach((linkBtn) => {
+              onAction(linkBtn, "click", async () => openExternalUrl(linkBtn.dataset.url));
+            });
+          };
+          bindMdLinks(container);
+          const toggleBtn = container.querySelector("#btnToggleMdSource");
+          toggleBtn?.addEventListener("click", () => {
+            const showRaw = toggleBtn.getAttribute("aria-pressed") !== "true";
+            toggleBtn.setAttribute("aria-pressed", String(showRaw));
+            toggleBtn.textContent = showRaw ? "渲染预览" : "源码";
+            container.querySelector("#fileMdPreview")?.classList.toggle("hidden", showRaw);
+            container.querySelector("#fileRawSource")?.classList.toggle("hidden", !showRaw);
           });
-          onAction(container.querySelector("#btnCopyFileText"), "click", async () => {
-            await copyTextToClipboard(res.content || "");
-            showBanner("文件内容已复制到剪贴板！", "success");
+          onAction(container.querySelector("#btnLoadNextFileSlice"), "click", async (e) => {
+            if (nextOffset == null) return;
+            const more = await callTool("read_run_file", { runId, relativePath: relPath, offset: nextOffset, maxChars: 120000 }, "正在加载下一段内容...", e.currentTarget);
+            if (!more) return;
+            fullText += more.content || "";
+            if (more.inlineImages) Object.assign(mergedImages, more.inlineImages);
+            nextOffset = more.truncated ? more.nextOffset : null;
+            if (isMarkdown) {
+              const mdEl = container.querySelector("#fileMdPreview");
+              if (mdEl) { mdEl.innerHTML = MarkdownView.renderMarkdown(fullText, mergedImages); bindMdLinks(mdEl); }
+              const rawEl = container.querySelector("#fileRawSource");
+              if (rawEl) rawEl.textContent = fullText;
+            } else {
+              const plainEl = container.querySelector("#filePlainPreview");
+              if (plainEl) plainEl.textContent = fullText;
+            }
+            const pagerText = container.querySelector("#filePagerText");
+            if (nextOffset == null) {
+              container.querySelector("#filePreviewPager")?.classList.add("hidden");
+            } else if (pagerText) {
+              pagerText.textContent = `已加载前 ${nextOffset.toLocaleString()} / ${totalChars.toLocaleString()} 字符`;
+            }
+          });
+          onAction(container.querySelector("#btnRevealFileDir"), "click", async () => {
+            await callTool("read_run_file", { runId, relativePath: relPath, revealInFolder: true });
           });
         });
       }
@@ -6000,9 +7286,11 @@ const __mod_src_panel_modules_workbench = Workbench;
               </div>
             </div>
             <div class="config-tools">
+              <button type="button" class="btn config-link api-test-btn" data-channel="${item.key}">测试连接</button>
               <button type="button" class="btn config-link api-get-link-btn" data-target-input="${id}" data-url="${item.url}"
                 title="${item.url}">${item.isEmail ? "查看邮箱用途" : "获取 " + credential} ↗</button>
-              ${item.channel === "ai4s" ? `<button class="btn config-link" id="btnCheckAi4sCredits">查询剩余积分</button>` : ""}
+              ${item.channel === "ai4s" ? `<button type="button" class="btn config-link" id="btnCheckAi4sCredits">查询剩余积分</button>` : ""}
+              ${item.isEmail ? "" : `<button type="button" class="btn config-link api-clear-one-btn" data-field="${item.field}" data-target="${id}" data-label="${esc(item.label)}">清除密钥</button>`}
             </div>
           </div>
         </details>`;
@@ -6129,6 +7417,7 @@ const __mod_src_panel_modules_workbench = Workbench;
       const settingsButton = document.getElementById("btnToggleConfig");
       function setConfigOpen(open, focusId, trigger = settingsButton) {
         if (open) configReturn = { trigger, top: window.scrollY };
+        const pendingBeforeClose = !open ? syncConfigEdits() : 0;
         configPanel.classList.toggle("hidden", !open);
         settingsButton.setAttribute("aria-expanded", String(open));
         if (open) {
@@ -6144,6 +7433,9 @@ const __mod_src_panel_modules_workbench = Workbench;
           (configReturn?.trigger || settingsButton).focus({ preventScroll: true });
           window.scrollTo({ top: configReturn?.top || 0 });
           configReturn = null;
+          if (pendingBeforeClose > 0) {
+            showBanner(`有 ${pendingBeforeClose} 项设置更改尚未保存（草稿已保留，可重新打开设置保存）。`, "warn");
+          }
         }
       }
       settingsButton.addEventListener("click", () => setConfigOpen(settingsButton.getAttribute("aria-expanded") !== "true"));
@@ -6177,6 +7469,22 @@ const __mod_src_panel_modules_workbench = Workbench;
         }
         syncConfigEdits();
 
+        const defSrcs = Array.isArray(data?.settings?.defaultSources) ? data.settings.defaultSources : null;
+        const defLimit = Number(data?.settings?.defaultLimit) || 10;
+        if (defSrcs) {
+          document.querySelectorAll(".cfg-default-src").forEach((chk) => {
+            chk.checked = defSrcs.includes(chk.value);
+          });
+        }
+        const cfgDefLim = document.getElementById("cfgDefaultLimit");
+        if (cfgDefLim && document.activeElement !== cfgDefLim) cfgDefLim.value = String(defLimit);
+        const defState = document.getElementById("defaultSearchStateLabel");
+        if (defState) {
+          const cnt = defSrcs ? defSrcs.length : 3;
+          defState.dataset.source = `${cnt} 源 · 每源 ${defLimit} 篇`;
+          defState.textContent = defState.dataset.source;
+        }
+
         const zColSelect = document.getElementById("globalZoteroColSelect");
         const globalUndoBtn = document.getElementById("btnGlobalUndoZotero");
         const cols = zOnline ? data?.settings?.zoteroCollections || [] : [];
@@ -6195,6 +7503,21 @@ const __mod_src_panel_modules_workbench = Workbench;
         }
 
         updateExtChannelHint();
+      }
+
+      function renderDoctorChecklistHtml(rows, rawData, showSetupBtn = false) {
+        const listHtml = rows.map(([label, ok, detail]) => `
+          <div class="doctor-row">
+            <span><strong>${esc(label)}</strong> · ${esc(detail)}</span>
+            <span class="${ok ? "doctor-ok" : "doctor-warn"}">${ok ? "正常" : "待处理"}</span>
+          </div>`).join("");
+        return `
+          <div class="doctor-summary-list">${listHtml}</div>
+          ${showSetupBtn ? `<div class="task-items"><button type="button" class="btn sm primary exec-btn" id="btnSetupDocRuntime">一键准备文档解析环境</button></div>` : ""}
+          <details>
+            <summary>查看完整自检 JSON</summary>
+            <pre class="pre-viewer">${esc(JSON.stringify(rawData, null, 2))}</pre>
+          </details>`;
       }
 
       // === src/panel/js/08-paper-cards.js ===
@@ -6272,7 +7595,8 @@ const __mod_src_panel_modules_workbench = Workbench;
         const fileTools = `
           ${doi || p.url ? `<button class="btn open-doi-btn" data-url="${esc(doi ? "https://doi.org/" + doi : p.url)}">打开原文</button>` : ""}
           ${!p.local_pdf_path ? `<button class="btn claim-browser-pdf-btn exec-btn" data-doi="${esc(doi)}" data-title="${title}" data-year="${esc(p.year || "")}" data-key="${key}" title="从下载目录匹配并归档">导入已下载 PDF</button>` : ""}
-          ${p.doc2md_out_dir ? `<button class="btn card-open-doc2md-btn" data-path="${esc(p.doc2md_md_path || p.doc2md_out_dir)}">打开解析稿</button>` : ""}
+          ${!p.local_pdf_path ? `<button class="btn pick-local-pdf-btn exec-btn" data-doi="${esc(doi)}" data-title="${title}" data-year="${esc(p.year || "")}" data-key="${key}" title="手动选择本地 PDF 归档关联">选择本地 PDF</button>` : ""}
+          ${p.doc2md_out_dir ? `<button class="btn card-open-doc2md-btn" data-path="${esc(p.doc2md_md_path || p.doc2md_out_dir)}">预览解析稿</button>` : ""}
           ${p.local_pdf_path || zMatch?.matched || p.doc2md_out_dir || p.epmc_suppl_files?.length
             ? `<button class="btn card-to-doc2md-btn" data-paper-key="${key}">转为 Markdown</button>` : ""}
           ${hasDeepReadFiles(p) ? `<button class="btn deep-read-handoff-btn" data-paper-key="${key}">精读与复现评估</button>` : ""}`;
@@ -6668,7 +7992,11 @@ const __mod_src_panel_modules_workbench = Workbench;
           onAction(btn, "click", async () => openLocalPathInSystem(btn.dataset.path, "local"));
         });
         container.querySelectorAll(".card-open-doc2md-btn").forEach((btn) => {
-          onAction(btn, "click", async () => openLocalPathInSystem(btn.dataset.path, "local"));
+          onAction(btn, "click", async () => {
+            const pth = btn.dataset.path || "";
+            if (/\.md$/i.test(pth)) await inspectRunFile("local", pth);
+            else if (pth) await revealLocalPathInSystem(pth, "local");
+          });
         });
         container.querySelectorAll(".card-to-doc2md-btn").forEach((btn) => {
           onAction(btn, "click", async () => {
@@ -6702,6 +8030,30 @@ const __mod_src_panel_modules_workbench = Workbench;
                 res.lastDownload.pdfPath,
                 "打开 PDF"
               );
+            }
+          });
+        });
+        container.querySelectorAll(".pick-local-pdf-btn").forEach((btn) => {
+          onAction(btn, "click", async () => {
+            const pick = await callTool("pick_system_path", { mode: "file", filter: "pdf", title: "选择要关联的本地 PDF 文件" }, "正在打开文件选择窗口...", btn);
+            if (!pick || pick.canceled || !pick.path) return;
+            const saveDir = getChosenSaveDir();
+            const res = await callTool(
+              "resolve_oa_and_pdf",
+              {
+                action: "import_local_pdf",
+                localPdfPath: pick.path,
+                doi: btn.dataset.doi || undefined,
+                title: btn.dataset.title || undefined,
+                year: btn.dataset.year || undefined,
+                paperKey: btn.dataset.key || undefined,
+                saveDir
+              },
+              "正在核验并归档本地 PDF...",
+              btn
+            );
+            if (res?.lastDownload?.pdfPath) {
+              showBanner(`已导入并归档本地 PDF（首屏核验: ${res.lastDownload.identity_status || "已保存"}）`, "success", res.lastDownload.pdfPath, "打开 PDF");
             }
           });
         });
@@ -7177,14 +8529,16 @@ const __mod_src_panel_modules_workbench = Workbench;
             </div>`
           : "";
 
-        const delivFilesHtml = deliverableFiles.length
-          ? `<div style="margin-top: var(--space-2); padding-top: var(--space-2); border-top:1px dashed var(--border-primary);">
-              <div style="font-size: var(--type-caption);font-weight:600;color:var(--text-secondary);margin-bottom: var(--space-1);">已抓取的全文与补充材料文件（点击直接预览或打开）：</div>
+        const reportFile = deliverableFiles.find((f) => /^report\.md$/i.test(String(f.path || "")));
+        const mediaFiles = deliverableFiles.filter((f) => !/^report\.md$/i.test(String(f.path || "")));
+        const delivFilesHtml = mediaFiles.length
+          ? `<div class="run-deliverables">
+              <span class="parse-meta">已抓取文件</span>
               <div class="file-grid">
-                ${deliverableFiles
+                ${mediaFiles
                   .map(
                     (f) =>
-                      `<button class="btn sm success run-file-btn" data-run="${esc(bundle.runId)}" data-path="${esc(f.path)}">${esc(f.path)} (${Math.max(1, Math.round((f.size || 0) / 1024))} KB)</button>`
+                      `<button type="button" class="btn sm run-file-btn" data-run="${esc(bundle.runId)}" data-path="${esc(f.path)}">${esc(f.path)} (${Math.max(1, Math.round((f.size || 0) / 1024))} KB)</button>`
                   )
                   .join("")}
               </div>
@@ -7204,6 +8558,7 @@ const __mod_src_panel_modules_workbench = Workbench;
                   ${papers.length ? `<button class="btn" id="btnToggleAllAbstracts">${state.expandAllAbstracts ? "收起全部摘要" : "展开全部摘要"}</button>` : ""}
                   <button class="btn" id="btnJumpToGraphFromRun">查看关系图谱</button>
                   <button class="btn" id="btnSendRunToChat">发送到对话筛选</button>
+                  ${reportFile ? `<button type="button" class="btn run-file-btn" data-run="${esc(bundle.runId)}" data-path="${esc(reportFile.path)}">查看检索报告</button>` : ""}
                 </div>
               </div>
             </details>
@@ -7230,8 +8585,7 @@ const __mod_src_panel_modules_workbench = Workbench;
           });
         });
         onAction(headerEl.querySelector("#btnSendRunToChat"), "click", async () => {
-          const prompt = `我已经完成了文献检索（${human.title || bundle.runId}，共 ${totalCount} 条结果，保存在 \`${bundle.runDir}\`）。请读取该批次的结果文件，帮我按课题相关性做筛选并给出精读建议。`;
-          await sendToChat(prompt, { runId: bundle.runId, runDir: bundle.runDir, query: r.query });
+          await sendToChat(buildRunScreeningDraft(bundle, human.title, totalCount));
         });
 
         let bodySections = "";
@@ -7418,33 +8772,34 @@ const __mod_src_panel_modules_workbench = Workbench;
           const sc = r.sciverse_content;
           const figs = Array.isArray(sc.downloaded_figures) ? sc.downloaded_figures : [];
           const prevOff = Math.max(0, Number(sc.offset || 0) - Number(sc.limit || 6000));
+          const exportTarget = sc.exported_excerpt_path || r.exported_save_dir || "";
           bodySections += `
-            <div class="card" style="margin-bottom: var(--space-2);">
+            <div class="card sciverse-card">
               <div class="card-header">
                 <div>
-                  <h3 class="card-title">SciVerse 论文原文 Markdown 切片与原图 (${esc(sc.title || sc.doc_id)})</h3>
-                  <div style="font-size: var(--type-caption); color:var(--text-secondary); margin-top: var(--space-1);">
-                    doc_id: <code>${esc((sc.doc_id || "").slice(0, 16))}...</code> · 起始偏移: <code>${esc(sc.offset)}</code> · 返回字符: <code>${esc(sc.chars_returned)}</code> · 下一偏移: <code>${esc(sc.next_offset ?? "已到文末")}</code>
+                  <h3 class="card-title">SciVerse 原文切片与原图 (${esc(sc.title || sc.doc_id)})</h3>
+                  <div class="parse-meta">
+                    offset: <code>${esc(sc.offset)}</code> · 返回 ${esc(sc.chars_returned)} 字符 · 下一偏移: <code>${esc(sc.next_offset ?? "已到文末")}</code>
                   </div>
                 </div>
-                <div style="display:flex; gap: var(--space-1); flex-wrap:wrap;">
-                  ${sc.offset > 0 ? `<button type="button" class="btn sm run-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${prevOff}">上一段 (${prevOff})</button>` : ""}
-                  ${sc.more && sc.next_offset != null ? `<button type="button" class="btn sm primary run-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${esc(sc.next_offset)}">下一段 (${esc(sc.next_offset)})</button>` : ""}
-                  <button type="button" class="btn sm primary" id="btnCopyRunSvExcerpt">复制原文切片</button>
-                  ${sc.exported_excerpt_path ? `<button type="button" class="btn sm success open-exp-file-btn" data-path="${esc(sc.exported_excerpt_path)}">打开本地 Markdown</button>` : ""}
+                <div class="task-items">
+                  ${sc.offset > 0 ? `<button type="button" class="btn sm run-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${prevOff}">上一段</button>` : ""}
+                  ${sc.more && sc.next_offset != null ? `<button type="button" class="btn sm primary run-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${esc(sc.next_offset)}">下一段</button>` : ""}
+                  <button type="button" class="btn sm" id="btnToggleRunSvSource" aria-pressed="false">源码</button>
+                  ${sc.exported_excerpt_path ? `<button type="button" class="btn sm preview-exp-file-btn" data-path="${esc(sc.exported_excerpt_path)}">全屏预览</button>` : ""}
+                  ${exportTarget ? `<button type="button" class="btn sm reveal-exp-file-btn" data-path="${esc(exportTarget)}">打开文件位置</button>` : ""}
                 </div>
               </div>
               ${
                 figs.length
-                  ? `<div class="section-box" style="margin-bottom: var(--space-2);">
-                      <h4>已从本段 Markdown 自动提取并保存的高清论文原图 (${figs.length} 张)</h4>
-                      <div style="display:flex; flex-wrap:wrap; gap: var(--space-2);">
-                        ${figs.map((f) => `<button type="button" class="btn sm success open-exp-file-btn" data-path="${esc(f.saved_path || "")}">打开原图 #${esc(f.index)}: ${esc(f.alt || f.file_name)} (${Math.max(1, Math.round((f.bytes || 0) / 1024))} KB)</button>`).join("")}
-                      </div>
+                  ? `<div class="sv-fig-bar">
+                      <span class="parse-meta">已提取 ${figs.length} 张原图：</span>
+                      ${figs.map((f) => `<button type="button" class="btn sm reveal-exp-file-btn" data-path="${esc(f.saved_path || "")}">原图 #${esc(f.index)} (${Math.max(1, Math.round((f.bytes || 0) / 1024))} KB)</button>`).join("")}
                     </div>`
                   : ""
               }
-              <pre class="pre-viewer" id="runSvExcerptBox" style="max-height: var(--preview-max);">${esc(sc.text || "")}</pre>
+              <div class="md-preview sciverse-md-box" id="runSvExcerptBox">${MarkdownView.renderMarkdown(sc.text || "", sc.inlineImages || null)}</div>
+              <pre class="pre-viewer sciverse-md-box hidden" id="runSvRawBox">${esc(sc.text || "")}</pre>
             </div>
           `;
         }
@@ -7466,8 +8821,8 @@ const __mod_src_panel_modules_workbench = Workbench;
                     schema_id: <code>${esc(m0.schema_id || "")}</code> · 结构对象 ${ents.length} 项 · 内部关系 ${rels.length} 条 · 结构证据 ${evs.length} 条
                   </div>
                 </div>
-                <div style="display:flex; gap: var(--space-1); flex-wrap:wrap;">
-                  ${sm.exported_materials_path ? `<button type="button" class="btn sm primary open-exp-file-btn" data-path="${esc(sm.exported_materials_path)}">打开本地材料包 Markdown</button>` : ""}
+                <div class="task-items">
+                  ${sm.exported_materials_path ? `<button type="button" class="btn sm primary preview-exp-file-btn" data-path="${esc(sm.exported_materials_path)}">预览</button><button type="button" class="btn sm reveal-exp-file-btn" data-path="${esc(sm.exported_materials_path)}">打开文件位置</button>` : ""}
                 </div>
               </div>
               <div class="section-box" style="margin-bottom: var(--space-2); font-size: var(--type-caption); line-height:1.6; display:flex; flex-direction:column; gap: var(--space-1);">
@@ -7546,6 +8901,9 @@ const __mod_src_panel_modules_workbench = Workbench;
                 <button class="btn exec-btn" id="btnBatchAddBasket">收藏</button>
                 ${zOnline ? `<button class="btn exec-btn" id="btnBatchSaveZotero">存入 Zotero</button>` : ""}
                 <button class="btn exec-btn" id="btnBatchDownloadPdf">下载 OA PDF</button>
+                <button class="btn" id="btnBatchCompareChat">发到对话对比</button>
+                <button class="btn exec-btn" id="btnBatchExportBib">导出 .bib</button>
+                <button class="btn exec-btn" id="btnBatchExportCsv">导出 .csv</button>
                 <button class="btn" id="clearPaperSelection">取消选择</button>
               </div>
             </div>
@@ -7586,9 +8944,19 @@ const __mod_src_panel_modules_workbench = Workbench;
             if (btn.dataset.path) await openLocalPathInSystem(btn.dataset.path, "local");
           });
         });
-        contentEl.querySelectorAll(".ext-url-direct-btn").forEach((btn) => {
+        contentEl.querySelectorAll(".ext-url-direct-btn, .md-link.ext-link-btn").forEach((btn) => {
           onAction(btn, "click", async () => {
             if (btn.dataset.url) await openExternalUrl(btn.dataset.url);
+          });
+        });
+        contentEl.querySelectorAll(".preview-exp-file-btn").forEach((btn) => {
+          onAction(btn, "click", async () => {
+            if (btn.dataset.path) await inspectRunFile("local", btn.dataset.path);
+          });
+        });
+        contentEl.querySelectorAll(".reveal-exp-file-btn").forEach((btn) => {
+          onAction(btn, "click", async () => {
+            if (btn.dataset.path) await revealLocalPathInSystem(btn.dataset.path, "local");
           });
         });
         onAction(contentEl.querySelector("#btnVectorizeThisImg"), "click", async (e) => {
@@ -7619,10 +8987,13 @@ const __mod_src_panel_modules_workbench = Workbench;
           await copyTextToClipboard(bib);
           showBanner("已复制 BibTeX 参考文献到剪贴板！", "success");
         });
-        onAction(contentEl.querySelector("#btnCopyRunSvExcerpt"), "click", async () => {
-          const txt = r.sciverse_content?.text || "";
-          await copyTextToClipboard(txt, contentEl.querySelector("#runSvExcerptBox"));
-          showBanner("已复制 SciVerse 原文 Markdown 切片到剪贴板！", "success");
+        const toggleSvBtn = contentEl.querySelector("#btnToggleRunSvSource");
+        toggleSvBtn?.addEventListener("click", () => {
+          const showRaw = toggleSvBtn.getAttribute("aria-pressed") !== "true";
+          toggleSvBtn.setAttribute("aria-pressed", String(showRaw));
+          toggleSvBtn.textContent = showRaw ? "渲染预览" : "源码";
+          contentEl.querySelector("#runSvExcerptBox")?.classList.toggle("hidden", showRaw);
+          contentEl.querySelector("#runSvRawBox")?.classList.toggle("hidden", !showRaw);
         });
         contentEl.querySelectorAll(".run-sv-page-btn").forEach((btn) => {
           onAction(btn, "click", async () => {
@@ -7761,21 +9132,40 @@ const __mod_src_panel_modules_workbench = Workbench;
             const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));
             if (!selectedList.length) return showBanner("请先勾选要批量存入 Zotero 的文献", "warn");
             const colKey = getChosenZoteroCol();
-            let savedCnt = 0;
-            let existCnt = 0;
-            for (let i = 0; i < selectedList.length; i++) {
-              const p = selectedList[i];
+            const res = await callTool(
+              "manage_basket",
+              { action: "batch_save_to_zotero", papers: selectedList, collectionKey: colKey },
+              `正在批量存入 ${selectedList.length} 篇文献到本机 Zotero...`,
+              e.currentTarget
+            );
+            const bz = res?.batchZoteroResult;
+            if (bz) {
+              showBanner(
+                `批量存入 Zotero 完成：新增 ${bz.savedCount} 篇${bz.existingCount ? `，已存在跳过 ${bz.existingCount} 篇` : ""}${bz.failedCount ? `，失败 ${bz.failedCount} 篇` : ""}。`,
+                bz.failedCount ? "warn" : "success"
+              );
+            }
+          });
+          onAction(contentEl.querySelector("#btnBatchCompareChat"), "click", async () => {
+            const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));
+            if (!selectedList.length) return showBanner("请先勾选要对比的文献", "warn");
+            await sendToChat(buildBasketComparisonDraft(selectedList));
+          });
+          for (const [btnId, format] of [["#btnBatchExportBib", "bibtex"], ["#btnBatchExportCsv", "csv"]]) {
+            onAction(contentEl.querySelector(btnId), "click", async (e) => {
+              const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));
+              if (!selectedList.length) return showBanner("请先勾选要导出的文献", "warn");
               const res = await callTool(
                 "manage_basket",
-                { action: "save_to_zotero", paper: p, collectionKey: colKey },
-                `正在批量存入本机 Zotero (${i + 1}/${selectedList.length})：《${(p.title || "").slice(0, 24)}...》`,
+                { action: "export_files", format, papers: selectedList, saveDir: getChosenSaveDir() },
+                `正在导出所选 ${selectedList.length} 篇文献为 ${format.toUpperCase()}...`,
                 e.currentTarget
               );
-              if (res?.zoteroSaveResult?.alreadyExists) existCnt++;
-              else if (res?.zoteroSaveResult?.itemKey) savedCnt++;
-            }
-            showBanner(`批量存入 Zotero 完成：新建 ${savedCnt} 篇${existCnt ? `，已存在跳过 ${existCnt} 篇` : ""}。`, "success");
-          });
+              if (res?.exportResult?.exportedPath) {
+                showBanner(`已导出 ${res.exportResult.count} 篇文献至：${res.exportResult.exportedPath}`, "success", res.exportResult.exportedPath, "打开文件位置");
+              }
+            });
+          }
           onAction(contentEl.querySelector("#btnBatchDownloadPdf"), "click", async (e) => {
             const selectedList = papers.filter((p) => state.selectedPapers.has(p.paper_key));
             if (!selectedList.length) return showBanner("请先勾选要批量下载 PDF 的文献", "warn");
@@ -9400,6 +10790,44 @@ const __mod_src_panel_modules_workbench = Workbench;
       document.getElementById("btnGraphZoomIn")?.addEventListener("click", () => zoomGraphByFactor(1.2));
       document.getElementById("btnGraphZoomOut")?.addEventListener("click", () => zoomGraphByFactor(0.84));
 
+      onAction(document.getElementById("btnExportGraphSvg"), "click", async (e) => {
+        const svgEl = document.getElementById("graphSvg");
+        if (!svgEl || !graphSim.nodes.length) {
+          return showBanner("当前没有可导出的关系图谱节点。", "warn");
+        }
+        const rootStyle = getComputedStyle(document.documentElement);
+        const resolveCssVars = (str) =>
+          String(str || "").replace(/var\(\s*(--[\w-]+)(?:\s*,\s*([^)]+))?\s*\)/g, (_, name, fb) => {
+            const v = rootStyle.getPropertyValue(name).trim();
+            return v || (fb || "").trim() || "#666666";
+          });
+        const clone = svgEl.cloneNode(true);
+        clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        const bgColor = resolveCssVars("var(--bg-primary)") || "#faf9f5";
+        const bgRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        bgRect.setAttribute("width", "100%");
+        bgRect.setAttribute("height", "100%");
+        bgRect.setAttribute("fill", bgColor);
+        clone.insertBefore(bgRect, clone.firstChild);
+        const rawSvg = new XMLSerializer().serializeToString(clone);
+        const svgContent = `<?xml version="1.0" encoding="UTF-8"?>\n${resolveCssVars(rawSvg)}`;
+        const res = await callTool(
+          "manage_basket",
+          {
+            action: "export_files",
+            format: "svg",
+            svgContent,
+            saveDir: getChosenSaveDir(),
+            filenameStem: "sanmu-literature-graph"
+          },
+          "正在导出关系图谱 SVG...",
+          e.currentTarget
+        );
+        if (res?.exportResult?.exportedPath) {
+          showBanner(`已导出关系图谱 SVG：${res.exportResult.exportedPath}`, "success", res.exportResult.exportedPath, "打开文件位置");
+        }
+      });
+
       // === src/panel/js/13-library-runs.js ===
       const basketToolbar = document.querySelector("#tab-basket .shelf-toolbar");
       const basketActions = basketToolbar.querySelectorAll("[aria-controls]");
@@ -9467,6 +10895,18 @@ const __mod_src_panel_modules_workbench = Workbench;
         });
 
         const visible = tags.get(state.basketTagFilter);
+        const tagScopeWrap = document.getElementById("basketTagScopeWrap");
+        const tagScopeLabel = document.getElementById("basketTagScopeLabel");
+        if (tagScopeWrap && tagScopeLabel) {
+          const hasTag = Boolean(state.basketTagFilter);
+          tagScopeWrap.classList.toggle("hidden", !hasTag);
+          if (hasTag) {
+            tagScopeLabel.textContent = `仅针对当前课题「${state.basketTagFilter}」（${visible.length} 篇）`;
+          } else {
+            const chk = document.getElementById("chkBasketActiveTagOnly");
+            if (chk) chk.checked = false;
+          }
+        }
         captureDraftAndFocusState();
         isRebuildingPaperList = true;
         try {
@@ -9477,6 +10917,17 @@ const __mod_src_panel_modules_workbench = Workbench;
         }
         restoreDraftFocusState();
         updateCitationPreview();
+      }
+
+      function getEffectiveBasketScope() {
+        const basket = state.panelData?.basket || [];
+        const activeTag = state.basketTagFilter || "";
+        const tagOnly = Boolean(activeTag && document.getElementById("chkBasketActiveTagOnly")?.checked);
+        if (!tagOnly) return { papers: basket, tag: "" };
+        const filtered = basket.filter((p) =>
+          (p.user_tags || []).some((t) => String(t || "").trim() === activeTag)
+        );
+        return { papers: filtered, tag: activeTag };
       }
 
       function updateCitationPreview() {
@@ -9578,7 +11029,7 @@ const __mod_src_panel_modules_workbench = Workbench;
       // =========================================================================
       function getChosenDoc2mdSaveDir() {
         const val = document.getElementById("doc2mdSaveDirInput")?.value?.trim();
-        return val || state.panelData?.settings?.doc2mdSubdir || "00-收件箱-待整理/文献解析";
+        return val || state.panelData?.settings?.doc2mdSubdir || DEFAULT_SETTINGS.doc2mdSubdir;
       }
 
       function computeClientFolderPreview(meta, fallbackPath = "") {
@@ -9907,8 +11358,10 @@ const __mod_src_panel_modules_workbench = Workbench;
               ${measured ? `<progress aria-label="已提取 ${count} / ${total} 页" max="${total}" value="${count}"></progress>` : ""}
               ${review.length ? `<div class="parse-meta review">${esc(review.join("，"))}</div>` : ""}
               <div class="parse-job-actions task-items">
+                ${running ? `<button type="button" class="btn danger doc2md-cancel-btn" data-job-id="${id}">停止解析</button>` : ""}
                 ${done && st.primaryMarkdownPath ? inlinePreview(j.jobId) : ""}
-                ${done && st.primaryMarkdownPath ? `<button type="button" class="btn doc2md-view-md-btn" data-path="${esc(st.primaryMarkdownPath)}">打开 Markdown</button>` : ""}
+                ${done && st.primaryMarkdownPath ? `<button type="button" class="btn doc2md-view-md-btn" data-path="${esc(st.primaryMarkdownPath)}">预览</button>` : ""}
+                ${done && (st.primaryMarkdownPath || j.outDir) ? `<button type="button" class="btn doc2md-reveal-dir-btn" data-path="${esc(st.primaryMarkdownPath || j.outDir)}">打开文件位置</button>` : ""}
                 ${resume ? `<button type="button" class="btn doc2md-resume-btn exec-btn" data-job-id="${id}">继续原批次</button>` : ""}
                 ${draft || (failed && !resume) ? rebuild : ""}
                 ${j.previewUrl ? `<button type="button" class="btn doc2md-stop-preview-btn exec-btn" data-job-id="${id}">停止预览</button>` : ""}
@@ -9945,7 +11398,10 @@ const __mod_src_panel_modules_workbench = Workbench;
 
         const jobById = new Map(jobs.map((j) => [j.jobId, j]));
         container.querySelectorAll(".doc2md-open-dir-btn").forEach((btn) => {
-          onAction(btn, "click", async () => openLocalPathInSystem(btn.dataset.path, "local"));
+          onAction(btn, "click", async () => revealLocalPathInSystem(btn.dataset.path, "local"));
+        });
+        container.querySelectorAll(".doc2md-reveal-dir-btn").forEach((btn) => {
+          onAction(btn, "click", async () => revealLocalPathInSystem(btn.dataset.path, "local"));
         });
         container.querySelectorAll(".doc2md-view-md-btn").forEach((btn) => {
           onAction(btn, "click", async () => {
@@ -9993,6 +11449,14 @@ const __mod_src_panel_modules_workbench = Workbench;
             showBanner("已启动重新装配与校验！", "success");
           });
         });
+        container.querySelectorAll(".doc2md-cancel-btn").forEach((btn) => {
+          onAction(btn, "click", async () => {
+            const job = jobById.get(btn.dataset.jobId);
+            if (!job || !await confirmAction("停止当前解析任务？", `将中止“${job.title || job.jobId}”的后台解析进程并保留已有断点，稍后可点击「继续原批次」恢复。`, "停止解析")) return;
+            await callTool("manage_doc2md", { action: "cancel", jobId: btn.dataset.jobId }, "正在停止解析任务...", btn);
+            showBanner("已请求停止解析任务（已保留断点）", "info");
+          });
+        });
         container.querySelectorAll(".doc2md-del-job-btn").forEach((btn) => {
           onAction(btn, "click", async () => {
             const job = jobById.get(btn.dataset.jobId);
@@ -10014,7 +11478,7 @@ const __mod_src_panel_modules_workbench = Workbench;
               ...(j.input?.pdfPath ? [`- **源 PDF 路径**：\`${j.input.pdfPath}\``] : []),
               `请直接基于已解析的 Markdown 与 \`images/\` 高清原图生成结构化图文对照精读笔记。`
             ].join("\n");
-            await sendToChat(prompt, j);
+            await sendToChat(prompt);
           });
         });
         container.querySelectorAll(".doc2md-ai-repair-btn").forEach((btn) => {
@@ -10030,7 +11494,7 @@ const __mod_src_panel_modules_workbench = Workbench;
               ...(j.stats?.warnings?.length ? [`- **待复核告警列表**：\n${j.stats.warnings.map((w) => `  - ${w}`).join("\n")}`] : []),
               `请对照源 PDF 原页核实这些告警或章节边界，按需编写 repairs.json / chapters.json 并完成终验。`
             ].join("\n");
-            await sendToChat(prompt, j);
+            await sendToChat(prompt);
           });
         });
       }
@@ -10162,6 +11626,11 @@ const __mod_src_panel_modules_workbench = Workbench;
                 ...(ev.doc2md_out_dir || sp.doc2md_out_dir ? { doc2md_out_dir: ev.doc2md_out_dir || sp.doc2md_out_dir } : {}),
                 ...(ev.doc2md_md_path || sp.doc2md_md_path ? { doc2md_md_path: ev.doc2md_md_path || sp.doc2md_md_path } : {}),
                 ...(ev.doc2md_si_out_dir || sp.doc2md_si_out_dir ? { doc2md_si_out_dir: ev.doc2md_si_out_dir || sp.doc2md_si_out_dir } : {}),
+                ...(ev.doc2md_job_id || sp.doc2md_job_id ? { doc2md_job_id: ev.doc2md_job_id || sp.doc2md_job_id } : {}),
+                ...(ev.sciverse_saved_dir || sp.sciverse_saved_dir ? { sciverse_saved_dir: ev.sciverse_saved_dir || sp.sciverse_saved_dir } : {}),
+                ...(Array.isArray(ev.sciverse_figure_files) ? { sciverse_figure_files: ev.sciverse_figure_files } : {}),
+                ...(ev.sciverse_excerpt_path || sp.sciverse_excerpt_path ? { sciverse_excerpt_path: ev.sciverse_excerpt_path || sp.sciverse_excerpt_path } : {}),
+                ...(ev.sciverse_materials_path || sp.sciverse_materials_path ? { sciverse_materials_path: ev.sciverse_materials_path || sp.sciverse_materials_path } : {}),
                 zotero_match: nextZ
               };
             });
@@ -10217,9 +11686,21 @@ const __mod_src_panel_modules_workbench = Workbench;
             }
           }
         }
-        if (data.settings?.doc2mdSubdir && isFirstLoad) {
-          document.getElementById("doc2mdSaveDirInput").value = data.settings.doc2mdSubdir;
-          updateDoc2mdOutputPreview();
+        if (isFirstLoad && data.settings) {
+          if (data.settings.doc2mdSubdir) {
+            document.getElementById("doc2mdSaveDirInput").value = data.settings.doc2mdSubdir;
+            updateDoc2mdOutputPreview();
+          }
+          if (Array.isArray(data.settings.defaultSources) && data.settings.defaultSources.length) {
+            document.querySelectorAll(".src-chk").forEach((chk) => {
+              chk.checked = data.settings.defaultSources.includes(chk.value);
+            });
+          }
+          const dl = Number(data.settings.defaultLimit);
+          if (Number.isInteger(dl) && dl >= 1 && dl <= 20) {
+            const qLim = document.getElementById("qSearchLimit");
+            if (qLim) qLim.value = String(dl);
+          }
         }
       }
 
@@ -10234,18 +11715,36 @@ const __mod_src_panel_modules_workbench = Workbench;
       let currentLanguage;
       let historyGeneration = 0;
 
+      function setElementLabelText(el, nextText, isEn) {
+        if (!el) return;
+        if (!isEn && el.dataset.zhText === undefined) return;
+        const nodes = [...(el.childNodes || el.children || [])];
+        const textNode = nodes.find(n => (n.nodeType === 3 || n.tagName === "#TEXT") && n.textContent.trim());
+        const hasElementChildren = nodes.some(n => (n.nodeType ? n.nodeType === 1 : Boolean(n.tagName && n.tagName !== "#TEXT")));
+        if (textNode) {
+          if (el.dataset.zhText === undefined) el.dataset.zhText = textNode.textContent;
+          textNode.textContent = isEn ? nextText : el.dataset.zhText;
+        } else if (!hasElementChildren) {
+          if (el.dataset.zhText === undefined) el.dataset.zhText = el.textContent;
+          el.textContent = isEn ? nextText : el.dataset.zhText;
+        }
+      }
+
       function applyLanguage(value) {
         const language = value === "en" ? "en" : "zh";
         if (language === currentLanguage) return;
         currentLanguage = language;
+        const isEn = language === "en";
+        if (document.documentElement) document.documentElement.lang = isEn ? "en" : "zh-CN";
         languagePicker.value = language;
         const labels = Workbench.languages[language];
+        const enLabels = Workbench.languages.en;
         document.querySelectorAll(".tabs button").forEach((btn, i) => {
-          const text = [...(btn.childNodes || [])].find(n => n.nodeType === 3 && n.textContent.trim());
+          const text = [...(btn.childNodes || btn.children || [])].find(n => (n.nodeType === 3 || n.tagName === "#TEXT") && n.textContent.trim());
           if (!text || !labels.nav[i]) return;
           btn.dataset.zhLabel ||= btn.getAttribute("aria-label");
           text.textContent = labels.nav[i];
-          btn.title = language === "zh" ? btn.dataset.zhLabel : labels.nav[i];
+          btn.title = isEn ? labels.nav[i] : btn.dataset.zhLabel;
           btn.setAttribute("aria-label", btn.title);
         });
         document.getElementById("qSearch").placeholder = labels.search;
@@ -10256,6 +11755,25 @@ const __mod_src_panel_modules_workbench = Workbench;
         document.getElementById("closeShortcuts").textContent = labels.close;
         document.getElementById("shortcutList").innerHTML = ["/", "j / k", "s", "Enter", "Esc", "?"]
           .map((key, i) => `<dt><kbd>${key}</kbd></dt><dd>${labels.keys[i]}</dd>`).join("");
+        for (const [id, enText] of Object.entries(enLabels.ids || {})) {
+          setElementLabelText(document.getElementById(id), enText, isEn);
+        }
+        for (const [id, enPh] of Object.entries(enLabels.placeholders || {})) {
+          const inp = document.getElementById(id);
+          if (!inp) continue;
+          if (!isEn && inp.dataset.zhPlaceholder === undefined) continue;
+          if (inp.dataset.zhPlaceholder === undefined) inp.dataset.zhPlaceholder = inp.placeholder || "";
+          inp.placeholder = isEn ? enPh : inp.dataset.zhPlaceholder;
+        }
+        for (const [selector, enText] of enLabels.selectors || []) {
+          setElementLabelText(document.querySelector(selector), enText, isEn);
+        }
+        document.querySelectorAll("#configPanel .api-test-btn").forEach((btn) => setElementLabelText(btn, "Test", isEn));
+        document.querySelectorAll("#configPanel .api-clear-one-btn").forEach((btn) => setElementLabelText(btn, "Clear key", isEn));
+        document.querySelectorAll("#configPanel .config-group h2").forEach((h2, idx) => {
+          const titles = ["Library & Files", "Literature Search", "Journal Metrics & Parsing", "Quotas & Contact"];
+          if (titles[idx]) setElementLabelText(h2, titles[idx], isEn);
+        });
       }
       applyLanguage("zh");
 
@@ -10389,18 +11907,27 @@ const __mod_src_panel_modules_workbench = Workbench;
           }
           const result = await callTool("manage_doc2md", { action: "excerpt", jobId: btn.dataset.job }, "正在读取本地解析稿…", btn);
           if (!btn.isConnected || !result?.excerpt) return;
-          const { markdown, figures, truncated } = result.excerpt;
+          const { markdown, figures, inlineImages, truncated } = result.excerpt;
           const excerpt = document.createElement("div");
-          excerpt.className = "document-excerpt";
-          excerpt.innerHTML = markdown.split(/\r?\n/).map(line => /^#{1,6}\s/.test(line)
-            ? `<strong>${esc(line.replace(/^#+\s+/, ""))}</strong>` : esc(line)).join("\n");
-          if (truncated) excerpt.append("\n… 仅显示开头片段");
-          figures.forEach((src, i) => {
-            if (!/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(src)) return;
-            const image = document.createElement("img");
-            image.src = src;
-            image.alt = `解析稿插图 ${i + 1}`;
-            excerpt.append(image);
+          excerpt.className = "document-excerpt md-preview";
+          excerpt.innerHTML = MarkdownView.renderMarkdown(markdown || "", inlineImages || null);
+          if (truncated) {
+            const tail = document.createElement("p");
+            tail.className = "parse-meta";
+            tail.textContent = "… 仅显示开头片段，点击「预览」可查看完整渲染内容";
+            excerpt.append(tail);
+          }
+          if ((!inlineImages || !Object.keys(inlineImages).length) && Array.isArray(figures)) {
+            figures.forEach((src, i) => {
+              if (!/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(src)) return;
+              const image = document.createElement("img");
+              image.src = src;
+              image.alt = `解析稿插图 ${i + 1}`;
+              excerpt.append(image);
+            });
+          }
+          excerpt.querySelectorAll(".ext-link-btn").forEach((linkBtn) => {
+            onAction(linkBtn, "click", async () => openExternalUrl(linkBtn.dataset.url));
           });
           btn.closest(".task-items").after(excerpt);
           btn.textContent = "收起预览";
@@ -10476,6 +12003,127 @@ const __mod_src_panel_modules_workbench = Workbench;
             targetEl.focus();
           }
         });
+      });
+
+      document.querySelectorAll(".api-test-btn").forEach((btn) => {
+        onAction(btn, "click", async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const ch = btn.dataset.channel;
+          if (!ch) return;
+          const res = await callTool("doctor_status", { testChannel: ch }, "正在测试接口连通性...", btn);
+          const ct = res?.channelTest;
+          if (ct) {
+            showBanner(`${ct.detail} (${ct.latencyMs}ms)`, ct.ok ? "success" : "error");
+          }
+        });
+      });
+
+      document.querySelectorAll(".api-clear-one-btn").forEach((btn) => {
+        onAction(btn, "click", async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const field = btn.dataset.field;
+          const targetId = btn.dataset.target;
+          const label = btn.dataset.label || field;
+          if (!field || !await confirmAction(`清除 ${label} 密钥？`, `将移除面板中保存的 ${label} 密钥，环境变量与宿主配置不受影响。`, "清除密钥")) return;
+          await callTool("save_config", { clearKeys: [field] }, `正在清除 ${label} 密钥...`, btn);
+          const entry = configFields.find((f) => f.field === field);
+          if (entry) {
+            entry.saved = "";
+            entry.input.value = "";
+          }
+          if (targetId) {
+            setApiInputVisibility(document.getElementById(targetId), document.querySelector(`.api-vis-btn[data-target="${targetId}"]`), false);
+          }
+          syncConfigEdits();
+          showBanner(`已清除 ${label} 面板密钥`, "success");
+        });
+      });
+
+      onAction(document.getElementById("btnTestZoteroConn"), "click", async (e) => {
+        const res = await callTool("doctor_status", { testChannel: "zotero" }, "正在检测本机 Zotero 服务...", e.currentTarget);
+        const ct = res?.channelTest;
+        if (ct) showBanner(`${ct.detail} (${ct.latencyMs}ms)`, ct.ok ? "success" : "warn");
+      });
+
+      onAction(document.getElementById("btnPickGlobalSaveDir"), "click", async (e) => {
+        const res = await callTool("pick_system_path", { mode: "folder", title: "选择 PDF 与补充材料默认保存目录", initialDir: getChosenSaveDir() }, "正在打开文件夹选择窗口...", e.currentTarget);
+        if (res && !res.canceled && res.path) {
+          const inp = document.getElementById("globalSaveDirInput");
+          if (inp) { inp.value = res.path; syncConfigEdits(); }
+        }
+      });
+
+      onAction(document.getElementById("btnPickDoc2mdSubdir"), "click", async (e) => {
+        const res = await callTool("pick_system_path", { mode: "folder", title: "选择解析文档默认存放目录", initialDir: getChosenDoc2mdSaveDir() }, "正在打开文件夹选择窗口...", e.currentTarget);
+        if (res && !res.canceled && res.path) {
+          const inp = document.getElementById("cfgDoc2mdSubdirInput");
+          if (inp) { inp.value = res.path; syncConfigEdits(); }
+        }
+      });
+
+      onAction(document.getElementById("btnSaveDefaultSearchPrefs"), "click", async (e) => {
+        const defaultSources = [...document.querySelectorAll(".cfg-default-src:checked")].map((c) => c.value);
+        if (!defaultSources.length) return showBanner("请至少保留一个默认检索源。", "error");
+        const defaultLimit = readIntegerInput("cfgDefaultLimit", "每源默认条数", 10, 1, 20);
+        await callTool("save_config", { defaultSources, defaultLimit }, "正在保存默认检索偏好...", e.currentTarget);
+        document.querySelectorAll(".src-chk").forEach((chk) => { chk.checked = defaultSources.includes(chk.value); });
+        const qLim = document.getElementById("qSearchLimit");
+        if (qLim) qLim.value = String(defaultLimit);
+        showBanner("已保存默认检索偏好并同步到检索栏。", "success");
+      });
+
+      onAction(document.getElementById("btnExportBackup"), "click", async (e) => {
+        const res = await callTool("manage_basket", { action: "export_backup", saveDir: getChosenSaveDir() }, "正在导出脱敏数据备份...", e.currentTarget);
+        const bk = res?.backupResult;
+        if (bk?.exportedPath) {
+          showBanner(`已导出脱敏备份（收藏 ${bk.basketCount} 篇，阅读记录 ${bk.evidenceCount} 条，不含 API 密钥）`, "success", bk.exportedPath, "打开文件位置");
+        }
+      });
+
+      onAction(document.getElementById("btnImportBackup"), "click", async (e) => {
+        const pick = await callTool("pick_system_path", { mode: "file", filter: "json", title: "选择要恢复的脱敏备份 JSON 文件" }, "正在打开文件选择窗口...", e.currentTarget);
+        if (!pick || pick.canceled || !pick.path) return;
+        const res = await callTool("manage_basket", { action: "import_backup", backupPath: pick.path }, "正在合并恢复备份数据...", e.currentTarget);
+        const rr = res?.restoreResult;
+        if (rr) {
+          showBanner(`备份恢复完成：新增收藏 ${rr.basketAdded} 篇，合并阅读记录 ${rr.evidenceMerged} 条。`, "success");
+        }
+      });
+
+      const renderStorageSummary = (st) => {
+        if (!st) return;
+        const mb = (st.totalBytes / (1024 * 1024)).toFixed(2);
+        const runsMb = (st.runsBytes / (1024 * 1024)).toFixed(2);
+        const jobsMb = (st.doc2mdJobsBytes / (1024 * 1024)).toFixed(2);
+        const el = document.getElementById("storageInfoSummary");
+        if (el) el.textContent = `检索批次 ${st.runsCount} 条（${runsMb} MB） · 解析记录 ${st.doc2mdJobsCount} 条（${jobsMb} MB） · 总计约 ${mb} MB`;
+        const lbl = document.getElementById("storageStateLabel");
+        if (lbl) { lbl.dataset.source = `${mb} MB`; lbl.textContent = `${mb} MB`; }
+      };
+
+      onAction(document.getElementById("btnCheckStorage"), "click", async (e) => {
+        const res = await callTool("manage_runs", { operation: "storage_info" }, "正在统计本地缓存占用...", e.currentTarget);
+        renderStorageSummary(res?.storage);
+      });
+
+      onAction(document.getElementById("btnPruneRuns"), "click", async (e) => {
+        if (!await confirmAction("清理较早的检索历史？", "将仅保留最近 35 条检索历史并删除更早的缓存目录，收藏篮与本地导出的 PDF/Markdown 文件完全不受影响。", "开始清理")) return;
+        const res = await callTool("manage_runs", { operation: "prune", keepCount: 35 }, "正在清理旧历史缓存...", e.currentTarget);
+        const pr = res?.pruneResult;
+        if (pr) {
+          renderStorageSummary(pr.storage);
+          showBanner(`已清理 ${pr.deletedCount} 条旧历史，释放约 ${(pr.freedBytes / (1024 * 1024)).toFixed(2)} MB。`, "success");
+        }
+      });
+
+      onAction(document.getElementById("btnPickStudioRefImage"), "click", async (e) => {
+        const res = await callTool("pick_system_path", { mode: "file", filter: "image", title: "选择参考图片 (PNG / JPG / WEBP / SVG)" }, "正在打开图片选择窗口...", e.currentTarget);
+        if (res && !res.canceled && res.path) {
+          const inp = document.getElementById("qStudioRefImage");
+          if (inp) inp.value = inp.value.trim() ? `${inp.value.trim()}, ${res.path}` : res.path;
+        }
       });
 
       document.querySelectorAll(".api-vis-btn").forEach((btn) => {
@@ -10565,18 +12213,39 @@ const __mod_src_panel_modules_workbench = Workbench;
         }
       });
 
+      const renderConfigDoctor = (data) => {
+        const report = document.getElementById("configDoctorReport");
+        if (!report || !data) return;
+        const ch = data.channels || {};
+        const configuredApis = API_FIELDS.filter((it) => ch[it.key]?.configured).length;
+        const st = data.storage;
+        const rows = [
+          ["Python 运行环境", Boolean(data.doctor?.python_supported), data.doctor?.python_version || "未检测到 Python 3.10+"],
+          ["KaTeX 公式校验", Boolean(ch.katex_validator?.configured), ch.katex_validator?.configured ? "已就绪" : "未安装（可一键准备）"],
+          ["Zotero 本地服务", Boolean(data.zoteroOnline), data.zoteroOnline ? "在线" : "未检测到桌面端"],
+          ["网络代理", true, ch.network_proxy?.configured ? ch.network_proxy.source : "直连（未配置系统代理）"],
+          ["API 密钥通道", configuredApis > 0, `已配置 ${configuredApis} / ${API_FIELDS.length} 项`],
+          ...(st ? [["本地缓存占用", true, `${st.runsCount} 条检索 · ${st.doc2mdJobsCount} 条解析 · ${(st.totalBytes / (1024 * 1024)).toFixed(2)} MB`]] : [])
+        ];
+        const needsSetup = !ch.katex_validator?.configured || !data.doctor?.python_supported;
+        report.innerHTML = renderDoctorChecklistHtml(rows, data, needsSetup);
+        onAction(report.querySelector("#btnSetupDocRuntime"), "click", async (ev) => {
+          const setupRes = await callTool("doctor_status", { runSetup: true }, "正在自动准备本地文档解析运行环境...", ev.currentTarget);
+          if (setupRes?.doctorReport) {
+            renderConfigDoctor(setupRes.doctorReport);
+            const sr = setupRes.doctorReport.setupResult;
+            showBanner(sr?.detail || "环境准备完成", sr?.ok ? "success" : "warn");
+          }
+        });
+      };
+
       onAction(document.getElementById("btnRunDoctorInCfg"), "click", async ({ currentTarget }) => {
         const report = document.getElementById("configDoctorReport");
         report.textContent = "";
         const result = await callTool("doctor_status", {}, "正在检查运行环境…", currentTarget);
         const data = result?.doctorReport;
         if (!data) return;
-        const python = data.doctor?.python_supported ? "Python 可用" : "请检查 Python";
-        const zotero = data.zoteroOnline ? "Zotero 已连接" : "Zotero 未连接";
-        report.innerHTML = `<details>
-          <summary>${python}，${zotero}。查看自检报告</summary>
-          <pre class="pre-viewer">${esc(JSON.stringify(data, null, 2))}</pre>
-        </details>`;
+        renderConfigDoctor(data);
         if (!configPanel.classList.contains("hidden")) report.scrollIntoView?.({ block: "nearest" });
       });
 
@@ -10597,8 +12266,10 @@ const __mod_src_panel_modules_workbench = Workbench;
         const yearFrom = readYearInput("qSearchYearFrom");
         const yearTo = readYearInput("qSearchYearTo");
         const limit = readLimitInput("qSearchLimit");
-        const prompt = `我想检索关于「${raw}」的学术文献。请将该中文检索需求转写为精准的英文学术检索式（保留化学分子式、催化剂/材料术语与核心反应名），并直接调用 sanmu-paper-search 的 search_papers 工具为我执行检索（sources: ${JSON.stringify(sources.length ? sources : ["openalex", "semantic-scholar", "crossref"])}${yearFrom ? `, yearFrom: ${yearFrom}` : ""}${yearTo ? `, yearTo: ${yearTo}` : ""}, limit: ${limit}）。`;
-        await sendToChat(prompt, { chineseQuery: raw, sources, yearFrom, yearTo, limit });
+        const srcList = (sources.length ? sources : ["openalex", "semantic-scholar", "crossref"]).join(", ");
+        const years = [yearFrom && `起始年份 ${yearFrom}`, yearTo && `截止年份 ${yearTo}`].filter(Boolean).join("、");
+        const prompt = `请将中文检索主题「${raw}」转写为精准的英文学术检索式（保留化学式与核心术语），并调用 \`search_papers\` 执行检索（数据源：${srcList}${years ? `；${years}` : ""}；每源 ${limit} 篇）。`;
+        await sendToChat(prompt);
       });
 
       onAction(document.getElementById("btnSwitchExaForZh"), "click", async (e) => {
@@ -10695,7 +12366,8 @@ const __mod_src_panel_modules_workbench = Workbench;
         if (yearFrom !== undefined && yearTo !== undefined && yearFrom > yearTo) {
           return showBanner("起始年份不能晚于结束年份。", "error");
         }
-        const limit = readLimitInput("qExtLimit");
+        const isExaOrSerper = channel.startsWith("exa:") || channel.startsWith("serper:");
+        const limit = readIntegerInput("qExtLimit", "返回条数", 10, 1, isExaOrSerper ? 20 : 50);
 
         if (channel.startsWith("sciverse:")) {
           const svMode = channel.slice("sciverse:".length) || "semantic-search";
@@ -10935,36 +12607,50 @@ const __mod_src_panel_modules_workbench = Workbench;
       });
 
       onAction(document.getElementById("btnBatchSaveBasketToZotero"), "click", async (e) => {
-        const basket = state.panelData?.basket || [];
-        if (!basket.length) return showBanner("收藏篮为空，请先在检索结果中点击「收藏」添加文献", "warn");
+        const { papers: targets, tag } = getEffectiveBasketScope();
+        if (!targets.length) return showBanner("当前范围内暂无收藏文献", "warn");
         const colKey = getChosenZoteroCol();
-        let savedCnt = 0;
-        let existCnt = 0;
-        for (let i = 0; i < basket.length; i++) {
-          const p = basket[i];
-          const res = await callTool(
-            "manage_basket",
-            { action: "save_to_zotero", paper: p, collectionKey: colKey },
-            `正在批量存入本机 Zotero (${i + 1}/${basket.length})：《${(p.title || "").slice(0, 24)}...》`,
-            e.currentTarget
+        const res = await callTool(
+          "manage_basket",
+          { action: "batch_save_to_zotero", ...(tag ? { tag } : {}), collectionKey: colKey },
+          `正在批量存入 ${targets.length} 篇文献到本机 Zotero...`,
+          e.currentTarget
+        );
+        const bz = res?.batchZoteroResult;
+        if (bz) {
+          showBanner(
+            `收藏篮批量存入 Zotero 完成：新增 ${bz.savedCount} 篇${bz.existingCount ? `，已存在跳过 ${bz.existingCount} 篇` : ""}${bz.failedCount ? `，失败 ${bz.failedCount} 篇` : ""}。`,
+            bz.failedCount ? "warn" : "success"
           );
-          if (res?.zoteroSaveResult?.alreadyExists) existCnt++;
-          else if (res?.zoteroSaveResult?.itemKey) savedCnt++;
         }
-        showBanner(`收藏篮批量存入 Zotero 完成：新建 ${savedCnt} 篇${existCnt ? `，已存在跳过 ${existCnt} 篇` : ""}。`, "success");
       });
 
       onAction(document.getElementById("btnSendBasketToChat"), "click", async () => {
-        const basket = state.panelData?.basket || [];
-        if (!basket.length) return showBanner("收藏篮为空", "error");
-        const listStr = basket
-          .map((p, i) => `${i + 1}. ${p.title} (${p.year || "n.d."}) [${p.paper_key}] - 进度:${p.handoff_stage_label || p.handoff_stage}`)
-          .join("\n");
-        await sendToChat(
-          `我在三木文献检索中收藏了以下 ${basket.length} 篇文献，请帮我做横向对比并规划精读与实验核对优先级：\n${listStr}`,
-          basket
-        );
+        const { papers: targets } = getEffectiveBasketScope();
+        if (!targets.length) return showBanner("当前范围内暂无收藏文献", "error");
+        await sendToChat(buildBasketComparisonDraft(targets));
       });
+
+      for (const [btnId, format] of [
+        ["btnExportBasketBib", "bibtex"],
+        ["btnExportBasketRis", "ris"],
+        ["btnExportBasketCsv", "csv"],
+        ["btnExportBasketMd", "markdown"]
+      ]) {
+        onAction(document.getElementById(btnId), "click", async (e) => {
+          const { papers: targets, tag } = getEffectiveBasketScope();
+          if (!targets.length) return showBanner("当前范围内暂无可导出的收藏文献", "warn");
+          const res = await callTool(
+            "manage_basket",
+            { action: "export_files", format, ...(tag ? { tag } : {}), saveDir: getChosenSaveDir() },
+            `正在导出 ${targets.length} 篇文献为 ${format.toUpperCase()}...`,
+            e.currentTarget
+          );
+          if (res?.exportResult?.exportedPath) {
+            showBanner(`已导出 ${res.exportResult.count} 篇文献至：${res.exportResult.exportedPath}`, "success", res.exportResult.exportedPath, "打开文件位置");
+          }
+        });
+      }
 
       onAction(document.getElementById("btnClearBasket"), "click", async ({ currentTarget }) => {
         const count = state.panelData?.basket?.length || 0;
@@ -11043,7 +12729,9 @@ const __mod_src_panel_modules_workbench = Workbench;
         chip.addEventListener("click", () => {
           const inp = document.getElementById("doc2mdSaveDirInput");
           if (inp && chip.dataset.dir) {
-            inp.value = chip.dataset.dir;
+            inp.value = chip.dataset.dir === "__default__"
+              ? (state.panelData?.settings?.doc2mdSubdir || DEFAULT_SETTINGS.doc2mdSubdir)
+              : chip.dataset.dir;
             updateDoc2mdOutputPreview();
           }
         });
@@ -11206,13 +12894,60 @@ const __mod_src_panel_modules_workbench = Workbench;
       });
       bindEnterKey(document.getElementById("doc2mdZoteroQueryInput"), btnLoadZoteroPdfs);
 
+      onAction(document.getElementById("btnPickDoc2mdBatchFiles"), "click", async (e) => {
+        const pick = await callTool(
+          "pick_system_path",
+          { mode: "files", filter: "pdf", title: "多选待批量解析的论文 PDF 文件" },
+          "正在打开多文件选择窗口...",
+          e.currentTarget
+        );
+        const paths = Array.isArray(pick?.paths) && pick.paths.length ? pick.paths : pick?.path ? [pick.path] : [];
+        if (!paths.length || pick?.canceled) return;
+        const ocrEngine = document.getElementById("doc2mdEngineSelect")?.value || "mineru";
+        const effectiveEngine = ocrEngine === "existing_raw" ? "local_fast" : ocrEngine;
+        const saveDir = getChosenDoc2mdSaveDir();
+        const language = document.getElementById("doc2mdLangSelect")?.value || "en";
+        let queued = 0;
+        for (let i = 0; i < paths.length; i++) {
+          await callTool(
+            "run_doc2md",
+            {
+              mode: "research",
+              ocrEngine: effectiveEngine,
+              pdfPath: paths[i],
+              autoDetectSi: document.getElementById("chkDoc2mdAutoSi")?.checked !== false,
+              language,
+              autoRepairs: Boolean(document.getElementById("chkDoc2mdAutoRepairs")?.checked),
+              keepTableImages: Boolean(document.getElementById("chkDoc2mdKeepTableImgs")?.checked),
+              agentIndex: Boolean(document.getElementById("chkDoc2mdAgentIndex")?.checked),
+              saveDir,
+              async: true
+            },
+            `正在批量提交文档解析 (${i + 1}/${paths.length})...`,
+            e.currentTarget
+          );
+          queued++;
+        }
+        showBanner(`已批量提交 ${queued} 份 PDF 加入解析队列。`, "success");
+      });
+
       onAction(document.getElementById("btnDoc2mdDoctor"), "click", async (e) => {
         const res = await callTool("manage_doc2md", { action: "doctor" }, "正在检查文档解析环境...", e.currentTarget);
         if (res?.doc2mdDoctor) {
+          const checks = Array.isArray(res.doc2mdDoctor.checks) ? res.doc2mdDoctor.checks : [];
+          const rows = checks.map((c) => [c.name || "检查项", c.status === "ok" || c.status === "pass", c.detail || c.status || ""]);
+          const needsSetup = rows.some(([, ok]) => !ok);
           openDetailView(
             "解析环境自检",
-            "sanmu-doc2md 依赖与 KaTeX / MinerU 状态自检",
-            `<div class="section-box"><pre class="pre-viewer">${esc(JSON.stringify(res.doc2mdDoctor, null, 2))}</pre></div>`
+            "文档解析依赖与 KaTeX / MinerU 状态自检",
+            `<div class="section-box">${renderDoctorChecklistHtml(rows, res.doc2mdDoctor, needsSetup)}</div>`,
+            (container) => {
+              onAction(container.querySelector("#btnSetupDocRuntime"), "click", async (ev) => {
+                const setupRes = await callTool("doctor_status", { runSetup: true }, "正在自动准备本地文档解析运行环境...", ev.currentTarget);
+                const sr = setupRes?.doctorReport?.setupResult;
+                showBanner(sr?.detail || "环境准备完成", sr?.ok ? "success" : "warn");
+              });
+            }
           );
         }
       });

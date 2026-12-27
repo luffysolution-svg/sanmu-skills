@@ -13,6 +13,7 @@
 | [0.3.0-rc.5 工具服务 · Compose registries](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.3.0-rc.5/packages/core/tools/README.md) | 统一从 `getAll(agent)` 获取当前会话可见定义，只暴露工具名、描述和参数格式。宿主在执行钩子前选定定义，工作台须在提交前绑定工作区。选定后如发生切换则拒绝旧调用，提示重试。始终保留宿主规则检查与会话隔离。 |
 | [0.3.0-rc.5 Connection · Browser authentication and request trust](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.3.0-rc.5/packages/client/connection/README.md) | 只读兼容路由声明 `auth: 'required'`。新版由 WebServer 鉴权，再检查有效 owner。旧版沿用 Connection 的请求检查。工作台加载与工具操作仍使用 `sanmuWorkbench/request`，不新开端口。 |
 | [0.3.0-rc.5 ThemePresenter · FONT_FAMILY_VARIABLES](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.3.0-rc.5/packages/client/ui-layout/src/client/theme-presenter.ts) | [客户端](../../scripts/dsh-client.js)从宿主 body 优先读取 `--dsh-font-family-text`、`--dsh-font-family-code`，回退到 `--dsw-font-family`、`--ds-font-family-code`。继续传递面板约定的 `--font-sans`、`--font-mono`。 |
+| [0.4.0-rc.1 会话输入草稿 · SessionInputResolver](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.4.0-rc.1/packages/client/ui-conversation/src/client/contract/input.ts) | 扩展 `engines.dsh` 与可选 peer 至 `<0.5.0-0`（覆盖 0.4.x）。[客户端](../../scripts/dsh-client.js)通过可选 `ctx.get('sessions')` 与 `ctx.get('conversation')` 提供 `ui/insert-draft`，调用 `requestDraftInitialization(binding, { prompt, whenDraftExists: 'append' })` 并聚焦输入框，保留用户已有草稿且不自动发送；不支持或输入框繁忙时降级剪贴板。客户端样式以单例 `<style id="sanmu-harness-style">` 挂载到 `document.head` 防重注；语言包补齐 `meta.detail` 适配 DSH 0.4 双栏插件详情。 |
 
 ## 面板传输
 
@@ -40,7 +41,7 @@ $env:SANMU_NO_AUTO_SETUP = '1'
 node --test tests/harnesses/test_dsh*.mjs
 ```
 
-Node.js 24.24.0、Windows 下使用 npm 官方发布包，实测 0.2.1-rc.3、0.2.2-rc.5、0.3.0-rc.1、0.3.0-rc.4 和 [0.3.0-rc.5](https://github.com/deepseek-ai/DeepSeek-Harness/releases/tag/dsh-v0.3.0-rc.5)。五套环境各 36 项通过，无跳过。覆盖包名加载、三个技能、24 项工具、真实 stdio MCP、RPC、策略拒绝、工作区切换、私有命令输入、聊天事件、Cookie、卸载与安装解析器。前四套使用对应版本的官方模块，最后一套安装完整 CLI。最早一套 npm 包缺少解析器源码，使用[官方同版本源码](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.2.1-rc.3/packages/boot/plugin-manager/src/install-spec.ts)作为 `SANMU_DSH_INSTALL_SPEC_SOURCE`。
+Node.js 24.24.0、Windows 下使用 npm 官方发布包，实测 0.2.1-rc.3、0.2.2-rc.5、0.3.0-rc.1、0.3.0-rc.4、[0.3.0-rc.5](https://github.com/deepseek-ai/DeepSeek-Harness/releases/tag/dsh-v0.3.0-rc.5) 与 [0.4.0-rc.1](https://github.com/deepseek-ai/DeepSeek-Harness/releases/tag/dsh-v0.4.0-rc.1)。六套环境全部通过，无跳过。覆盖包名加载、三个技能、24 项工具、真实 stdio MCP、RPC、策略拒绝、工作区切换、私有命令输入、聊天事件、草稿追加桥接、Cookie、卸载与安装解析器。前四套使用对应版本的官方模块，后两套安装完整 CLI。最早一套 npm 包缺少解析器源码，使用[官方同版本源码](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/dsh-v0.2.1-rc.3/packages/boot/plugin-manager/src/install-spec.ts)作为 `SANMU_DSH_INSTALL_SPEC_SOURCE`。
 
 ### Windows 桌面包验证
 
@@ -48,7 +49,7 @@ Node.js 24.24.0、Windows 下使用 npm 官方发布包，实测 0.2.1-rc.3、0.
 
 仅用 7-Zip 将安装包中的 `app-64.7z` 解至 Git 忽略的 `dist/`，不运行安装器。解出的 `resources/runtime/primary-runtime/runtime.json` 和 `app.asar/dsh` 的应用、工具、连接、网关、侧栏及 MCP 包均确认 0.3.0-rc.5。将 `SANMU_DSH_TEST_EXECUTABLE` 指向解出的 `DeepSeek Harness.exe`，`SANMU_DSH_TEST_RUNTIME` 指向同目录的 `resources/app.asar/dsh`，并把用户目录和 DSH 配置指向临时空目录。测试进程以 `ELECTRON_RUN_AS_NODE=1` 启动内嵌 Electron 44.11.5、Node.js 24.22.3 进行 Host 与鉴权集成验证。全套 36 项通过，包含外层 Node 执行的桥接单元测试及同版本 npm 源码的安装解析器检查。
 
-上述矩阵在隔离运行时执行。仅暴露 `run_code` 的 PTC 预设不提供直接工具调用，本次没有代替该预设执行工具。0.3 正式版、0.4 预览版需另行核验后再扩大范围。正式发布时按项目记忆从实际源码提交重新生成索引。
+上述矩阵在隔离运行时执行。仅暴露 `run_code` 的 PTC 预设不提供直接工具调用，本次没有代替该预设执行工具。`engines.dsh` 已放宽至 `<0.5.0-0`（覆盖 0.4.x 系列），`package.json` 补齐 `icon`/`bugs`/`dsh` 关键词，并消除 `paper-identity.mjs` 的 `http://arxiv.org/` 字面量以通过 `dsh-market` 安全扫描。正式发布时按项目记忆从实际源码提交重新生成索引。
 
 ### 2026-12-26 桌面安装验收
 

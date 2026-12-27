@@ -96,6 +96,7 @@
         const fileActions = `
           ${!paper.local_pdf_path && doi ? '<button class="btn exec-btn" id="drwTryDoiPdf">通过 DOI 下载</button>' : ""}
           <button class="btn exec-btn" id="drwClaimBrowserPdf" title="在下载目录匹配论文并归档">导入已下载 PDF</button>
+          <button class="btn exec-btn" id="drwPickLocalPdf" title="手动选择本机任意 PDF 并归档关联">选择本地 PDF</button>
           ${seedId ? '<button class="btn exec-btn" id="drwResolveOa">查找开放全文</button>' : ""}
           ${canFetchEpmcSuppl ? '<button class="btn exec-btn" id="drwFetchEpmcAll">下载补充材料 SI</button>' : ""}`;
         const libraryActions = zMatch?.matched ? `<button class="btn" id="drwOpenZoteroItem">在 Zotero 打开</button>
@@ -108,11 +109,12 @@
         const svActions = `
           ${svDocId || sciverseConfigured ? '<button class="btn exec-btn" id="drwFetchSciverseContent">获取原文与配图</button>' : ""}
           ${svSchemaId || sciverseConfigured ? '<button class="btn exec-btn" id="drwFetchSciverseMaterials">提取复现材料包</button>' : ""}`;
+        const svPreviewPath = paper.sciverse_excerpt_path || paper.sciverse_materials_path || "";
         const savedFiles = [
-          ["PDF", paper.local_pdf_path, ""],
-          ["解析稿", paper.doc2md_out_dir, '<button class="btn" id="drwOpenDoc2mdMd">打开解析稿</button><button class="btn" id="drwOpenDoc2mdDir">打开目录</button>'],
-          ["补充材料", paper.epmc_saved_dir, ""],
-          ["SciVerse", paper.sciverse_saved_dir, '<button class="btn" id="drwOpenSciverseDir">打开目录</button>']
+          ["PDF", paper.local_pdf_path, '<button class="btn" id="drwOpenLocalPdfRow">打开 PDF</button><button class="btn" id="drwRevealLocalPdf">打开文件位置</button>'],
+          ["解析稿", paper.doc2md_md_path || paper.doc2md_out_dir, `${paper.doc2md_md_path ? '<button class="btn" id="drwPreviewDoc2mdMd">预览</button>' : ""}<button class="btn" id="drwRevealDoc2md">打开文件位置</button>`],
+          ["补充材料", paper.epmc_saved_dir, '<button class="btn" id="drwRevealEpmcDir">打开文件位置</button>'],
+          ["SciVerse", svPreviewPath || paper.sciverse_saved_dir, `${svPreviewPath ? '<button class="btn" id="drwPreviewSciverseMd">预览</button>' : ""}<button class="btn" id="drwRevealSciverseDir">打开文件位置</button>`]
         ].filter(([, path]) => path).map(([kind, path, buttons]) =>
           `<div class="source-row"><div>${kind}<code>${esc(path)}</code></div><div class="task-items">${buttons}</div></div>`).join("");
         const abstract = String(paper.abstract || "").trim();
@@ -185,7 +187,11 @@
             ${notes}
             <div class="source-row">
               <h3>出版信息</h3>
-              ${journalStr ? '<button class="btn exec-btn" id="drwLookupVenueRank">查询或更新分区</button>' : ""}
+              <div class="task-items">
+                <button type="button" class="btn" id="drwCopyBibtex">复制 BibTeX</button>
+                <button type="button" class="btn" id="drwCopyRis">复制 RIS</button>
+                ${journalStr ? '<button class="btn exec-btn" id="drwLookupVenueRank">查询或更新分区</button>' : ""}
+              </div>
             </div>
             <dl class="record-facts">${details.filter(([, v]) => v || v === 0).map(([k,v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
           </section>
@@ -317,6 +323,21 @@
               refreshDetail(findUpdatedPaper(paper.paper_key, { ...paper, local_pdf_path: res.lastDownload.pdfPath }));
             }
           });
+          onAction(container.querySelector("#drwPickLocalPdf"), "click", async (e) => {
+            const pick = await callTool("pick_system_path", { mode: "file", filter: "pdf", title: "选择要关联的本地 PDF 文件" }, "正在打开文件选择窗口...", e.currentTarget);
+            if (!pick || pick.canceled || !pick.path) return;
+            const saveDir = getChosenSaveDir();
+            const res = await callTool(
+              "resolve_oa_and_pdf",
+              { action: "import_local_pdf", localPdfPath: pick.path, doi: doi || undefined, title: paper.title || undefined, year: paper.year || undefined, paperKey: paper.paper_key, saveDir },
+              "正在核验并归档本地 PDF...",
+              e.currentTarget
+            );
+            if (res?.lastDownload?.pdfPath) {
+              showBanner(`已导入并归档本地 PDF（首屏核验: ${res.lastDownload.identity_status || "已保存"}）`, "success", res.lastDownload.pdfPath, "打开 PDF");
+              refreshDetail(findUpdatedPaper(paper.paper_key, { ...paper, local_pdf_path: res.lastDownload.pdfPath }));
+            }
+          });
           onAction(container.querySelector("#drwDeepReadHandoff"), "click", async () => {
             await triggerDeepReadHandoff(findUpdatedPaper(paper.paper_key, paper));
           });
@@ -383,18 +404,31 @@
           onAction(container.querySelector("#drwOpenLocalPdf"), "click", async () => {
             if (paper.local_pdf_path) await openLocalPathInSystem(paper.local_pdf_path, "local");
           });
+          onAction(container.querySelector("#drwOpenLocalPdfRow"), "click", async () => {
+            if (paper.local_pdf_path) await openLocalPathInSystem(paper.local_pdf_path, "local");
+          });
+          onAction(container.querySelector("#drwRevealLocalPdf"), "click", async () => {
+            if (paper.local_pdf_path) await revealLocalPathInSystem(paper.local_pdf_path, "local");
+          });
           onAction(container.querySelector("#drwJumpToDoc2md"), "click", async () => {
             prefillDoc2mdFromPaper(paper);
           });
-          onAction(container.querySelector("#drwOpenDoc2mdDir"), "click", async () => {
-            if (paper.doc2md_out_dir) await openLocalPathInSystem(paper.doc2md_out_dir, "local");
+          onAction(container.querySelector("#drwPreviewDoc2mdMd"), "click", async () => {
+            if (paper.doc2md_md_path) await inspectRunFile("local", paper.doc2md_md_path);
           });
-          onAction(container.querySelector("#drwOpenDoc2mdMd"), "click", async () => {
+          onAction(container.querySelector("#drwRevealDoc2md"), "click", async () => {
             const target = paper.doc2md_md_path || paper.doc2md_out_dir;
-            if (target) await openLocalPathInSystem(target, "local");
+            if (target) await revealLocalPathInSystem(target, "local");
           });
-          onAction(container.querySelector("#drwOpenSciverseDir"), "click", async () => {
-            if (paper.sciverse_saved_dir) await openLocalPathInSystem(paper.sciverse_saved_dir, "local");
+          onAction(container.querySelector("#drwRevealEpmcDir"), "click", async () => {
+            if (paper.epmc_saved_dir) await revealLocalPathInSystem(paper.epmc_saved_dir, "local");
+          });
+          onAction(container.querySelector("#drwPreviewSciverseMd"), "click", async () => {
+            if (svPreviewPath) await inspectRunFile("local", svPreviewPath);
+          });
+          onAction(container.querySelector("#drwRevealSciverseDir"), "click", async () => {
+            const target = svPreviewPath || paper.sciverse_saved_dir;
+            if (target) await revealLocalPathInSystem(target, "local");
           });
           const renderDetailSciverseResult = (res) => {
             if (!stillReading()) return;
@@ -405,40 +439,48 @@
             if (sc) {
               const figs = Array.isArray(sc.downloaded_figures) ? sc.downloaded_figures : [];
               const prevOff = Math.max(0, Number(sc.offset || 0) - Number(sc.limit || 6000));
+              const exportTarget = sc.exported_excerpt_path || res?.exportedSaveDir || "";
+              const renderedHtml = MarkdownView.renderMarkdown(sc.text || "", sc.inlineImages || null);
               mountEl.innerHTML = `
-                <div class="section-box" style="border-color:var(--accent);">
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap: var(--space-2); flex-wrap:wrap; margin-bottom: var(--space-2);">
+                <div class="section-box sciverse-card">
+                  <div class="file-preview-head">
                     <div>
-                      <h4 style="margin:0; color:var(--accent);">SciVerse 论文原文 Markdown 切片 (offset: ${esc(sc.offset)} · 返回 ${esc(sc.chars_returned)} 字符)</h4>
-                      ${res?.exportedSaveDir ? `<div style="font-size: var(--type-caption); color:var(--text-secondary);">已同步保存至：<code>${esc(res.exportedSaveDir)}</code></div>` : ""}
+                      <h4>SciVerse 原文切片 (offset: ${esc(sc.offset)} · ${esc(sc.chars_returned)} 字符)</h4>
+                      ${res?.exportedSaveDir ? `<div class="parse-meta">已保存至 <code>${esc(res.exportedSaveDir)}</code></div>` : ""}
                     </div>
-                    <div style="display:flex; gap: var(--space-1); flex-wrap:wrap;">
-                      ${sc.offset > 0 ? `<button type="button" class="btn sm drw-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${prevOff}">上一段 (${prevOff})</button>` : ""}
-                      ${sc.more && sc.next_offset != null ? `<button type="button" class="btn sm primary drw-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${esc(sc.next_offset)}">下一段 (${esc(sc.next_offset)})</button>` : ""}
-                      <button type="button" class="btn sm" id="drwCopySvExcerpt">复制原文切片</button>
-                      ${res?.exportedSaveDir ? `<button type="button" class="btn sm success" id="drwOpenSvExportDir">打开保存目录</button>` : ""}
+                    <div class="task-items">
+                      ${sc.offset > 0 ? `<button type="button" class="btn sm drw-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${prevOff}">上一段</button>` : ""}
+                      ${sc.more && sc.next_offset != null ? `<button type="button" class="btn sm primary drw-sv-page-btn exec-btn" data-doc-id="${esc(sc.doc_id)}" data-offset="${esc(sc.next_offset)}">下一段</button>` : ""}
+                      <button type="button" class="btn sm" id="drwToggleSvSource" aria-pressed="false">源码</button>
+                      ${exportTarget ? `<button type="button" class="btn sm" id="drwOpenSvExportDir">打开文件位置</button>` : ""}
                     </div>
                   </div>
                   ${figs.length ? `
-                    <div style="margin-bottom: var(--space-2); padding: var(--space-2) var(--space-2); background:var(--bg-primary); border:1px dashed var(--border-primary); border-radius: var(--radius-sm);">
-                      <div style="font-size: var(--type-caption); font-weight:600; margin-bottom: var(--space-1);">已自动提取并保存本段中的 ${figs.length} 张论文原图：</div>
-                      <div style="display:flex; flex-wrap:wrap; gap: var(--space-2);">
-                        ${figs.map((f) => `<button type="button" class="btn sm success drw-open-sv-fig-btn" data-path="${esc(f.saved_path || "")}">打开原图 #${esc(f.index)} (${Math.max(1, Math.round((f.bytes || 0) / 1024))} KB)</button>`).join("")}
-                      </div>
+                    <div class="sv-fig-bar">
+                      <span class="parse-meta">已提取 ${figs.length} 张原图（已在正文内联渲染）：</span>
+                      ${figs.map((f) => `<button type="button" class="btn sm drw-open-sv-fig-btn" data-path="${esc(f.saved_path || "")}">打开原图 #${esc(f.index)} (${Math.max(1, Math.round((f.bytes || 0) / 1024))} KB)</button>`).join("")}
                     </div>` : ""}
-                  <pre class="pre-viewer" id="drwSvExcerptBox" style="max-height: var(--preview-max);">${esc(sc.text || "")}</pre>
+                  <div class="md-preview sciverse-md-box" id="drwSvExcerptBox">${renderedHtml}</div>
+                  <pre class="pre-viewer sciverse-md-box hidden" id="drwSvSourceBox">${esc(sc.text || "")}</pre>
                 </div>
               `;
-              onAction(mountEl.querySelector("#drwCopySvExcerpt"), "click", async () => {
-                await copyTextToClipboard(sc.text || "", mountEl.querySelector("#drwSvExcerptBox"));
-                showBanner("已复制 SciVerse 原文 Markdown 切片到剪贴板！", "success");
+              mountEl.querySelectorAll(".ext-link-btn").forEach((linkBtn) => {
+                onAction(linkBtn, "click", async () => openExternalUrl(linkBtn.dataset.url));
+              });
+              const toggleBtn = mountEl.querySelector("#drwToggleSvSource");
+              toggleBtn?.addEventListener("click", () => {
+                const showRaw = toggleBtn.getAttribute("aria-pressed") !== "true";
+                toggleBtn.setAttribute("aria-pressed", String(showRaw));
+                toggleBtn.textContent = showRaw ? "渲染预览" : "源码";
+                mountEl.querySelector("#drwSvExcerptBox")?.classList.toggle("hidden", showRaw);
+                mountEl.querySelector("#drwSvSourceBox")?.classList.toggle("hidden", !showRaw);
               });
               onAction(mountEl.querySelector("#drwOpenSvExportDir"), "click", async () => {
-                if (res?.exportedSaveDir) await openLocalPathInSystem(res.exportedSaveDir, "local");
+                if (exportTarget) await revealLocalPathInSystem(exportTarget, "local");
               });
               mountEl.querySelectorAll(".drw-open-sv-fig-btn").forEach((b) => {
                 onAction(b, "click", async () => {
-                  if (b.dataset.path) await openLocalPathInSystem(b.dataset.path, "local");
+                  if (b.dataset.path) await revealLocalPathInSystem(b.dataset.path, "local");
                 });
               });
               mountEl.querySelectorAll(".drw-sv-page-btn").forEach((b) => {
@@ -473,9 +515,9 @@
                 <div class="section-box" style="border-color:var(--accent);">
                   <div style="display:flex; justify-content:space-between; align-items:center; gap: var(--space-2); flex-wrap:wrap; margin-bottom: var(--space-2);">
                     <h4 style="margin:0; color:var(--accent);">SciVerse Paper Schema 复现与方法材料包 (<code>${esc(m0.schema_id || "")}</code> · goal: ${esc(sm.goal)})</h4>
-                    <div style="display:flex; gap: var(--space-1); flex-wrap:wrap;">
-                      ${sm.exported_materials_path ? `<button type="button" class="btn sm primary" id="drwOpenSvMatFile">打开材料包 Markdown</button>` : ""}
-                      ${res?.exportedSaveDir ? `<button type="button" class="btn sm success" id="drwOpenSvMatDir">打开目录</button>` : ""}
+                    <div class="task-items">
+                      ${sm.exported_materials_path ? `<button type="button" class="btn sm primary" id="drwOpenSvMatFile">预览</button>` : ""}
+                      ${res?.exportedSaveDir || sm.exported_materials_path ? `<button type="button" class="btn sm" id="drwOpenSvMatDir">打开文件位置</button>` : ""}
                     </div>
                   </div>
                   <div style="font-size: var(--type-caption); line-height:1.6; display:flex; flex-direction:column; gap: var(--space-1); margin-bottom: var(--space-2);">
@@ -492,10 +534,11 @@
                 </div>
               `;
               onAction(mountEl.querySelector("#drwOpenSvMatFile"), "click", async () => {
-                if (sm.exported_materials_path) await openLocalPathInSystem(sm.exported_materials_path, "local");
+                if (sm.exported_materials_path) await inspectRunFile("local", sm.exported_materials_path);
               });
               onAction(mountEl.querySelector("#drwOpenSvMatDir"), "click", async () => {
-                if (res?.exportedSaveDir) await openLocalPathInSystem(res.exportedSaveDir, "local");
+                const target = sm.exported_materials_path || res?.exportedSaveDir;
+                if (target) await revealLocalPathInSystem(target, "local");
               });
             }
           };
@@ -625,6 +668,30 @@
             await copyTextToClipboard(citeStr);
             showBanner("已复制该文献的 GB/T 7714 引用格式！", "success");
           });
+          const buildSingleBib = () => {
+            const authors = (paper.authors || []).map((a) => a.name).filter(Boolean);
+            const key = ((authors[0] || "paper").split(/\s+/).pop().replace(/[^A-Za-z0-9]/g, "").toLowerCase() || "paper") + (paper.year || "nd");
+            const ji = paper.journal_info || {};
+            return [`@article{${key},`, `  title = {${paper.title || "Untitled"}},`, `  author = {${authors.join(" and ") || "Unknown"}},`,
+              paper.year ? `  year = {${paper.year}},` : null, journalStr ? `  journal = {${journalStr}},` : null,
+              ji.volume ? `  volume = {${ji.volume}},` : null, ji.pages ? `  pages = {${ji.pages}},` : null,
+              doi ? `  doi = {${doi}},` : null, `}`].filter(Boolean).join("\n");
+          };
+          const buildSingleRis = () => {
+            const authors = (paper.authors || []).map((a) => a.name).filter(Boolean);
+            const ji = paper.journal_info || {};
+            return [`TY  - JOUR`, `TI  - ${paper.title || "Untitled"}`, ...authors.map((a) => `AU  - ${a}`),
+              paper.year ? `PY  - ${paper.year}` : null, journalStr ? `JO  - ${journalStr}` : null,
+              ji.volume ? `VL  - ${ji.volume}` : null, doi ? `DO  - ${doi}` : null, "ER  -"].filter(Boolean).join("\n");
+          };
+          onAction(container.querySelector("#drwCopyBibtex"), "click", async () => {
+            await copyTextToClipboard(buildSingleBib());
+            showBanner("已复制该文献的 BibTeX 引用格式！", "success");
+          });
+          onAction(container.querySelector("#drwCopyRis"), "click", async () => {
+            await copyTextToClipboard(buildSingleRis());
+            showBanner("已复制该文献的 RIS 引用格式！", "success");
+          });
           onAction(container.querySelector("#drwResolveOa"), "click", async (e) => {
             if (!seedId) return;
             const res = await callTool(
@@ -669,10 +736,10 @@
                 res.exportedSaveDir,
                 "打开文件夹"
               );
-              refreshDetail(findUpdatedPaper(paper.paper_key, { ...paper, epmc_saved_dir: `${res.exportedSaveDir}/supplementary` }));
+              refreshDetail(findUpdatedPaper(paper.paper_key, { ...paper, epmc_saved_dir: res.exportedSaveDir }));
             } else {
               showBanner(
-                "Europe PMC 暂未收录该论文的独立 SI 补充材料压缩包（仅开放获取 PMC 归档文章提供直下 SI），请点击上方「DOI / 原文」在出版商页面下载。",
+                "Europe PMC 暂未收录该论文的独立 SI 补充材料压缩包（仅开放获取 PMC 归档文章提供直下 SI），请在上方「原文来源」中打开出版商页面下载。",
                 "warn"
               );
             }
@@ -687,8 +754,7 @@
             refreshDetail(findUpdatedPaper(paper.paper_key, paper));
           });
           onAction(container.querySelector("#drwSendPaperChat"), "click", async () => {
-            const prompt = `请帮我深入分析这篇候选文献（根据需要可结合 sanmu-paper-reader 或核对全文/SI）：\n- 标题：${paper.title}\n- 年份：${paper.year}\n- 标识符：${JSON.stringify(paper.identifiers)}\n- 本地PDF路径：${paper.local_pdf_path || "未下载"}\n- 摘要：${paper.abstract || "无"}`;
-            await sendToChat(prompt, paper);
+            await sendToChat(buildPaperAnalysisDraft(findUpdatedPaper(paper.paper_key, paper)));
           });
         }, paper.paper_key || paper.title);
         detailReturn.paper = paper;
@@ -740,7 +806,9 @@
           ${item.snippet || item.text || item.markdown ? `
           <div class="section-box">
             <h4>摘要片段 / 正文摘录</h4>
-            <div style="font-size: var(--type-meta); line-height:1.65; white-space:pre-wrap; background:var(--bg-primary); padding: var(--space-3); border-radius: var(--radius-sm); border:1px solid var(--border-primary); max-height: var(--preview-max); overflow-y:auto;">${esc(item.markdown || item.text || item.snippet)}</div>
+            ${item.markdown
+              ? `<div class="md-preview file-preview-body">${MarkdownView.renderMarkdown(item.markdown)}</div>`
+              : `<div style="font-size: var(--type-meta); line-height:1.65; white-space:pre-wrap; background:var(--bg-primary); padding: var(--space-3); border-radius: var(--radius-sm); border:1px solid var(--border-primary); max-height: var(--preview-max); overflow-y:auto;">${esc(item.text || item.snippet)}</div>`}
           </div>` : ""}
           ${figuresHtml}
         `;
@@ -805,8 +873,7 @@
               });
             });
             onAction(container.querySelector("#rawSendChat"), "click", async () => {
-              const prompt = `请帮我分析这条检索结果：\n- 标题：${title}\n- 来源/专利号：${item.publicationInfo || item.publicationNumber || "未知"}\n- 链接：${url}\n- 摘录：${item.snippet || item.text || "无"}`;
-              await sendToChat(prompt, item);
+              await sendToChat(buildRawItemDraft(item));
             });
           }
         );
@@ -815,31 +882,78 @@
       async function inspectRunFile(runId, relPath) {
         const res = await callTool("read_run_file", { runId, relativePath: relPath, maxChars: 120000 }, "正在读取文件...");
         if (!res) return;
+        const isMarkdown = Boolean(res.isMarkdown || /\.md$/i.test(res.fullPath || relPath || ""));
+        const isImage = Boolean(res.imageDataUri);
+        const displayName = String(res.relativePath || relPath || "").split(/[\\/]/).pop() || relPath;
+        let fullText = res.content || "";
+        let mergedImages = { ...(res.inlineImages || {}) };
+        let nextOffset = res.truncated ? res.nextOffset : null;
+        const totalChars = res.totalChars || fullText.length;
+        const renderedMd = isMarkdown ? MarkdownView.renderMarkdown(fullText, mergedImages) : "";
+        const bodyContent = isImage
+          ? `<figure class="md-figure"><img src="${esc(res.imageDataUri)}" alt="${esc(displayName)}"></figure>`
+          : isMarkdown
+            ? `<div class="md-preview file-preview-body" id="fileMdPreview">${renderedMd}</div><pre class="pre-viewer file-preview-body hidden" id="fileRawSource">${esc(fullText)}</pre>`
+            : `<pre class="pre-viewer file-preview-body" id="filePlainPreview">${esc(fullText)}</pre>`;
         const html = `
           <div class="section-box">
-            <h4>文件操作</h4>
-            <div style="font-size: var(--type-caption); margin-bottom: var(--space-2);">
-              <div><strong>文件名：</strong><code>${esc(res.relativePath)}</code>（大小：${(res.size || 0).toLocaleString()} 字节）</div>
-              <div style="word-break:break-all; color:var(--text-secondary);"><strong>本地路径：</strong><code>${esc(res.fullPath)}</code></div>
+            <div class="file-preview-head">
+              <div>
+                <div class="parse-meta"><strong>${esc(displayName)}</strong> · ${(res.size || 0).toLocaleString()} 字节</div>
+                <div class="parse-meta file-preview-path"><code>${esc(res.fullPath)}</code></div>
+              </div>
+              <div class="task-items">
+                ${isMarkdown ? `<button type="button" class="btn sm primary" id="btnToggleMdSource" aria-pressed="false">源码</button>` : ""}
+                <button type="button" class="btn sm ${isMarkdown ? "" : "primary"}" id="btnRevealFileDir">打开文件位置</button>
+              </div>
             </div>
-            <div style="display:flex; gap: var(--space-2); flex-wrap:wrap;">
-              <button class="btn sm primary" id="btnOpenInSys">用本机默认程序打开</button>
-              <button class="btn sm" id="btnCopyFileText">复制内容</button>
-            </div>
+            ${res.truncated ? `<div class="file-preview-pager" id="filePreviewPager">
+              <span class="parse-meta" id="filePagerText">已加载前 ${res.nextOffset.toLocaleString()} / ${totalChars.toLocaleString()} 字符</span>
+              <button type="button" class="btn sm primary exec-btn" id="btnLoadNextFileSlice">继续加载下一段</button>
+            </div>` : ""}
           </div>
-          <div class="section-box">
-            <h4>内容预览</h4>
-            ${res.truncated ? `<p>仅预览前 ${res.nextOffset.toLocaleString()} 字符（共 ${res.totalChars.toLocaleString()} 字符）。完整内容请用本机默认程序打开。</p>` : ""}
-            <pre class="pre-viewer" style="max-height:62vh;">${esc(res.content || "")}</pre>
-          </div>
+          <div class="section-box">${bodyContent}</div>
         `;
-        openDetailView("文件预览", relPath, html, (container) => {
-          onAction(container.querySelector("#btnOpenInSys"), "click", async () => {
-            await callTool("read_run_file", { runId, relativePath: relPath, openInSystem: true });
+        openDetailView("文件预览", displayName, html, (container) => {
+          const bindMdLinks = (rootEl) => {
+            rootEl.querySelectorAll(".ext-link-btn").forEach((linkBtn) => {
+              onAction(linkBtn, "click", async () => openExternalUrl(linkBtn.dataset.url));
+            });
+          };
+          bindMdLinks(container);
+          const toggleBtn = container.querySelector("#btnToggleMdSource");
+          toggleBtn?.addEventListener("click", () => {
+            const showRaw = toggleBtn.getAttribute("aria-pressed") !== "true";
+            toggleBtn.setAttribute("aria-pressed", String(showRaw));
+            toggleBtn.textContent = showRaw ? "渲染预览" : "源码";
+            container.querySelector("#fileMdPreview")?.classList.toggle("hidden", showRaw);
+            container.querySelector("#fileRawSource")?.classList.toggle("hidden", !showRaw);
           });
-          onAction(container.querySelector("#btnCopyFileText"), "click", async () => {
-            await copyTextToClipboard(res.content || "");
-            showBanner("文件内容已复制到剪贴板！", "success");
+          onAction(container.querySelector("#btnLoadNextFileSlice"), "click", async (e) => {
+            if (nextOffset == null) return;
+            const more = await callTool("read_run_file", { runId, relativePath: relPath, offset: nextOffset, maxChars: 120000 }, "正在加载下一段内容...", e.currentTarget);
+            if (!more) return;
+            fullText += more.content || "";
+            if (more.inlineImages) Object.assign(mergedImages, more.inlineImages);
+            nextOffset = more.truncated ? more.nextOffset : null;
+            if (isMarkdown) {
+              const mdEl = container.querySelector("#fileMdPreview");
+              if (mdEl) { mdEl.innerHTML = MarkdownView.renderMarkdown(fullText, mergedImages); bindMdLinks(mdEl); }
+              const rawEl = container.querySelector("#fileRawSource");
+              if (rawEl) rawEl.textContent = fullText;
+            } else {
+              const plainEl = container.querySelector("#filePlainPreview");
+              if (plainEl) plainEl.textContent = fullText;
+            }
+            const pagerText = container.querySelector("#filePagerText");
+            if (nextOffset == null) {
+              container.querySelector("#filePreviewPager")?.classList.add("hidden");
+            } else if (pagerText) {
+              pagerText.textContent = `已加载前 ${nextOffset.toLocaleString()} / ${totalChars.toLocaleString()} 字符`;
+            }
+          });
+          onAction(container.querySelector("#btnRevealFileDir"), "click", async () => {
+            await callTool("read_run_file", { runId, relativePath: relPath, revealInFolder: true });
           });
         });
       }

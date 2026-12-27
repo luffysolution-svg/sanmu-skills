@@ -1,6 +1,6 @@
 {
   "name": "sanmu-skills",
-  "version": "1.11.1",
+  "version": "1.12.0",
   "displayName": "三木文献检索",
   "description": "Sanmu research skills, portable CLI, MCP server, and browser workbench for Claude Code, Codex, Pi, and DeepSeek Harness.",
   "type": "module",
@@ -11,17 +11,24 @@
     "url": "https://github.com/luffysolution-svg/sanmu-skills.git"
   },
   "homepage": "https://github.com/luffysolution-svg/sanmu-skills",
+  "bugs": {
+    "url": "https://github.com/luffysolution-svg/sanmu-skills/issues"
+  },
+  "icon": "./assets/icon.png",
   "keywords": [
     "pi-package",
     "agent-skills",
     "mcp",
     "research",
+    "dsh",
+    "dsh-plugin",
     "dsh-bundle",
+    "deepseek-harness",
     "literature"
   ],
   "engines": {
     "node": ">=22.20.0",
-    "dsh": ">=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <=0.3.0-rc.5"
+    "dsh": ">=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <0.5.0-0"
   },
   "bin": {
     "sanmu": "./scripts/sanmu.mjs"
@@ -179,8 +186,8 @@
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-mcp-client": ">=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <=0.3.0-rc.5",
-    "@deepseek-ai/dsh-skill-filesystem": ">=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <=0.3.0-rc.5"
+    "@deepseek-ai/dsh-mcp-client": ">=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <0.5.0-0",
+    "@deepseek-ai/dsh-skill-filesystem": ">=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <0.5.0-0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-mcp-client": {
