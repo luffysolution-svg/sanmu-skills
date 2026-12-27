@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { resolveRuntimePaths, resolveConfigEnvironment, resolvePythonRuntime, ensureRuntime, runProcess } from "../../scripts/runtime.mjs";
+import { resolveRuntimePaths, resolveConfigEnvironment, resolvePythonRuntime, resolvePipIndexCandidates, resolveNpmRegistryCandidates, ensureRuntime, runProcess } from "../../scripts/runtime.mjs";
 const root = new URL("../../", import.meta.url);
 const cli = new URL("../../scripts/sanmu.mjs", import.meta.url);
 const temp = t => { const dir = mkdtempSync(join(tmpdir(), "sanmu-runtime-")); t.after(() => rmSync(dir, { recursive: true, force: true })); return dir; };
@@ -88,4 +88,127 @@ test("CLI help and all script help work without setting up dependencies", t => {
     assert.equal(result.status, 0, result.stderr);
   }
   assert.equal(existsSync(join(dir, "python")), false);
+});
+
+test("runtime mirror candidates honor explicit env overrides and fallback order", () => {
+  assert.deepEqual(resolvePipIndexCandidates({}), [
+    null,
+    "https://pypi.tuna.tsinghua.edu.cn/simple",
+    "https://mirrors.aliyun.com/pypi/simple/",
+  ]);
+  assert.deepEqual(resolveNpmRegistryCandidates({}), [
+    null,
+    "https://registry.npmmirror.com",
+  ]);
+  assert.deepEqual(resolvePipIndexCandidates({ SANMU_PIP_INDEX_URL: "https://mirror.example.edu/simple/" }), [
+    "https://mirror.example.edu/simple/",
+  ]);
+  assert.deepEqual(resolveNpmRegistryCandidates({ SANMU_NPM_REGISTRY: "https://npm.example.org/" }), [
+    "https://npm.example.org/",
+  ]);
+  assert.deepEqual(resolvePipIndexCandidates({ SANMU_DISABLE_MIRROR_FALLBACK: "1" }), [null]);
+  assert.deepEqual(resolveNpmRegistryCandidates({ SANMU_DISABLE_MIRROR_FALLBACK: "1" }), [null]);
+});
+
+test("KaTeX setup falls back to npmmirror after primary registry failure", async t => {
+  const dir = temp(t);
+  const calls = [];
+  let installed = false;
+  const probe = (cmd, args) => {
+    if (cmd === process.execPath && args[0] === "-e") {
+      if (!installed) return { status: 1, stdout: "" };
+      return { status: 0, stdout: JSON.stringify({ version: "0.19.3", path: join(dir, "doc2md-node", "node_modules", "katex", "dist", "katex.js") }) };
+    }
+    return { status: 0, stdout: JSON.stringify({ version: "3.13.0", executable: "python" }) };
+  };
+  const runner = async (cmd, args) => {
+    calls.push({ cmd, args });
+    if (calls.length === 1) return { code: 1 };
+    installed = true;
+    return { code: 0 };
+  };
+  const runtime = await ensureRuntime({
+    dataDir: dir,
+    env: {},
+    python: false,
+    katex: true,
+    explicit: true,
+    npmRuntime: { cmd: "fake-npm", prefixArgs: [] },
+    probe,
+    runner,
+    log() {},
+  });
+  assert.equal(runtime.katexReady, true);
+  assert.equal(calls.length, 2);
+  assert.ok(!calls[0].args.includes("--registry"));
+  assert.ok(calls[0].args.includes("--fetch-timeout=20000"));
+  const regIdx = calls[1].args.indexOf("--registry");
+  assert.ok(regIdx > 0);
+  assert.equal(calls[1].args[regIdx + 1], "https://registry.npmmirror.com");
+});
+
+test("explicit SANMU_NPM_REGISTRY skips fallback mirrors on failure", async t => {
+  const dir = temp(t);
+  const calls = [];
+  await assert.rejects(
+    ensureRuntime({
+      dataDir: dir,
+      env: { SANMU_NPM_REGISTRY: "https://internal.npm.local/" },
+      python: false,
+      katex: true,
+      explicit: true,
+      npmRuntime: { cmd: "fake-npm", prefixArgs: [] },
+      runner: async (cmd, args) => {
+        calls.push({ cmd, args });
+        return { code: 19 };
+      },
+      log() {},
+    }),
+    /exit 19/,
+  );
+  assert.equal(calls.length, 1);
+  const regIdx = calls[0].args.indexOf("--registry");
+  assert.equal(calls[0].args[regIdx + 1], "https://internal.npm.local/");
+});
+
+test("pip setup falls back to Tsinghua and Aliyun mirrors on primary failure", async t => {
+  const dir = temp(t);
+  const calls = [];
+  let pipInstalled = false;
+  let venvCreated = false;
+  const probe = (cmd, args) => {
+    if (args.includes("pip") && args.includes("--version")) return { status: 0, stdout: "pip 25.0" };
+    if (args.includes("-c") && args.some(a => String(a).includes("importlib.metadata"))) {
+      return { status: 0, stdout: JSON.stringify({ isolated: venvCreated, dependencies: {}, ok: pipInstalled }) };
+    }
+    return { status: 0, stdout: JSON.stringify({ version: "3.13.0", executable: cmd }) };
+  };
+  const runner = async (cmd, args) => {
+    calls.push({ cmd, args });
+    if (args.includes("venv")) { venvCreated = true; return { code: 0 }; }
+    if (args.includes("install")) {
+      const idx = args.indexOf("-i");
+      if (idx === -1) return { code: 1 };
+      if (args[idx + 1] === "https://pypi.tuna.tsinghua.edu.cn/simple") return { code: 1 };
+      pipInstalled = true;
+      return { code: 0 };
+    }
+    return { code: 0 };
+  };
+  const runtime = await ensureRuntime({
+    dataDir: dir,
+    env: {},
+    python: true,
+    katex: false,
+    explicit: true,
+    probe,
+    runner,
+    log() {},
+  });
+  assert.equal(runtime.pythonReady, true);
+  const pipCalls = calls.filter(c => c.args.includes("install"));
+  assert.equal(pipCalls.length, 3);
+  assert.ok(!pipCalls[0].args.includes("-i"));
+  assert.equal(pipCalls[1].args[pipCalls[1].args.indexOf("-i") + 1], "https://pypi.tuna.tsinghua.edu.cn/simple");
+  assert.equal(pipCalls[2].args[pipCalls[2].args.indexOf("-i") + 1], "https://mirrors.aliyun.com/pypi/simple/");
 });

@@ -9,6 +9,13 @@ import { fileURLToPath } from "node:url";
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MIN_PYTHON = [3, 10];
 const PYTHON_CACHE = new Map();
+const DEFAULT_PIP_MIRRORS = [
+  "https://pypi.tuna.tsinghua.edu.cn/simple",
+  "https://mirrors.aliyun.com/pypi/simple/",
+];
+const DEFAULT_NPM_MIRRORS = [
+  "https://registry.npmmirror.com",
+];
 const MODULES = {
   requests: "requests", pymupdf: "fitz", pillow: "PIL", "python-pptx": "pptx",
   markdown: "markdown", "markdown-it-py": "markdown_it", "mdit-py-plugins": "mdit_py_plugins",
@@ -413,6 +420,39 @@ function redactedLog(log, env) {
   };
 }
 
+function parseMirrorUrls(raw) {
+  const cleaned = value(raw);
+  if (!cleaned) return [];
+  const urls = [];
+  for (const part of cleaned.split(/[\s,]+/).filter(Boolean)) {
+    try {
+      const parsed = new URL(part);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        urls.push(parsed.toString());
+      }
+    } catch {}
+  }
+  return [...new Set(urls)];
+}
+
+export function resolvePipIndexCandidates(env = process.env) {
+  const explicit = parseMirrorUrls(env.SANMU_PIP_INDEX_URL);
+  if (explicit.length > 0) return explicit;
+  if (value(env.SANMU_DISABLE_MIRROR_FALLBACK) === "1") return [null];
+  return [null, ...DEFAULT_PIP_MIRRORS];
+}
+
+export function resolveNpmRegistryCandidates(env = process.env) {
+  const explicit = parseMirrorUrls(env.SANMU_NPM_REGISTRY);
+  if (explicit.length > 0) return explicit;
+  if (value(env.SANMU_DISABLE_MIRROR_FALLBACK) === "1") return [null];
+  return [null, ...DEFAULT_NPM_MIRRORS];
+}
+
+function isAbortFailure(error, signal) {
+  return Boolean(signal?.aborted || error?.exitCode === 130 || error?.exitCode === 143);
+}
+
 function stepFailure(code, label) {
   return Object.assign(new Error(`${label} failed (exit ${code}). Run sanmu setup to retry.`), { exitCode: Number.isInteger(code) && code > 0 && code < 256 ? code : 1 });
 }
@@ -454,6 +494,25 @@ export async function ensureRuntime({ root, dataDir, env = process.env, python =
       const code = completed.code ?? completed.status;
       if (code !== 0 || completed.error) throw stepFailure(code, label);
     };
+    const stepWithFallbacks = async (candidates, buildAttempt, label, cwd, primaryFallbackLimitMs) => {
+      let lastError = null;
+      for (let i = 0; i < candidates.length; i++) {
+        const candidate = candidates[i];
+        const hasMore = i < candidates.length - 1;
+        const attemptLimit = hasMore ? Math.min(timeoutMs, primaryFallbackLimitMs) : timeoutMs;
+        const { cmd, args, attemptLabel } = buildAttempt(candidate, hasMore);
+        try {
+          await step(cmd, args, attemptLabel || label, cwd, attemptLimit);
+          return candidate;
+        } catch (error) {
+          lastError = error;
+          if (!hasMore || isAbortFailure(error, signal)) throw error;
+          const next = candidates[i + 1];
+          logger(`${attemptLabel || label} failed; retrying with mirror ${next}.\n`);
+        }
+      }
+      throw lastError || stepFailure(1, label);
+    };
     let existingPython = null;
     if (python && !current.python.ok) {
       const base = resolvePythonRuntime({ env, dataDir: paths.dataDir, root: paths.pluginRoot, probe, systemOnly: true });
@@ -469,8 +528,24 @@ export async function ensureRuntime({ root, dataDir, env = process.env, python =
       if ((pipCheck.status ?? pipCheck.code) !== 0 || pipCheck.error) {
         await step(current.runtime.cmd, ["-I", "-m", "ensurepip", "--upgrade"], "Restoring private pip.", paths.dataDir, Math.min(timeoutMs, 120000));
       }
-      await step(current.runtime.cmd, ["-I", "-m", "pip", "--isolated", "install", "--disable-pip-version-check", "--no-input", "--no-cache-dir", "--require-virtualenv", "--no-user",
-        ...spec.files.flatMap(file => ["-r", file])], "Installing private doc2md and reader dependencies.", paths.dataDir);
+      const pipCandidates = resolvePipIndexCandidates(env);
+      await stepWithFallbacks(pipCandidates, (indexUrl, hasMore) => {
+        const args = ["-I", "-m", "pip", "--isolated", "install", "--disable-pip-version-check", "--no-input", "--no-cache-dir", "--require-virtualenv", "--no-user"];
+        if (hasMore) args.push("--timeout", "20", "--retries", "2");
+        if (indexUrl) {
+          args.push("-i", indexUrl);
+          try {
+            const parsed = new URL(indexUrl);
+            if (parsed.protocol === "http:") args.push("--trusted-host", parsed.hostname);
+          } catch {}
+        }
+        args.push(...spec.files.flatMap(file => ["-r", file]));
+        return {
+          cmd: current.runtime.cmd,
+          args,
+          attemptLabel: indexUrl ? `Installing private doc2md and reader dependencies (${indexUrl}).` : "Installing private doc2md and reader dependencies.",
+        };
+      }, "Installing private doc2md and reader dependencies.", paths.dataDir, 120000);
     }
     let existingKatex = null;
     if (katex && !current.katex.available) {
@@ -481,8 +556,17 @@ export async function ensureRuntime({ root, dataDir, env = process.env, python =
       }
       await writeFile(join(paths.nodeDir, "package.json"), JSON.stringify({ name: "sanmu-private-doc2md-runtime", private: true, dependencies: { katex: spec.katex } }, null, 2) + "\n", { mode: 0o600 });
       const npm = npmRuntime || resolveNpmRuntime({ env });
-      await step(npm.cmd, [...npm.prefixArgs, "install", "--prefix", paths.nodeDir, "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false"],
-        "Installing private KaTeX.", paths.nodeDir);
+      const npmCandidates = resolveNpmRegistryCandidates(env);
+      await stepWithFallbacks(npmCandidates, (registryUrl, hasMore) => {
+        const args = [...npm.prefixArgs, "install", "--prefix", paths.nodeDir, "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false"];
+        if (hasMore) args.push("--fetch-retries=1", "--fetch-retry-mintimeout=1000", "--fetch-retry-maxtimeout=5000", "--fetch-timeout=20000");
+        if (registryUrl) args.push("--registry", registryUrl);
+        return {
+          cmd: npm.cmd,
+          args,
+          attemptLabel: registryUrl ? `Installing private KaTeX (${registryUrl}).` : "Installing private KaTeX.",
+        };
+      }, "Installing private KaTeX.", paths.nodeDir, 45000);
     }
     current = state();
     if (!ready()) throw new Error("Private runtime verification failed; no ready marker was written. Run sanmu setup to retry.");

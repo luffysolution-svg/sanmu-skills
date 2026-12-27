@@ -66,7 +66,7 @@
 | **Claude Code** | 一步安装，见下文 | 3 技能 + CLI + MCP + 浏览器工作台 |
 | **Codex** | 添加仓库市场后安装，可复制为一行 | 3 技能 + CLI + MCP + 浏览器工作台 |
 | **Pi ≥1.4** | `pi install git:github.com/luffysolution-svg/sanmu-skills` | 3 技能 + CLI + 原生 MCP + 浏览器工作台 |
-| **DeepSeek Harness** | 桌面端【插件 → 添加插件】输入 GitHub 标识 / TGZ 地址 | 3 技能 + CLI + MCP + 完整工作台 |
+| **DeepSeek Harness** | 桌面端【插件 → 添加插件】输入包名 `sanmu-skills`（国内选中国大陆镜像源）；亦支持 GitHub / TGZ | 3 技能 + CLI + MCP + 完整工作台 |
 | **ZCode** | 桌面端插件市场 UI 或 Release 插件 ZIP | 3 技能 + MCP + 常驻侧栏工作台 |
 | **npm / npx skills**（通用） | 全局 `npm i -g skills` 后执行 `skills add` 或免安装直接 `npx skills add luffysolution-svg/sanmu-skills` | 技能说明与各技能脚本，可单选；不含完整宿主 MCP 安装 |
 | **腾讯 SkillHub** | [doc2md](https://skillhub.cn/skills/sanmu-doc2md) · [reader](https://skillhub.cn/skills/sanmu-paper-reader) · [search](https://skillhub.cn/skills/sanmu-paper-search) | 单个技能 |
@@ -121,24 +121,27 @@ pi install git:github.com/luffysolution-svg/sanmu-skills
 
 #### 桌面端安装
 
-保持旧的 `dsh-plugin-sanmu-sidebar` 禁用。在 DSH 桌面端打开 **插件（Plugins）→ 添加插件（Add Plugin）**，输入 GitHub 标识：
+保持旧的 `dsh-plugin-sanmu-sidebar` 禁用。在 DSH 桌面端打开 **插件（Plugins）→ 添加插件（Add Plugin）**，推荐直接输入 npm 包名：
+
+```text
+sanmu-skills
+```
+
+国内用户在下拉「安装源」中选择 **中国大陆镜像源（`registry.npmmirror.com`）** 即可高速安装。若刚发版未满 24 小时遇到 pnpm 新版本保护提示，可在确认框中放行，或显式填入版本号（如 `sanmu-skills@1.12.1`）。
+
+备选方式：也可输入 GitHub 标识或 [Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest) 中的完整 TGZ 下载地址：
 
 ```text
 github:luffysolution-svg/sanmu-skills
-```
-
-也可输入 [Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest) 中完整 TGZ 的下载地址，例如：
-
-```text
 https://github.com/luffysolution-svg/sanmu-skills/releases/latest/download/sanmu-skills.tgz
 ```
 
 安装确认后启用 `sanmu-skills`，即可直接在对话头部或右侧栏打开完整工作台。桌面端保留的 `desktop` profile 通过这个界面管理，普通 `dsh` CLI 不管理该 profile。已有的其他 profile 可使用：
 
 ```bash
-# 市场/仓库直接添加
-dsh plugin --profile <已有的非desktop-profile名> add luffysolution-svg/sanmu-skills
-# 或指定 GitHub 标识
+# 从 npm / 中国大陆镜像源安装（推荐）
+dsh plugin --profile <已有的非desktop-profile名> add sanmu-skills
+# 备选：指定 GitHub 标识
 dsh plugin --profile <已有的非desktop-profile名> add github:luffysolution-svg/sanmu-skills
 ```
 
@@ -163,7 +166,7 @@ node "<安装根>/scripts/sanmu.mjs" doctor
 node "<安装根>/scripts/sanmu.mjs" setup
 ```
 
-`SANMU_DATA_DIR` 可显式指定数据目录，`SANMU_PYTHON` 可指定 Python 解释器；`SANMU_NO_AUTO_SETUP=1` 关闭首次使用时的自动依赖准备。API Key 仍需自行填入工作台「设置」或宿主 userenv：免费检索可不填 Key 起步，付费来源需相应账户与额度，MinerU 云端 OCR 需 `MINERU_API_TOKEN`；`local_fast` 可做本地原生提取。Zotero 写入需本机运行 **Zotero 8+** 并允许写授权；可移植 `zotero_library` 工具支持添加笔记和更新条目并回读确认，不直接写数据库。
+`SANMU_DATA_DIR` 可显式指定数据目录，`SANMU_PYTHON` 可指定 Python 解释器；`SANMU_NO_AUTO_SETUP=1` 关闭首次使用时的自动依赖准备。若默认 PyPI / npm 官方源连接失败或超时，`setup` 会自动回退至国内 HTTPS 镜像（PyPI 清华/阿里源与 `registry.npmmirror.com`）；也可通过 `SANMU_PIP_INDEX_URL`、`SANMU_NPM_REGISTRY` 指定内网/自定义镜像，或设 `SANMU_DISABLE_MIRROR_FALLBACK=1` 关闭自动回退。API Key 仍需自行填入工作台「设置」或宿主 userenv：免费检索可不填 Key 起步，付费来源需相应账户与额度，MinerU 云端 OCR 需 `MINERU_API_TOKEN`；`local_fast` 可做本地原生提取。Zotero 写入需本机运行 **Zotero 8+** 并允许写授权；可移植 `zotero_library` 工具支持添加笔记和更新条目并回读确认，不直接写数据库。
 
 ## 使用
 

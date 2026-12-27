@@ -67,7 +67,7 @@ The complete plugin includes three skills, a CLI and 24 MCP tools. ZCode and Dee
 | **Claude Code** | Repository marketplace, see below | Three skills + CLI + MCP + browser workbench |
 | **Codex** | Repository marketplace, see below | Three skills + CLI + MCP + browser workbench |
 | **Pi ≥1.4** | `pi install git:github.com/luffysolution-svg/sanmu-skills` | Three skills + CLI + native MCP + browser workbench |
-| **DeepSeek Harness** | Add via GitHub identifier or TGZ URL | Three skills + CLI + MCP + complete embedded workbench |
+| **DeepSeek Harness** | Add `sanmu-skills` from npm (or mainland China npmmirror); GitHub / TGZ also supported | Three skills + CLI + MCP + complete embedded workbench |
 | **ZCode** | Plugin marketplace or Release plugin bundle, see below | Collection plugin / side-panel search plugin |
 | **Tencent SkillHub** | [doc2md](https://skillhub.cn/skills/sanmu-doc2md) · [reader](https://skillhub.cn/skills/sanmu-paper-reader) · [search](https://skillhub.cn/skills/sanmu-paper-search) | Individual skills |
 | **WorkBuddy** | Search for "三木" in the client under 专家·技能·连接器 → 技能 (Experts · Skills · Connectors → Skills) | Individual skills |
@@ -116,24 +116,27 @@ Verified on **DSH 0.2.1-rc.3, 0.2.2-rc.5, 0.3.0-rc.5, and 0.4.0-rc.1**; see `eng
 
 #### Desktop installation
 
-In **Plugins → Add Plugin**, enter the GitHub identifier below or the full TGZ URL.
+In **Plugins → Add Plugin**, enter the npm package name (recommended; users in mainland China can choose the China mirror `registry.npmmirror.com` in the source selector):
+
+```text
+sanmu-skills
+```
+
+If a release is less than 24 hours old and skipped by pnpm's release-age guard, approve it in the prompt or pin the version explicitly (for example `sanmu-skills@1.12.1`).
+
+Alternatives: enter the GitHub identifier or the full TGZ URL from [GitHub Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest):
 
 ```text
 github:luffysolution-svg/sanmu-skills
-```
-
-You can also enter the complete TGZ download URL from [GitHub Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest), for example:
-
-```text
 https://github.com/luffysolution-svg/sanmu-skills/releases/latest/download/sanmu-skills.tgz
 ```
 
 Confirm installation and enable `sanmu-skills` to open the complete workbench directly from the conversation header or right sidebar. Manage the reserved `desktop` profile through this UI; the ordinary `dsh` CLI does not manage that profile. For an existing profile with another name, use:
 
 ```bash
-# Direct marketplace/repo add
-dsh plugin --profile <existing-non-desktop-profile> add luffysolution-svg/sanmu-skills
-# Or via GitHub specifier
+# Install from npm / mirror (recommended)
+dsh plugin --profile <existing-non-desktop-profile> add sanmu-skills
+# Alternative: via GitHub specifier
 dsh plugin --profile <existing-non-desktop-profile> add github:luffysolution-svg/sanmu-skills
 ```
 
@@ -143,7 +146,7 @@ Use **Plugin Marketplace → Add → Add Plugin Marketplace** in ZCode Desktop. 
 
 ### Complete-package runtime and UI
 
-`SANMU_DATA_DIR` selects private storage, `SANMU_PYTHON` selects a Python executable, and `SANMU_NO_AUTO_SETUP=1` disables automatic dependency installation. Use MCP `open_panel` or `node "<installed-root>/scripts/sanmu.mjs" panel` for the workbench. Terminal hosts keep the existing search, graph, basket, history and conversion UI in the browser; reading handoffs are copied back to the AI conversation. Saved API settings also apply to CLI `search`, `fetch-pdf`, `doc2md`, and `reader`. The portable `zotero_library` tool supports readback-verified metadata and note synchronization without a separate Zotero plugin. Full Pi/DSH tarballs are built at `npm/sanmu-skills-<version>.tgz`; GitHub Release availability does not imply an npm registry publication.
+`SANMU_DATA_DIR` selects private storage, `SANMU_PYTHON` selects a Python executable, and `SANMU_NO_AUTO_SETUP=1` disables automatic dependency installation. When primary PyPI or npm registries fail or time out, `setup` automatically falls back to HTTPS China mirrors (Tsinghua/Aliyun PyPI and `registry.npmmirror.com`); set `SANMU_PIP_INDEX_URL` / `SANMU_NPM_REGISTRY` for custom or intranet mirrors, or `SANMU_DISABLE_MIRROR_FALLBACK=1` to disable fallback. Use MCP `open_panel` or `node "<installed-root>/scripts/sanmu.mjs" panel` for the workbench. Terminal hosts keep the existing search, graph, basket, history and conversion UI in the browser; reading handoffs are copied back to the AI conversation. Saved API settings also apply to CLI `search`, `fetch-pdf`, `doc2md`, and `reader`. The portable `zotero_library` tool supports readback-verified metadata and note synchronization without a separate Zotero plugin. Full Pi/DSH tarballs are built at `npm/sanmu-skills-<version>.tgz` and published to npm via GitHub Actions OIDC with SLSA provenance.
 
 When starting from a local checkout, run `node scripts/sanmu.mjs doctor` at the package root. This only checks the environment. Use `setup` to prepare private dependencies.
 
