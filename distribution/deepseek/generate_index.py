@@ -24,10 +24,12 @@ def main():
                  "scripts/dsh-plugin.mjs", "locale/detail.zh.md", "locale/detail.en.md", "assets/icon-64.png",
                  "skills/sanmu-doc2md/SKILL.md", "skills/sanmu-paper-reader/SKILL.md", "skills/sanmu-paper-search/SKILL.md"):
         subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", args.commit + ":" + path], check=True)
+    labels = {"zotero": "Zotero", "pdf": "PDF", "markdown": "Markdown"}
     document = {
         "format": 1,
         "title": {"en": "Sanmu Research Plugins", "zh": "三木科研插件市场"},
         "description": {"en": "Research skills, literature tools and document conversion.", "zh": "文献检索、文档转换与证据精读，完整技能与 MCP 同包安装。"},
+        "metadata": {"labels": {key: {"title": value} for key, value in labels.items()}},
         "plugins": [{
             "name": package["name"],
             "title": {"en": "Sanmu Paper Search", "zh": "三木文献检索"},
@@ -37,7 +39,7 @@ def main():
             "icon": f"https://raw.githubusercontent.com/luffysolution-svg/sanmu-skills/{args.commit}/assets/icon-64.png",
             "metadata": {
                 "keywords": [*package["keywords"], "三木科研工作台", "文献检索", "引文图谱", "文献精读", "课件转换"],
-                "labels": ["Zotero", "PDF", "Markdown"],
+                "labels": list(labels),
             },
             "repository": {"url": "https://github.com/luffysolution-svg/sanmu-skills"},
             "versions": [{
