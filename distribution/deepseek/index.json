@@ -16,7 +16,7 @@
         "zh": "三木文献检索"
       },
       "description": {
-        "en": "Search literature, convert papers to Markdown and check evidence with three skills, 24 MCP tools and a workbench for DeepSeek Harness, ZCode, Claude Code, Codex and Pi.",
+        "en": "Search literature, convert papers to Markdown and check evidence with three skills, 24 MCP tools and a workbench for DeepSeek Harness, Claude Code, Codex and Pi.",
         "zh": "三技能、24 个 MCP 工具与完整科研工作台；含原生侧栏、检索、OA/SI、力导向图谱与时间轴、Zotero 和 Markdown 文档解析。"
       },
       "author": "Sanmu (Wu Sen)",
@@ -27,11 +27,11 @@
       "versions": [
         {
           "version": "1.13.0",
-          "publishTimestamp": 1798367422,
+          "publishTimestamp": 1798369265,
           "source": {
             "type": "git",
             "url": "https://github.com/luffysolution-svg/sanmu-skills.git",
-            "commit": "d5debc545d6df39c525211d4eeb0630251f4a59a"
+            "commit": "44308776824c3d57d7ed5844316d3a91bf743578"
           },
           "engines": {
             "dsh": ">=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <0.5.0-0"
