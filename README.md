@@ -127,7 +127,7 @@ pi install git:github.com/luffysolution-svg/sanmu-skills
 sanmu-skills
 ```
 
-国内用户在下拉「安装源」中选择 **中国大陆镜像源（`registry.npmmirror.com`）** 即可高速安装。若刚发版未满 24 小时遇到 pnpm 新版本保护提示，可在确认框中放行，或显式填入版本号（如 `sanmu-skills@1.12.1`）。
+国内用户在下拉「安装源」中选择 **中国大陆镜像源（`registry.npmmirror.com`）** 即可高速安装。若刚发版未满 24 小时遇到 pnpm 新版本保护提示，可在确认框中放行，或显式填入版本号（如 `sanmu-skills@1.12.2`）。
 
 备选方式：也可输入 GitHub 标识或 [Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest) 中的完整 TGZ 下载地址：
 

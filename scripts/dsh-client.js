@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     const NS = 'sanmuWorkbench';
     const KIND = 'sanmu-paper-search';
-    const VERSION = '1.12.1';
+    const VERSION = '1.12.2';
     const dictionaries = {
       en: { title: 'Sanmu Paper Search', open: 'Open Sanmu Paper Search', loading: 'Loading the complete workbench…', retry: 'Reload workbench', reconnect: 'Reconnect research tools', error: 'Unable to load the workbench.', unavailable: 'The host did not accept this operation.' },
       zh: { title: '三木文献检索', open: '打开三木文献检索', loading: '正在加载完整工作台…', retry: '重新加载工作台', reconnect: '重新连接科研工具', error: '工作台加载失败。', unavailable: '宿主未接收此操作。' },

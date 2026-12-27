@@ -122,7 +122,7 @@ In **Plugins → Add Plugin**, enter the npm package name (recommended; users in
 sanmu-skills
 ```
 
-If a release is less than 24 hours old and skipped by pnpm's release-age guard, approve it in the prompt or pin the version explicitly (for example `sanmu-skills@1.12.1`).
+If a release is less than 24 hours old and skipped by pnpm's release-age guard, approve it in the prompt or pin the version explicitly (for example `sanmu-skills@1.12.2`).
 
 Alternatives: enter the GitHub identifier or the full TGZ URL from [GitHub Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest):
 
