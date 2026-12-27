@@ -11,17 +11,17 @@
     {
       "name": "sanmu-skills",
       "source": "./",
-      "version": "1.12.2",
+      "version": "1.13.0",
       "displayName": "三木文献检索",
       "displayName_i18n": {
         "zh-CN": "三木文献检索",
         "en-US": "Sanmu Paper Search"
       },
       "icon": "./assets/icon.png",
-      "description": "在对话侧栏与 Agent 中使用三木文献检索与文档解析：支持 OpenAlex、Semantic Scholar、Crossref、Europe PMC、SciVerse、AI4Scholar、easyScholar、Serper、Exa、OA PDF/SI 下载与本机 Zotero 联动，以及 sanmu-doc2md 学术文档转 Markdown 知识库。",
+      "description": "检索论文、追踪引文与时间轴、整理 Zotero 文献库。将 PDF 和补充材料转成 Markdown，按图表与原页精读和比较论文。包含三个技能、24 个 MCP 工具和科研工作台。",
       "description_i18n": {
-        "zh-CN": "在对话侧栏与 Agent 中使用三木文献检索与文档解析：支持 OpenAlex、Semantic Scholar、Crossref、Europe PMC、SciVerse、AI4Scholar、easyScholar、Serper、Exa、OA PDF/SI 下载与本机 Zotero 联动，以及 sanmu-doc2md 学术文档转 Markdown 知识库。",
-        "en": "Search, verify, and explore academic literature in a side panel: literature search, citation graph, paper reader, document conversion, and Zotero integration."
+        "zh-CN": "检索论文、追踪引文与时间轴、整理 Zotero 文献库。将 PDF 和补充材料转成 Markdown，按图表与原页精读和比较论文。包含三个技能、24 个 MCP 工具和科研工作台。",
+        "en": "Find papers, follow citations, convert PDFs and supplementary files to Markdown, and check evidence against the original figures. Includes three skills, 24 MCP tools and a workbench with Zotero integration."
       },
       "category": "productivity"
     }

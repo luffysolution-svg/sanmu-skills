@@ -1,8 +1,8 @@
 {
   "name": "sanmu-skills",
-  "version": "1.12.2",
+  "version": "1.13.0",
   "displayName": "三木文献检索",
-  "description": "Sanmu research skills, portable CLI, MCP server, and browser workbench for Claude Code, Codex, Pi, and DeepSeek Harness.",
+  "description": "Search literature, convert papers to Markdown and check evidence with three skills, 24 MCP tools and a workbench for DeepSeek Harness, ZCode, Claude Code, Codex and Pi.",
   "type": "module",
   "license": "MIT",
   "author": "Sanmu (Wu Sen)",

@@ -746,7 +746,7 @@ const __mod_src_shared_contracts = (() => {
   const HTML_MIME = "text/html;profile=mcp-app";
 
   // @browser-shared-start
-  const SANMU_VERSION = "1.12.2";
+  const SANMU_VERSION = "1.13.0";
 
   const STAGE_LABELS = {
     discovered: "待初筛",
@@ -8371,7 +8371,7 @@ const __mod_src_mcp_tools_core_tools = (() => {
     {
       name: "manage_runs",
       description:
-        "管理与操作历史检索批次：支持按标题、DOI、作者、标签或批注跨全部本地批次查找（search），切换查看指定批次（load）、删除指定历史记录（delete）、一键清空全部历史记录（clear_all）、多批次合并去重（merge）以及前后批次增量对比（diff）。",
+        "管理与操作历史检索批次：支持按标题、DOI、作者、标签或批注跨全部本地批次查找（search），切换查看指定批次（load）、删除指定历史记录（delete）、一键清空全部历史记录（clear_all）、多批次合并去重（merge）、前后批次增量对比（diff）、查看存储占用（storage_info）和清理旧批次（prune）。",
       visibility: ["model", "app"],
       inputSchema: {
         $schema: "http://json-schema.org/draft-07/schema#",
@@ -10145,7 +10145,7 @@ const __mod_src_mcp_tools_basket_tools = (() => {
     {
       name: "manage_basket",
       description:
-        "管理文献收藏篮（Basket）、阅读进度状态（discovered -> metadata_checked -> file_obtained -> identity_checked -> read）、一键跨源补全缺失摘要（enrich_abstract）及本机 Zotero 双向联动（save_to_zotero / undo_zotero_save / open_in_zotero）。",
+        "管理文献收藏篮（Basket）、阅读进度状态（discovered -> metadata_checked -> file_obtained -> identity_checked -> read）、分别保存精读摘要（update_evidence）与个人批注（set_note_tags），补全摘要（enrich_abstract）、导出文件（export_files）、备份与恢复（export_backup / import_backup），以及本机 Zotero 导入、撤销与定位。",
       visibility: ["model", "app"],
       inputSchema: {
         $schema: "http://json-schema.org/draft-07/schema#",
@@ -10630,7 +10630,7 @@ const __mod_src_mcp_tools_doc2md_tools = (() => {
             type: "string",
             enum: ["mineru", "local_fast", "existing_raw"],
             default: "mineru",
-            description: "解析引擎：mineru（MinerU 云端公式/图表高精度 OCR，推荐）、local_fast（PyMuPDF/PPTX 本地原生文字与内嵌图直提，免 Token）、existing_raw（复用已有 raw/ OCR 目录直接装配）"
+            description: "解析引擎：mineru（MinerU 云端 OCR，默认会上传文档并消耗额度）、local_fast（PyMuPDF/PPTX 本地原生文字与内嵌图直提，免 Token）、existing_raw（复用已有 raw/ OCR 目录直接装配）"
           },
           pdfPath: { type: "string", description: "主文档 PDF 本地路径（或工作区相对路径）" },
           siPdfPath: {
@@ -10725,7 +10725,7 @@ const __mod_src_mcp_tools_doc2md_tools = (() => {
     {
       name: "manage_doc2md",
       description:
-        "管理文档解析任务与后续操作：支持按任务读取本地 Markdown 和图片摘要 (excerpt)、查询进度 (status)、MinerU 断点续传 (resume，绝不重复新建批次)、修改章节表/修复表后重新装配 (rebuild)、独立执行结构与 KaTeX 公式校验 (validate)、启动/停止本地 KaTeX 渲染预览服务 (preview / stop_preview)、删除任务记录 (delete / clear_all) 及环境自检 (doctor)。",
+        "管理文档解析任务与后续操作：支持按任务读取本地 Markdown 和图片摘要 (excerpt)、查询进度 (status)、按 jobId 请求停止 (cancel)、继续原任务 (resume)、修改章节表/修复表后重新装配 (rebuild)、独立执行结构与 KaTeX 公式校验 (validate)、启动/停止本地 KaTeX 渲染预览服务 (preview / stop_preview)、删除任务记录 (delete / clear_all) 及环境自检 (doctor)。",
       visibility: ["model", "app"],
       inputSchema: {
         $schema: "http://json-schema.org/draft-07/schema#",
@@ -10922,7 +10922,7 @@ const __mod_src_mcp_protocol = (() => {
           },
           serverInfo: {
             name: "sanmu-paper-search",
-            version: "1.12.2"
+            version: "1.13.0"
           }
         }
       };

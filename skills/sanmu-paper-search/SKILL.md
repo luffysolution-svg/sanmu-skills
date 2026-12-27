@@ -1,6 +1,8 @@
 ---
 name: sanmu-paper-search
 description: 从研究课题、种子论文或作者出发查找学术文献，追踪参考文献、施引文献和相似论文，合并去重并如实记录检索范围。数据源包括 OpenAlex、Semantic Scholar、Crossref 和 Europe PMC，可选 SciVerse（全文语义 RAG、原文切片与原图、Paper Schema 复现材料包）、AI4Scholar（S2/Google Scholar/专利/PubMed/科研绘图/自动引文）、easyScholar 期刊分区、Serper 和 Exa 语义补搜。还能获取开放全文和补充材料原图、核验撤稿与勘误、区分同名作者，以及整理 Zotero 分类和附件。只要用户想找论文、做开题调研或文献综述、从一篇论文扩展相关工作、查某位作者的研究、下载 PDF 或 SI，或者确认一篇论文有没有被撤稿，就使用本技能。Literature search, citation chasing and full-text/SI retrieval.
+metadata:
+  version: "1.13.0"
 ---
 
 # 文献检索与获取
@@ -41,6 +43,12 @@ description: 从研究课题、种子论文或作者出发查找学术文献，�
 ## 运行检索
 
 完整插件优先使用当前宿主登记的 MCP 工具。按工具名和参数选择，勿拼接固定前缀。用户要交互筛选时调用 `open_panel`。ZCode 和 DeepSeek Harness 使用原生侧栏，终端宿主按工具返回的本机链接打开。用户只要检索结果时直接调用检索工具。查询超时或停止等待后，先核对历史批次，尤其避免重复计费。
+
+先分清用户要重新联网检索，还是找回已有论文。
+
+- 找旧记录用 `manage_runs` 的 `operation=search` 和 `query`，按标题、作者、DOI、标签或批注查当前数据目录。用 `load` 打开命中的 `runId`，用 `diff` 对比 `beforeRunId` 和 `afterRunId`。不要为了找回批次重跑外部检索。
+- 新检索用 `search_papers`，按标识符核对单篇用 `lookup_paper`，从论文扩展用 `explore_related`，按作者查找用 `search_author`。读取各来源的实际状态。`doctor_status` 的 `testChannel` 会向指定服务发送请求，普通自检省略它。
+- 全文与附件用 `resolve_oa_and_pdf` 核对实际获取结果。交给解析或精读时保留批次、`paperKey`、DOI、主文与 SI 的实际路径。收藏与批注可由 `manage_basket` 管理，导入 Zotero 前单独确认目标库和分类。
 
 需要 CLI 时，确认本技能上两级目录存在 `scripts/sanmu.mjs`，从该包根运行 `node scripts/sanmu.mjs search ...`。它与下面的 Python 命令等价并读取工作台配置。单独安装时直接用技能内脚本。
 

@@ -43,10 +43,10 @@ flowchart TD
 | 学术检索、DOI、引文、补搜、下载 | `skills/sanmu-paper-search/scripts/`，`paper_search.py` 分派，`_core` 定义论文记录、批次产物与校验，来源适配器实现请求 | 宿主禁止重写来源规则。浏览器 PDF 认领与网络下载有不同的证据要求 | search 单测、MCP 搜索夹具 |
 | 解析与校验 | `skills/sanmu-doc2md/scripts/`，构建 CLI、来源页、修订和报告 | 保留现有用户输出。公式扫描与 KaTeX 渲染分工 | doc2md 自测、归档冒烟 |
 | 精读与证据 | `skills/sanmu-paper-reader/scripts/`，证据、专题、SI、裁图 CLI | 从文件交接，禁止导入兄弟技能 | reader 单测、依赖 AST |
-| 工具 API | `src/shared/` + `src/mcp/`（27 个无环分层模块），经 `python distribution/build.py sync-bundles` 确定性装配为单文件 `scripts/mcp-server.mjs`；完整包组合 `zotero_library` | 工具名、输入类型、结果、可见性和错误信封是外部契约。单文件产物不依赖 `src/` 目录，构建产物严禁打入 `src/` | `tests/mcp/*.mjs`、MCP 夹具、真实宿主、归档的 24 项工具 |
+| 工具 API | `src/shared/` + `src/mcp/`（28 个无环分层模块），经 `python distribution/build.py sync-bundles` 确定性装配为单文件 `scripts/mcp-server.mjs`；完整包组合 `zotero_library` | 工具名、输入类型、结果、可见性和错误信封是外部契约。单文件产物不依赖 `src/` 目录，构建产物严禁打入 `src/` | `tests/mcp/*.mjs`、MCP 夹具、真实宿主、归档的 24 项工具 |
 | 身份与通信 | DSH 的 apply/客户端、浏览器 `startPanelServer`、Pi `session_start`、各宿主清单 | 宿主策略、浏览器同源会话和 Zotero 本机写授权互不替代。模型上下文一次消费，拒绝后不重放写入 | harnesses、隔离真实 DSH |
 | 页面与视觉 | `src/panel/`（`template.html`、`styles/`、`js/`、`modules/`）共享 `src/shared/contracts.mjs` 与 `src/shared/panel-model.mjs`，经 `sync-bundles` 装配为单文件 `assets/panel.html`。先读 [DESIGN.md](../../DESIGN.md) | 保持独立离线 HTML 单文件分发。宿主只处理挂载与桥接，界面不直读插件数据目录；禁止全局 DOM 补丁与原生 `confirm()` | 面板行为测试、`check_design.py`、`check_layout.py`、`check_visual_regression.py`、[截图记录](workbench/README.md) |
-| 构建与发布 | `distribution/manifest.json` 定版本与渠道，`distribution/assemble.py` 装配单文件，`distribution/build.py` 校验及打包，`distribution/deepseek/generate_index.py` 固定提交 | 不复制私有目录，不将 `src/` 纳入归档。根包与独立壳的包名不同，SkillHub 与 WorkBuddy 的文件和头部约束不同 | `tests/architecture/check_architecture.py`、分发测试、校验和、解压验证 |
+| 构建与发布 | `distribution/manifest.json` 定版本与渠道，`distribution/assemble.py` 装配单文件，`distribution/build.py` 校验及打包，`distribution/deepseek/generate_index.py` 固定提交 | 不复制私有目录，不将 `src/` 纳入归档。根包与独立壳的包名不同，SkillHub 的元数据只在打包时注入 | `tests/architecture/check_architecture.py`、分发测试、校验和、解压验证 |
 
 ## 状态所有权与数据流
 

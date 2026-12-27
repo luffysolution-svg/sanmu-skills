@@ -95,7 +95,7 @@ const DOC2MD_TOOLS = [
           type: "string",
           enum: ["mineru", "local_fast", "existing_raw"],
           default: "mineru",
-          description: "解析引擎：mineru（MinerU 云端公式/图表高精度 OCR，推荐）、local_fast（PyMuPDF/PPTX 本地原生文字与内嵌图直提，免 Token）、existing_raw（复用已有 raw/ OCR 目录直接装配）"
+          description: "解析引擎：mineru（MinerU 云端 OCR，默认会上传文档并消耗额度）、local_fast（PyMuPDF/PPTX 本地原生文字与内嵌图直提，免 Token）、existing_raw（复用已有 raw/ OCR 目录直接装配）"
         },
         pdfPath: { type: "string", description: "主文档 PDF 本地路径（或工作区相对路径）" },
         siPdfPath: {
@@ -190,7 +190,7 @@ const DOC2MD_TOOLS = [
   {
     name: "manage_doc2md",
     description:
-      "管理文档解析任务与后续操作：支持按任务读取本地 Markdown 和图片摘要 (excerpt)、查询进度 (status)、MinerU 断点续传 (resume，绝不重复新建批次)、修改章节表/修复表后重新装配 (rebuild)、独立执行结构与 KaTeX 公式校验 (validate)、启动/停止本地 KaTeX 渲染预览服务 (preview / stop_preview)、删除任务记录 (delete / clear_all) 及环境自检 (doctor)。",
+      "管理文档解析任务与后续操作：支持按任务读取本地 Markdown 和图片摘要 (excerpt)、查询进度 (status)、按 jobId 请求停止 (cancel)、继续原任务 (resume)、修改章节表/修复表后重新装配 (rebuild)、独立执行结构与 KaTeX 公式校验 (validate)、启动/停止本地 KaTeX 渲染预览服务 (preview / stop_preview)、删除任务记录 (delete / clear_all) 及环境自检 (doctor)。",
     visibility: ["model", "app"],
     inputSchema: {
       $schema: "http://json-schema.org/draft-07/schema#",

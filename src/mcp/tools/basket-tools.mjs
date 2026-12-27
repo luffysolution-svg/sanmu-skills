@@ -193,7 +193,7 @@ const BASKET_TOOLS = [
   {
     name: "manage_basket",
     description:
-      "管理文献收藏篮（Basket）、阅读进度状态（discovered -> metadata_checked -> file_obtained -> identity_checked -> read）、一键跨源补全缺失摘要（enrich_abstract）及本机 Zotero 双向联动（save_to_zotero / undo_zotero_save / open_in_zotero）。",
+      "管理文献收藏篮（Basket）、阅读进度状态（discovered -> metadata_checked -> file_obtained -> identity_checked -> read）、分别保存精读摘要（update_evidence）与个人批注（set_note_tags），补全摘要（enrich_abstract）、导出文件（export_files）、备份与恢复（export_backup / import_backup），以及本机 Zotero 导入、撤销与定位。",
     visibility: ["model", "app"],
     inputSchema: {
       $schema: "http://json-schema.org/draft-07/schema#",

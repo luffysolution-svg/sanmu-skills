@@ -1,7 +1,7 @@
 {
   "name": "sanmu-paper-search",
-  "version": "1.12.2",
-  "description": "在对话侧栏与 Agent 中使用三木文献检索与文档解析：支持 OpenAlex、Semantic Scholar、Crossref、Europe PMC、SciVerse (全文语义RAG/原文切片与配图/Paper Schema)、AI4Scholar (S2/Google Scholar/Patents/PubMed/科研绘图/自动引文)、Serper、Exa AI、easyScholar 期刊分区/IF 标注、OA PDF / SI 下载、本机 Zotero 双向联动，以及 sanmu-doc2md 学术文档转 Obsidian Markdown 知识库（论文+SI双链、课件与教材解析）。",
+  "version": "1.13.0",
+  "description": "在侧栏检索文献、追踪引文与时间轴、下载开放 PDF 和补充材料，按 DOI 或批注检索历史。支持本机 Zotero 联动、Markdown 解析与证据精读，内含三个技能及 24 个 MCP 工具。",
   "author": {
     "name": "Sanmu (Wu Sen)"
   },

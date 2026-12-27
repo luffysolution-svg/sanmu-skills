@@ -2875,7 +2875,7 @@ SOFTWARE.
       <div id="configDoctorReport" role="status"></div>
       <footer class="config-about">
         <span id="apiStatus"></span>
-        <span class="brand-sub">v1.12.2</span>
+        <span class="brand-sub">v1.13.0</span>
       </footer>
     </section>
 
@@ -3599,7 +3599,7 @@ SOFTWARE.
 
   <script>
     (() => {
-      const SANMU_VERSION = "1.12.2";
+      const SANMU_VERSION = "1.13.0";
 
       const STAGE_LABELS = {
         discovered: "待初筛",
@@ -5391,7 +5391,7 @@ const __mod_src_panel_modules_workbench = Workbench;
           try {
             const res = await sendRpcRequest("ui/initialize", {
               appCapabilities: {},
-              appInfo: { name: "sanmu-paper-search", version: "1.12.2" },
+              appInfo: { name: "sanmu-paper-search", version: "1.13.0" },
               protocolVersion: "2026-01-26"
             }, 10000);
             if (res?.hostContext) applyHostContext(res.hostContext);

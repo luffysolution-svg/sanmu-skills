@@ -21,9 +21,11 @@ The hard part is not getting output, but getting correct output: formula meaning
 
 ## Installation
 
+**Already using the [full plugin](https://github.com/luffysolution-svg/sanmu-skills/blob/main/README.en.md)?** Skip the standalone installation below. Select local files or Zotero attachments under Documents. Try local extraction for text PDFs. Scans need OCR. Check the original job before resuming it.
+
 ### Ask your AI assistant to install it (recommended)
 
-Send the following to Claude Code, Codex, WorkBuddy, Cursor or another AI coding assistant:
+Send the following to Claude Code, Codex, Cursor or another AI coding assistant:
 
 ```text
 Please install and configure the sanmu-doc2md skill:
@@ -183,7 +185,6 @@ scripts/
   zotero_sync.py                Sync Zotero metadata, notes and annotations
 ```
 
-Development tests run from the repository root; see [Contributing](https://github.com/luffysolution-svg/sanmu-skills/blob/main/README.en.md#contributing).
 
 ## License
 

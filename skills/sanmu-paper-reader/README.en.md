@@ -54,6 +54,8 @@ A photocatalytic hydrogen evolution paper published in the leading materials jou
 
 ## Installation
 
+**Already using the [full plugin](https://github.com/luffysolution-svg/sanmu-skills/blob/main/README.en.md)?** Skip the standalone installation below. Start a reading request from a paper and include the main text, SI and figure numbers. Reading summaries are stored separately from your annotations.
+
 ### Ask your AI assistant to install it (recommended)
 
 Copy this prompt:
@@ -155,7 +157,7 @@ The skill can read [sanmu-doc2md](https://github.com/luffysolution-svg/sanmu-ski
 
 Zotero is only an optional source. The skill does not operate on the database directly or walk the storage directory. Reading and local testing do not modify the library; writing notes or annotations happens only with user authorization and is read back.
 
-Developers can run `python -m unittest discover -s tests/sanmu-paper-reader -v` from the source repository root (image regression tests need PyMuPDF and Pillow). Tests live at the repository root and are not required to run as part of skill installation. An SOP is a reproduction-preparation draft based on sources that have been read: unknown quantities, heating programs, calibration and the like must be marked as missing with their source locations, and an executable protocol is prepared only after review by an experimenter.
+An SOP is a reproduction-preparation draft based on sources that have been read: unknown quantities, heating programs, calibration and the like must be marked as missing with their source locations, and an executable protocol is prepared only after review by an experimenter.
 
 ## Validation and limits
 

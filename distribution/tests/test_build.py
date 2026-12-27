@@ -24,7 +24,8 @@ class DistributionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "dist"
             archives = build.build(output)
-            self.assertTrue(any("workbuddy" in path.parts for path in archives))
+            self.assertEqual({path.parent for path in archives},
+                             {output, output / "skillhub", output / "zcode", output / "npm"})
             self.assertTrue(any("zcode" in path.parts for path in archives))
             self.assertTrue(any(path.suffix == ".tgz" for path in archives))
             paths = ["dist/" + path.relative_to(output).as_posix() for path in archives]
@@ -59,53 +60,9 @@ class DistributionTests(unittest.TestCase):
             for key in ("slug", "displayName", "version", "summary", "license"):
                 self.assertIn(key, fields)
             self.assertNotIn("slug", source_fields)
-
-    def test_workbuddy_adds_required_fields_and_keeps_body(self):
-        release, _ = build.validate()
-        for skill in release["skills"]:
-            original = (build.ROOT / "skills" / skill["name"] / "SKILL.md").read_text(encoding="utf-8")
-            result = build.workbuddy_document(original, skill, release)
-            source_fields, source_match = build.skill_header(original)
-            fields, match = build.skill_header(result)
-            self.assertEqual(result[match.end():], original[source_match.end():])
-            self.assertEqual(fields["description"], source_fields["description"])
-            for key in ("description_zh", "description_en", "version", "author", "display_name", "display_name_en"):
-                self.assertTrue(json.loads(fields[key]))
-
-    def test_workbuddy_paid_names_are_separate_from_skillhub_names(self):
-        release, _ = build.validate()
-        expected = {
-            "sanmu-doc2md": ("三木学术文档转Markdown", "Sanmu-Academic-Docs-to-Markdown"),
-            "sanmu-paper-reader": ("三木文献精读", "Sanmu-Paper-Reader"),
-            "sanmu-paper-search": ("三木文献检索", "Sanmu-Paper-Search"),
-        }
-        for skill in release["skills"]:
-            original = (build.ROOT / "skills" / skill["name"] / "SKILL.md").read_text(encoding="utf-8")
-            fields, _ = build.skill_header(build.workbuddy_document(original, skill, release))
-            self.assertEqual((json.loads(fields["display_name"]), json.loads(fields["display_name_en"])),
-                             expected[skill["name"]])
-            skillhub_fields, _ = build.skill_header(build.skillhub_document(original, skill, release))
-            self.assertEqual(json.loads(skillhub_fields["displayName"]), skill["displayName"])
-            self.assertEqual(fields["name"], skill["name"] + "-paid")
-            self.assertEqual(skillhub_fields["name"], skill["name"])
-            self.assertEqual(json.loads(fields["version"]), release["workbuddyVersion"])
-            self.assertEqual(json.loads(skillhub_fields["version"]), release["version"])
-
-    def test_workbuddy_paid_names_reject_spaces_and_special_characters(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            self.fixture(root)
-            manifest = root / "distribution/manifest.json"
-            release = json.loads(manifest.read_text(encoding="utf-8"))
-            for field in ("workbuddyDisplayName", "workbuddyDisplayNameEn"):
-                original = release["skills"][0][field]
-                for invalid in ("三木 · 文献检索", "Sanmu Paper Search", "Sanmu/Paper", "", None):
-                    with self.subTest(field=field, invalid=invalid):
-                        release["skills"][0][field] = invalid
-                        manifest.write_text(json.dumps(release), encoding="utf-8")
-                        with self.assertRaisesRegex(ValueError, "WorkBuddy paid display name"):
-                            build.validate(root)
-                release["skills"][0][field] = original
+            self.assertEqual(json.loads(fields["version"]), release["version"])
+            self.assertEqual(json.loads(fields["displayName"]), skill["displayName"])
+            self.assertIn(f'metadata:\n  version: "{release["version"]}"', match.group(1))
 
     def archive_entries(self, path):
         if path.suffix == ".tgz":
@@ -136,12 +93,12 @@ class DistributionTests(unittest.TestCase):
             versioned = root / "first" / "npm" / f"{release['name']}-{release['version']}.tgz"
             self.assertTrue(floating.is_file(), "market update needs a stable Release filename")
             self.assertEqual(floating.read_bytes(), versioned.read_bytes())
-            self.assertEqual(len(first), 10)
-            self.assertEqual(sum(path.suffix == ".zip" for path in first), 8)
+            self.assertEqual(len(first), 7)
+            self.assertEqual(sum(path.suffix == ".zip" for path in first), 5)
             self.assertEqual(sum(path.suffix == ".tgz" for path in first), 2)
             checksums = (root / "first" / "SHA256SUMS").read_bytes()
             self.assertNotIn(b"\r", checksums)
-            self.assertEqual(len(checksums.splitlines()), 10)
+            self.assertEqual(len(checksums.splitlines()), 7)
             for left, right in zip(first, second):
                 self.assertEqual(left.read_bytes(), right.read_bytes())
                 if left != floating:
@@ -151,7 +108,7 @@ class DistributionTests(unittest.TestCase):
                 entries = self.archive_entries(left)
                 self.assertTrue(any(name.endswith("/SKILL.md") or name == "SKILL.md" for name in entries))
                 self.assert_clean_entries(entries)
-                if left.parent.name in {"skillhub", "workbuddy"}:
+                if left.parent.name == "skillhub":
                     self.assertFalse(any(Path(name).name == "LICENSE" for name in entries))
                 elif left.parent.name == "zcode":
                     self.assertTrue(set(build.ZCODE_SHELL_FILES).issubset(entries))
@@ -160,7 +117,7 @@ class DistributionTests(unittest.TestCase):
                     self.assertEqual(set(entries), set(build.zcode_sources(files)))
                 else:
                     self.assertEqual(set(entries), set(files))
-                if left.parent.name not in {"skillhub", "workbuddy"}:
+                if left.parent.name != "skillhub":
                     for path in files:
                         if path.startswith("skills/"):
                             self.assertEqual(entries[path], (build.ROOT / path).read_bytes())
@@ -199,7 +156,7 @@ class DistributionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             archives = build.build(Path(temporary) / "out")
             for path in archives:
-                if path.parent.name in {"skillhub", "workbuddy"}:
+                if path.parent.name == "skillhub":
                     continue
                 entries = self.archive_entries(path)
                 self.assertEqual({name for name in entries if name.endswith("/SKILL.md")}, expected_skills)
@@ -229,7 +186,7 @@ class DistributionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             archives = build.build(Path(temporary) / "out")
             for archive in archives:
-                if archive.parent.name in {"skillhub", "workbuddy"}:
+                if archive.parent.name == "skillhub":
                     continue
                 with self.subTest(archive=archive.name):
                     entries = self.archive_entries(archive)
@@ -263,13 +220,16 @@ class DistributionTests(unittest.TestCase):
                         metadata = json.loads(entries[name])["meta"]
                         self.assertTrue(metadata["title"].strip())
                         self.assertTrue(metadata["description"].strip())
+                        expected = "README.en.md" if language == "en" else "README.md"
+                        self.assertEqual(metadata["detail"], expected)
+                        self.assertTrue(entries[expected].decode("utf-8").strip())
                     self.assertIn(b"<svg", entries["assets/icon.svg"])
 
     def test_complete_workbench_panels_remain_byte_identical_in_archives(self):
         with tempfile.TemporaryDirectory() as temporary:
             archives = build.build(Path(temporary) / "out")
             for archive in archives:
-                if archive.parent.name in {"skillhub", "workbuddy"}:
+                if archive.parent.name == "skillhub":
                     continue
                 entries = self.archive_entries(archive)
                 shell = archive.parent.name == "zcode"
@@ -284,6 +244,22 @@ class DistributionTests(unittest.TestCase):
                         panel = entries[packed].decode("utf-8")
                         for feature in ('data-layout="force"', "stepGraphPhysics", "graphTimelineChronicle", "renderTimelineChronicle"):
                             self.assertIn(feature, panel, f"Missing complete workbench feature: {feature}")
+
+    def test_dsh_detail_rejects_prose_and_wrong_language_before_packaging(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.fixture(root)
+            for base in (root, root / build.ZCODE_SHELL_DIR):
+                path = base / "locale/zh.json"
+                original = path.read_bytes()
+                data = build.read_json(path)
+                for detail in ("A plugin description", "README.en.md", "../README.md"):
+                    with self.subTest(base=base, detail=detail):
+                        data["meta"]["detail"] = detail
+                        path.write_text(json.dumps(data), encoding="utf-8")
+                        with self.assertRaisesRegex(ValueError, "meta.detail"):
+                            build.validate(root)
+                path.write_bytes(original)
 
     def test_export_patterns_require_packaged_matches_and_stay_inside_package(self):
         files = ["locale/en.json", "locale/zh.json"]
@@ -453,12 +429,16 @@ class DistributionTests(unittest.TestCase):
             manifest.write_text(json.dumps(release), encoding="utf-8")
             before = (root / "assets/panel.html").read_bytes()
             build.sync_versions(root)
-            self.assertEqual(build.read_json(manifest)["workbuddyVersion"], release["version"])
+            for skill in release["skills"]:
+                path = root / "skills" / skill["name"] / "SKILL.md"
+                self.assertIn(f'metadata:\n  version: "{release["version"]}"', path.read_text(encoding="utf-8"))
             self.assertEqual(index.read_bytes(), b"pinned")
             self.assertEqual(before.count(b"\r\n"), (root / "assets/panel.html").read_bytes().count(b"\r\n"))
             self.assertEqual(build.sync_versions(root), [])
             build.validate(root)
-            for name in ("scripts/sanmu.mjs", "scripts/panel-server.mjs", "scripts/dsh-client.js"):
+            for name in ("scripts/sanmu.mjs", "scripts/panel-server.mjs", "scripts/dsh-client.js",
+                         "skills/sanmu-doc2md/scripts/package.json",
+                         *(f"skills/{skill['name']}/SKILL.md" for skill in release["skills"])):
                 with self.subTest(path=name):
                     path = root / name
                     data = path.read_bytes()
@@ -500,12 +480,6 @@ class DistributionTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "version differs"):
                         build.validate(root)
                     path.write_text(original, encoding="utf-8")
-            path = root / "distribution/manifest.json"
-            data = json.loads(path.read_text(encoding="utf-8"))
-            data["workbuddyVersion"] = "0.0.0"
-            path.write_text(json.dumps(data), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "WorkBuddy version differs"):
-                build.validate(root)
 
     def test_root_host_schemas_and_paths_are_validated(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "三木文献检索",
-    "description": "在 Harness 原生侧栏检索文献、探索引文关系、整理 Zotero 文库并解析学术文档，包含三木的三个完整技能与共享科研工具。",
-    "detail": "集成 OpenAlex、Semantic Scholar、Crossref、Europe PMC、SciVerse、AI4Scholar、Exa、Serper 与 easyScholar 期刊分区标注；内置离线 Markdown（表格、配图、LaTeX/化学公式）预览、关系图谱与时间轴、本机 Zotero 双向联动、对话草稿无损追加以及 sanmu-doc2md 学术文档转 Obsidian 知识库与 sanmu-paper-reader 证据精读技能。"
+    "description": "在 Harness 原生侧栏检索文献、探索引文关系、整理 Zotero 文库并解析学术文档，包含三个技能和 24 个 MCP 工具。",
+    "detail": "README.md"
   }
 }

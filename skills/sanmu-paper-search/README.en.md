@@ -15,9 +15,11 @@
 
 </div>
 
-Topic search, author publications, references / citing papers / similar papers, cross-source deduplication, full-text and SI location, and Zotero holdings matching. Everyday requests for a few papers get a list of candidates directly; only proposal-stage or systematic searches record a full protocol. The core CLI uses only the Python 3.10+ standard library and does not depend on any research service or model.
+Topic search, author publications, references / citing papers / similar papers, cross-source deduplication, full-text and SI location, and Zotero holdings matching. Everyday requests for a few papers get a list of candidates directly; only proposal-stage or systematic searches record a full protocol. The core CLI uses only the Python 3.10+ standard library. Online searches contact the selected providers.
 
 ## Installation
+
+**Already using the [full plugin](https://github.com/luffysolution-svg/sanmu-skills/blob/main/README.en.md)?** Skip the standalone installation below. Search History by title, DOI or note. For a new topic, open a result and follow its references from the reader.
 
 ### Ask your AI assistant to install it (recommended)
 
@@ -161,11 +163,7 @@ Once you have the full text, you can hand it to [sanmu-doc2md](https://github.co
 
 ## Validation and design references
 
-After installation, run `doctor` first, then search for a few papers using the examples above and validate the output with `check`. Development tests cover field normalization, identity merging, error states, output protection and hashes; run them from the repository root:
-
-```bash
-python -m unittest discover -s tests/sanmu-paper-search -v
-```
+After installation, run `doctor` first, then search for a few papers using the examples above and validate the output with `check`.
 
 Design references: [K-Dense paper-lookup](https://github.com/K-Dense-AI/scientific-agent-skills/tree/main/skills/paper-lookup), [research-skills / lit-search](https://github.com/luwill/research-skills/tree/main/lit-search), [OmniScholar](https://github.com/luffysolution-svg/omnischolar), [paper-search-pro](https://github.com/O0000-code/paper-search-pro), [easyseek](https://github.com/Rimagination/easyseek). The core code is implemented independently and does not copy source code from these projects. Further reading: [first-run setup and API keys](references/setup.md) (Chinese) · [retrieval strategy](references/retrieval.md) · [acquisition and handoff](references/handoff.md).
 

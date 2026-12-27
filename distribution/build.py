@@ -60,6 +60,7 @@ ZCODE_SHELL_FILES = (
     "commands/help.md",
     "scripts/dsh-plugin.mjs",
     "README.md",
+    "README.en.md",
 )
 FRONTMATTER_FIELDS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
 
@@ -260,6 +261,10 @@ def validate_client(root, package, files, label):
         metadata = read_json(root / path).get("meta", {})
         if any(not isinstance(metadata.get(key), str) or not metadata[key].strip() for key in ("title", "description")):
             raise ValueError(f"Missing localized DeepSeek display metadata: {label}: {language}")
+        # In DSH an invalid detail path blocks automatic README fallback.
+        document = "README.en.md" if language == "en" else "README.md"
+        if metadata.get("detail") != document or document not in files or not (root / document).is_file():
+            raise ValueError(f"DeepSeek meta.detail must point to packaged {document}: {label}: {language}")
 
 
 # The shell and offline files must work without reading the root manifest at
@@ -270,12 +275,23 @@ HOST_MANIFESTS = ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/pl
 SHELL_MANIFESTS = (".zcode-plugin/plugin.json", "package.json")
 MARKETPLACES = (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json", "marketplace.json")
 RUNTIME_MARKERS = {
+    "skills/sanmu-doc2md/scripts/package.json": (r'"version"\s*:\s*"', 1),
     "scripts/sanmu.mjs": (r'const version = "', 1),
     "scripts/dsh-client.js": (r"const VERSION = '", 1),
     "scripts/mcp-server.mjs": (r'\bversion:\s*"', 1),
     "scripts/panel-server.mjs": (r'name: "sanmu-browser", version: "', 2),
     "assets/panel.html": (r'class="brand-sub">v|name: "sanmu-paper-search", version: "', 2),
 }
+
+
+def release_markers(release):
+    markers = dict(RUNTIME_MARKERS)
+    for skill in release["skills"]:
+        name = skill["name"]
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) or len(name) > 64:
+            raise ValueError(f"Invalid skill name: {name}")
+        markers[f"skills/{name}/SKILL.md"] = (r'(?m:^metadata:\r?\n  version: ")', 1)
+    return markers
 
 
 def version_changes(root, version, markers):
@@ -314,12 +330,10 @@ def sync_bundles(root=ROOT, *, check=False):
 
 def sync_versions(root=ROOT):
     release = read_json(root / "distribution/manifest.json")
-    markers = dict(RUNTIME_MARKERS)
+    markers = release_markers(release)
     contracts = root / "src/shared/contracts.mjs"
     if contracts.is_file():
         markers["src/shared/contracts.mjs"] = (r'export const SANMU_VERSION = "', 1)
-    if "workbuddyVersion" in release:
-        markers["distribution/manifest.json"] = (r'"workbuddyVersion"\s*:\s*"', 1)
     manifests = [*HOST_MANIFESTS, *(f"{ZCODE_SHELL_DIR}/{name}" for name in SHELL_MANIFESTS)]
     for path in MARKETPLACES:
         if "version" in read_json(root / path)["plugins"][0]:
@@ -446,31 +460,18 @@ def validate_hosts(root, release, files):
 def validate(root=ROOT):
     release = read_json(root / "distribution/manifest.json")
     version = release["version"]
-    for value in (version, release.get("workbuddyVersion", version)):
-        if not isinstance(value, str) or not re.fullmatch(SEMVER, value):
-            raise ValueError("Release and WorkBuddy versions must be semantic versions")
-    if release.get("workbuddyVersion", version) != version:
-        raise ValueError("WorkBuddy version differs from release manifest")
+    if not isinstance(version, str) or not re.fullmatch(SEMVER, version):
+        raise ValueError("Expected a semantic release version")
     names = [skill["name"] for skill in release["skills"]]
     if len(names) != len(set(names)) or not names:
         raise ValueError("Skill names must be unique and non-empty")
+    markers = release_markers(release)
     for skill in release["skills"]:
         name = skill["name"]
-        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) or len(name) > 64:
-            raise ValueError(f"Invalid skill name: {name}")
         directory = root / "skills" / name
         validate_standard_header((directory / "SKILL.md").read_text(encoding="utf-8"), name)
         if not skill.get("displayName") or not skill.get("summary"):
             raise ValueError(f"Missing SkillHub display metadata: {name}")
-        if not skill.get("displayNameEn") or not skill.get("summaryEn") or not release.get("author"):
-            raise ValueError(f"Missing WorkBuddy display metadata: {name}")
-        workbuddy_name = skill.get("workbuddyName", name)
-        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", workbuddy_name) or len(workbuddy_name) > 64:
-            raise ValueError(f"Invalid WorkBuddy skill name: {name}")
-        for field in ("workbuddyDisplayName", "workbuddyDisplayNameEn"):
-            value = skill.get(field, "")
-            if not isinstance(value, str) or not re.fullmatch(r"[\u4e00-\u9fffA-Za-z0-9_-]+", value):
-                raise ValueError(f"Invalid WorkBuddy paid display name {field}: {name}")
         if not (directory / "LICENSE").is_file():
             raise ValueError(f"Standalone skill lacks LICENSE: {name}")
     files = tracked_files(root)
@@ -536,7 +537,7 @@ def validate(root=ROOT):
         if (not engine or spec.get("engines", {}).get("dsh") != engine
                 or any(peers.get("@deepseek-ai/" + name) != engine for name in ("dsh-mcp-client", "dsh-skill-filesystem"))):
             raise ValueError("DeepSeek version differs between root engine, shell and peers")
-    stale = version_changes(root, version, RUNTIME_MARKERS)
+    stale = version_changes(root, version, markers)
     if stale:
         raise ValueError(f"Runtime version differs from release manifest: {', '.join(stale)}. Run sync-versions")
     sync_shell(root, check=True)
@@ -558,20 +559,6 @@ def skillhub_document(text, skill, release):
         "version": release["version"],
         "summary": skill["summary"],
         "license": release["license"],
-    })
-
-
-def workbuddy_document(text, skill, release):
-    # WorkBuddy requires description_zh, description_en, version and author;
-    # uploads without display names were rejected in practice.
-    text = re.sub(r"(?m)^name:[^\r\n]*", f"name: {skill.get('workbuddyName', skill['name'])}", text, count=1)
-    return platform_document(text, {
-        "display_name": skill["workbuddyDisplayName"],
-        "display_name_en": skill["workbuddyDisplayNameEn"],
-        "description_zh": skill["summary"],
-        "description_en": skill["summaryEn"],
-        "version": release.get("workbuddyVersion", release["version"]),
-        "author": release["author"],
     })
 
 
@@ -645,21 +632,14 @@ def build(output, root=ROOT, *, flat=False):
             destination.write_bytes(data)
 
     skillhub = channel("skillhub")
-    workbuddy = channel("workbuddy")
     bundle = {path: (root / path).read_bytes() for path in files}
     bundle_path = output / f"{release['name']}-{release['version']}.zip"
     write_zip(bundle_path, bundle)
     archives = [bundle_path]
     for skill in release["skills"]:
-        text = bundle[f"skills/{skill['name']}/SKILL.md"].decode("utf-8")
         entries = skill_entries(root, files, skill, release)
         unpack(skillhub / skill["name"], entries)
         archive = skillhub / f"{skill['name']}-{release['version']}.zip"
-        write_zip(archive, entries)
-        archives.append(archive)
-        # Same file set as SkillHub, with SKILL.md at the archive root.
-        entries["SKILL.md"] = workbuddy_document(text, skill, release).encode("utf-8")
-        archive = workbuddy / f"{skill.get('workbuddyName', skill['name'])}-{release.get('workbuddyVersion', release['version'])}.zip"
         write_zip(archive, entries)
         archives.append(archive)
     zcode = channel("zcode")

@@ -1,4 +1,4 @@
-# Channel distribution
+# Distribution for maintainers
 
 [简体中文](README.md) · **English** · [Back to collection](../README.en.md)
 
@@ -6,15 +6,15 @@ Skill sources are maintained only in `skills/`. Every channel's package is gener
 
 | Channel | Artifact | Method |
 | --- | --- | --- |
-| Claude Code / Codex / ZCode | The repository itself (`.claude-plugin/`, `.agents/plugins/`) and `zcode/` plugin bundle | Takes effect on push; users install from the repository marketplace or Release |
+| Claude Code / Codex / ZCode | The repository itself (`.claude-plugin/`, `.agents/plugins/`) and `zcode/` plugin bundle | Users install or update from the repository marketplace or Release |
 | npx skills / skills.sh / SkillsMP | Public GitHub repository | Indexed automatically |
+| Pi / DSH / npm | `sanmu-skills` | GitHub Release → npm Trusted Publishing (OIDC) |
 | GitHub Release | Collection ZIP + per-platform packages + `SHA256SUMS` | `gh release create` |
 | Tencent SkillHub | `skillhub/<skill-name>/` directories | `skillhub publish` |
-| WorkBuddy | `workbuddy/<skill-name>-paid-<version>.zip` | Web upload on the open platform |
 
 ## Versioning and packaging
 
-Edit only `version` in `manifest.json`, then run `python distribution/build.py sync-versions`. For shared assets without a version change, use `sync-shell`. Stage all new runtime files and generated mirrors. Only tracked files are packaged. Run from the repository root with Git and Python ≥3.10. Use a fresh output directory.
+Edit only `version` in `manifest.json`, then run `python distribution/build.py sync-versions`. Run `python distribution/build.py sync-bundles` for `src/` changes and `sync-shell` for host mirrors. Stage all new runtime files and generated mirrors. Only tracked files are packaged. Run from the repository root with Git and Python ≥3.10. Use a fresh output directory.
 
 ```sh
 python distribution/build.py check
@@ -31,20 +31,12 @@ Under `dist/channels/`:
 | `sanmu-skills-<version>.zip` | Complete collection: three skills, host manifests/marketplaces, CLI, MCP server, Pi extension, DSH complete workbench and browser workbench |
 | `skillhub/<skill-name>/` | Directories passed to `skillhub publish` |
 | `skillhub/<skill-name>-<version>.zip` | Archives with the same content as the directories above, with `SKILL.md` at the root |
-| `workbuddy/<skill-name>-paid-<version>.zip` | WorkBuddy skill packages, with `SKILL.md` at the root |
 | `zcode/sanmu-paper-search-zcode-plugin-<version>.zip` | ZCode Desktop side-panel plugin package for `sanmu-paper-search` (assembled from `distribution/zcode/` and all three skill sources) |
 | `npm/sanmu-skills-<version>.tgz` | Standard npm `package/` tarball for Pi, DSH and npm installers; same complete runtime as the collection ZIP |
 | `npm/sanmu-skills.tgz` | Byte-identical copy with a stable filename for the DSH market's latest Release |
-| `SHA256SUMS` | SHA-256 of all 8 ZIPs and 2 TGZs, LF line endings |
+| `SHA256SUMS` | SHA-256 of all 5 ZIPs and 2 TGZs, LF line endings |
 
-**Platform-specific metadata is applied only at build time.** The source `SKILL.md` stays in the standard format, and the body and resources are identical across channels:
-
-- SkillHub: `slug`, `displayName`, `version`, `summary`, `license`;
-- WorkBuddy: `display_name`, `display_name_en`, `description_zh`, `description_en`, `version`, `author`.
-
-The SkillHub display name is set in `manifest.json` as `displayName`; WorkBuddy uses a separate `workbuddyName` identifier and `workbuddyDisplayName` / `workbuddyDisplayNameEn` display names. Summaries are shared as `summary` / `summaryEn`, and the author is set in the top-level `author`.
-
-Both platforms reject files without an extension, so the `skillhub/` and `workbuddy/` packages do not include `LICENSE`; license information is provided by the frontmatter and the collection package.
+The standard `metadata.version` in each skill follows the manifest. At build time SkillHub receives top-level `slug`, `displayName`, `version`, `summary` and `license` fields. Omit the extensionless `LICENSE` from individual uploads. The collection retains it.
 
 ## Complete packages and host acceptance
 
@@ -76,7 +68,7 @@ Install in the existing DSH Desktop Plugins → Add Plugin UI using `github:luff
 
 ## GitHub Release
 
-Use `--flat` for GitHub. The output holds eight ZIPs, two byte-identical TGZs and a checksum file with bare filenames. The stable `sanmu-skills.tgz` is required by dshmarket. Follow the [release procedure](../docs/development/PROJECT_MEMORY.md) to pin the source commit, push the annotated tag and verify downloaded assets.
+Use `--flat` for GitHub. The output holds five ZIPs, two byte-identical TGZs and a checksum file with bare filenames. The stable `sanmu-skills.tgz` is required by dshmarket. Follow the [release procedure](../docs/development/PROJECT_MEMORY.md) to pin the source commit, push the annotated tag and verify downloaded assets.
 
 ```sh
 python distribution/build.py build --flat --out dist/release
@@ -104,18 +96,6 @@ skillhub publish ./dist/channels/skillhub/sanmu-paper-search --dry-run
 ```
 
 After the dry run passes, remove `--dry-run`, add `--changelog "<version>: release notes"`, and submit each one. A `pending_review` response only means it was submitted, not that it is publicly listed; go by what the console shows.
-
-## WorkBuddy
-
-On the [WorkBuddy open platform](https://open.workbuddy.cn), choose **发布管理 → 技能** (Publishing → Skills) in the left sidebar and upload `workbuddy/<skill-name>-paid-<version>.zip`, one upload per skill.
-
-- **Do not use the "专家" (Experts) entry.** An "Expert" is an agent role package that requires `.codebuddy-plugin/plugin.json`, `agents/*.md`, a 512×512 avatar and Chinese and English display text, a completely different structure; uploading a skill package there fails with "未找到 .codebuddy-plugin/plugin.json" (.codebuddy-plugin/plugin.json not found).
-- Required fields for skill packages follow the [official skill documentation](https://open.workbuddy.cn/docs/skill): `description`, `description_zh`, `description_en`, `version`, `author`. Display names are not marked as required, but parsing actually fails without them, so they are written too.
-- Paid asset names accept Chinese characters, English letters, digits, `-` and `_`; spaces and middle dots are not allowed. The build validates both display names. The current Chinese names are “三木学术文档转Markdown”, “三木文献精读” and “三木文献检索”. The console parses `display_name` from the package into a read-only field, so renaming requires uploading a new ZIP.
-- All three paid skills are created as new records using “创建” (Create), with WorkBuddy identifiers `sanmu-doc2md-paid`, `sanmu-paper-reader-paid` and `sanmu-paper-search-paid`. Previously published records stay unlisted. In the tested console, an existing free record's update form has no payment selector, while creating with its old identifier is rejected as a duplicate. Channel-specific identifiers avoid that conflict; source and SkillHub identifiers stay the same.
-- `workbuddyVersion` must match the collection version in `manifest.json`; the builder rejects mismatches. If omitted, it defaults to the collection version. When updating an existing record, the platform requires a version greater than its latest one.
-- All three new skills use monthly billing at CNY `3` per month. Pricing is configured in the console, not in the ZIP. After saving, verify “按月付费·3元/月” on the confirmation page before submitting for review.
-- If parsing fails, first check against "技能基础结构" (basic skill structure) in the official documentation; if you still cannot find the cause, email openworkbuddy@tencent.com.
 
 ## SkillsMP and skills.sh
 

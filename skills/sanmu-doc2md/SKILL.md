@@ -1,6 +1,8 @@
 ---
 name: sanmu-doc2md
 description: 把 PDF、PPTX 和扫描件整理成保留 LaTeX 公式、高清图表和来源页码的 Markdown 知识库，适配 Obsidian。适用于教材按章拆分、课件转笔记、期刊论文和学位论文入库（含补充材料 SI 双链）、OCR 后的公式与图表回源修复，以及与 Zotero 同步元数据、笔记和 PDF 批注。只要用户想把学术文档转成 Markdown、做 OCR、把论文或教材放进知识库，或者抱怨转换后公式乱码、图片丢失、标题层级错乱，就使用本技能。Converts academic PDF/PPTX/scanned documents to Markdown with MinerU OCR.
+metadata:
+  version: "1.13.0"
 ---
 
 # 学术文档转 Markdown 知识库
@@ -13,7 +15,11 @@ Python 命令从本技能目录运行。CLI 从完整插件根目录运行。跨
 
 通过完整插件安装时，优先使用随包 MCP 的 `run_doc2md`、`manage_doc2md`；首次解析会在私有数据目录准备 Python 依赖和 KaTeX。CLI 可从包根运行 `node scripts/sanmu.mjs doc2md <脚本名> ...`，例如 `doc2md build-research-document --help`；运行前确认本技能目录上两级确实存在 `scripts/sanmu.mjs`。`node scripts/sanmu.mjs setup` 可预先准备依赖，`doctor` 只检查；`SANMU_NO_AUTO_SETUP=1` 可关闭自动安装。OCR 凭证仍由用户在工作台配置。
 
-提交后保留工作区和 `jobId`。等待超时先用 `manage_doc2md` 的 `status` 核对原任务。已有可续传批次使用 `resume`，避免重复提交。只关闭当前预览时给 `stop_preview` 传入目标 `jobId` 或 `outDir`，无参数会关闭全部预览。
+按宿主实际列出的工具名调用，先核对工作区与文件。用户要手动多选时用 `pick_system_path` 的 `mode=files`，从 Zotero 选本地附件用 `list_zotero_pdf_items`。每份主文单独提交，配套 SI 用 `siPdfPath`，来自工作台的论文保留 `paperKey`。
+
+- 明确指定 `run_doc2md` 的 `mode`（`research`、`slides`、`book`）和 `ocrEngine`。有可用原生文字且要求本地处理时选 `local_fast`，复用已有 OCR 时选 `existing_raw` 并给出 `existingRawDir`。默认 `mineru` 涉及外部上传与额度，确认用户允许后使用。扫描件不能靠本地文字提取完成 OCR。
+- 长任务传 `async=true`，记录工作区和 `jobId`。超时先用 `manage_doc2md` 的 `action=status` 核对。用户要求停止时对该任务发 `cancel`，核实状态后再报告。可续传时用 `resume`，修订章节或修复表后用 `rebuild`。
+- `excerpt` 只提供片段。交付前用 `validate` 核对产物并抽查原页。只关闭当前预览时给 `stop_preview` 传入目标 `jobId` 或 `outDir`，无参数会关闭全部预览。
 
 单独安装技能时，脚本依赖和 OCR 凭证不会自动就位。第一次用（或命令报缺依赖时）先检查：
 

@@ -15,9 +15,11 @@
 
 </div>
 
-主题检索、作者作品、参考文献 / 施引文献 / 相似论文、跨来源去重、全文和 SI 定位、Zotero 收藏匹配。日常找几篇论文直接给候选；开题或系统检索才记录完整协议。核心 CLI 只用 Python 3.10+ 标准库，不依赖任何科研服务或模型。
+主题检索、作者作品、参考文献 / 施引文献 / 相似论文、跨来源去重、全文和 SI 定位、Zotero 收藏匹配。日常找几篇论文直接给候选；开题或系统检索才记录完整协议。核心 CLI 只用 Python 3.10+ 标准库，在线检索仍需访问所选文献源。
 
 ## 安装
+
+**已装[完整插件](https://github.com/luffysolution-svg/sanmu-skills)的用户可以跳过单独安装。** 到「历史」按题名、DOI 或批注找旧论文。新课题从「检索」开始，点题名查看摘要，再从「引文与作者」追踪参考文献。
 
 ### 让 AI 助手安装（推荐）
 
@@ -161,11 +163,7 @@ python scripts/paper_search.py exa "papers on frustrated Lewis pairs for phototh
 
 ## 验证与设计参考
 
-安装后先运行 `doctor`，再用上面的示例查几篇文献，并用 `check` 校验输出。开发测试覆盖字段归一化、身份合并、错误状态、输出保护和哈希，在仓库根目录运行：
-
-```bash
-python -m unittest discover -s tests/sanmu-paper-search -v
-```
+安装后先运行 `doctor`，再用上面的示例查几篇文献，并用 `check` 校验输出。
 
 设计参考：[K-Dense paper-lookup](https://github.com/K-Dense-AI/scientific-agent-skills/tree/main/skills/paper-lookup)、[research-skills / lit-search](https://github.com/luwill/research-skills/tree/main/lit-search)、[OmniScholar](https://github.com/luffysolution-svg/omnischolar)、[paper-search-pro](https://github.com/O0000-code/paper-search-pro)、[easyseek](https://github.com/Rimagination/easyseek)。核心代码独立实现，未复制这些项目的源码。延伸阅读：[首次配置与 API key](references/setup.md) · [检索策略](references/retrieval.md) · [获取与交接](references/handoff.md)。
 

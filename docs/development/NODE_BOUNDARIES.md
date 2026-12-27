@@ -1,6 +1,6 @@
 # Node 执行边界与治理记录
 
-宿主约束及发布流程以 [项目记忆](PROJECT_MEMORY.md) 为准。本页只记录 Node 层的调用契约、状态归属和变更证据。以下脚本均指根目录的 `scripts/`。外壳由 `python distribution/build.py sync-shell` 同步，独立 ZCode ZIP 另由构建器装配共享运行时。
+宿主约束及发布流程以 [项目记忆](PROJECT_MEMORY.md) 为准。本页只记录 Node 层的调用契约、状态归属和变更证据。表中入口位于根目录的 `scripts/`。MCP 单文件来自 `src/mcp/` 与 `src/shared/`，修改后运行 `python distribution/build.py sync-bundles`。外壳由 `python distribution/build.py sync-shell` 同步，独立 ZCode ZIP 另由构建器装配共享运行时。
 
 ## 入口及依赖方向
 

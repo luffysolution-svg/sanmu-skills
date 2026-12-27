@@ -4,19 +4,21 @@
 
 ## 依赖与所有权
 
-下图按直接依赖合并同一层的叶子节点。箭头由调用方指向提供方。扫描 `import` 和 `from … import`，包括函数体、分支内的导入，计 36 个顶层脚本、74 条包内边。运行时子进程与文件交接另列。
+下图按直接依赖合并同一层的叶子节点。箭头由调用方指向提供方。扫描 `import` 和 `from … import`，包括函数体、分支内的导入，计 42 个顶层脚本、91 条去重包内边。运行时子进程与文件交接另列。
 
 ```text
-sanmu-paper-search   11 个脚本，26 条边
-paper_search → _ai4scholar / _epmc / _exa / _sciverse → _easyscholar
-             → _easyscholar / _serper
-以上各模块 → _providers → _rate_limit
-以上各模块（除 _rate_limit 外）→ _core
+sanmu-paper-search   16 个脚本，40 条边，以下省去通用 _core
+paper_search → _ai4scholar / _epmc / _exa / _sciverse / _easyscholar / _serper / _providers
+_ai4scholar → _ai4scholar_records / _ai4scholar_transport
+_sciverse → _sciverse_records / _sciverse_transport
+_ai4scholar / _epmc / _exa / _sciverse → _easyscholar
+以上各来源和各自 records、transport 模块 → _providers → _provider_records / _rate_limit
 fetch_pdf  独立下载 CLI
 
-sanmu-doc2md   19 个脚本，48 条边，以下省去通用 console_output 和 portable_paths
+sanmu-doc2md   20 个脚本，51 条边，以下省去通用 console_output 和 portable_paths
+markdown_figures → build_support
 build_markdown → audit_figures / book_features / build_support / figure_identifiers
-               → research_metadata / markdown_resources / normalize_math
+               → research_metadata / markdown_figures / markdown_resources / normalize_math
 build_research_document → build_support / research_metadata
 audit_figures → build_support / figure_identifiers
 book_features → build_support / markdown_resources

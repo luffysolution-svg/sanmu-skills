@@ -245,6 +245,22 @@ test('DSH bundle manifests use package exports, installable patches, and optiona
   }
 });
 
+// Exercise the official reader when the isolated runtime supplies it.
+if (runtimeDir && existsSync(join(runtimeDir, 'node_modules/@deepseek-ai/dsh-plugin-detail/package.json'))) {
+  test('official DSH reader loads both localized README files from each package root', async () => {
+    const { localFiles, languageChain, readPackageDocument } = runtimeRequire('@deepseek-ai/dsh-plugin-detail');
+    for (const directory of [root, canonical]) {
+      for (const [language, path] of [['zh-CN', 'README.md'], ['en-US', 'README.en.md']]) {
+        const document = await readPackageDocument(localFiles(directory, manifest.version), '',
+          languageChain(language), 1024 * 1024, new AbortController().signal);
+        assert.equal(document?.origin, 'locale');
+        assert.equal(document.path, path);
+        assert.equal(document.markdown.trim(), (await readFile(join(directory, path), 'utf8')).trim());
+      }
+    }
+  });
+}
+
 test('apply mounts packaged skills and awaits MCP in root and expanded-shell layouts', async t => {
   for (const shell of [false, true]) await t.test(shell ? 'expanded plugin cache' : 'repository/npm package', async t => {
     const directory = await temporary(t);

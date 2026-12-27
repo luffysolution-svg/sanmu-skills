@@ -1,12 +1,14 @@
 # sanmu-skills 开发者与 Agent 工作指引
 
-本项目是 `sanmu-skills`（三木科研技能与工作台合集），包含三项核心科研技能（`sanmu-paper-search`、`sanmu-doc2md`、`sanmu-paper-reader`）、24 个统一 MCP 工具、可移植 CLI 及跨宿主工作台（支持 DeepSeek Harness、ZCode、Claude Code、Codex、Pi、SkillHub、WorkBuddy）。
+本项目是 `sanmu-skills`（三木科研技能与工作台合集），包含三项核心科研技能（`sanmu-paper-search`、`sanmu-doc2md`、`sanmu-paper-reader`）、24 个统一 MCP 工具、可移植 CLI 及跨宿主工作台（支持 DeepSeek Harness、ZCode、Claude Code、Codex、Pi、SkillHub）。
 
 无论在哪个 Harness（DeepSeek Harness、ZCode、Claude Code、Codex 等）中开发或维护本项目，必须遵守以下核心约束与发布标准：
 
 ---
 
 ## 1. 权威记忆与完整技术文档
+
+- 用户文档从 [README](README.md) 进入，操作与排错放在 [使用指南](docs/guide.md)，版本变更记入 [CHANGELOG](CHANGELOG.md)。研发、验收和渠道回执从[维护索引](docs/development/README.md)进入。
 
 - **技术全貌与发布手册**：详细架构、各宿主挂载机制、完整发布清单与历史排错见 [`docs/development/PROJECT_MEMORY.md`](docs/development/PROJECT_MEMORY.md)。
 - **开发与发布前必读**：修改核心逻辑或发布新版本前，务必查阅 `PROJECT_MEMORY.md`，它是本项目唯一的跨平台权威记忆。
@@ -32,7 +34,7 @@
 ## 3. 测试与发布
 
 - 测试从仓库根运行。完整命令与顺序见[项目记忆第四节](docs/development/PROJECT_MEMORY.md)。日常至少跑 `python distribution/build.py check`、`python tests/architecture/check_architecture.py` 和本次涉及的套件。新增运行文件先纳入 Git，再构建。修改宿主时检查[隔离安装测试](tests/harnesses/test_marketplace_hosts.py)及 [DSH 矩阵](docs/development/DSH.md)。
-- 修改版本只改 `distribution/manifest.json` 的 `version`，执行 `python distribution/build.py sync-versions`。正式发版用 `build --flat`，核对 11 个文件。先提交源码，按完整 SHA 生成 DeepSeek 索引并单独提交。按发布手册原子推送分支与注解标签，创建 GitHub Release 上传 11 项资产后回下载验证哈希及远端 CI。发布 GitHub Release 会自动触发 `.github/workflows/publish-npm.yml` 通过 **npm Trusted Publishing（GitHub Actions OIDC，免 Token、免手动 2FA）** 解压洁净目录发布（写入网页端 `README.md` 并附带 SLSA v1 Provenance），发版后须联动核验 **DeepSeek Harness 全生态分发平台**：`https://registry.npmjs.org/sanmu-skills`、`https://registry.npmmirror.com/sanmu-skills`（国内镜像 `dist-tags.latest` 与 tarball，必要时触发 `/sync`）、`awesome-dsh-plugin` / `dshmarket.com` / `dsh-plugin-catalog`（自动探测 `package.json` 与仓库根 `screenshots.json`）以及 `dsh-market.com` 创意工坊（`zhu1090093659/dsh-community-plugins` 的 `community.json` 精确 `version` 同步 PR）。未经授权不对外发布。
+- 修改版本只改 `distribution/manifest.json` 的 `version`，执行 `python distribution/build.py sync-versions`。正式发版用 `build --flat`，核对 8 个文件（5 ZIP、2 TGZ、SHA256SUMS）。先提交源码，按完整 SHA 生成 DeepSeek 索引并单独提交。按发布手册原子推送分支与注解标签，创建 GitHub Release 上传 8 项资产后回下载验证哈希及远端 CI。发布 GitHub Release 会自动触发 `.github/workflows/publish-npm.yml` 通过 **npm Trusted Publishing（GitHub Actions OIDC，免 Token、免手动 2FA）** 解压洁净目录发布（写入网页端 `README.md` 并附带 SLSA v1 Provenance），发版后须联动核验 **DeepSeek Harness 全生态分发平台**：`https://registry.npmjs.org/sanmu-skills`、`https://registry.npmmirror.com/sanmu-skills`（国内镜像 `dist-tags.latest` 与 tarball，必要时触发 `/sync`）、`awesome-dsh-plugin` / `dshmarket.com` / `dsh-plugin-catalog`（自动探测 `package.json` 与仓库根 `screenshots.json`）以及 `dsh-market.com` 创意工坊（`zhu1090093659/dsh-community-plugins` 的 `community.json` 精确 `version` 同步 PR）。未经授权不对外发布。
 
 ## 4. 红线约束
 

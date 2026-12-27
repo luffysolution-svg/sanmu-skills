@@ -21,9 +21,11 @@
 
 ## 安装
 
+**已装[完整插件](https://github.com/luffysolution-svg/sanmu-skills)的用户可以跳过单独安装。** 从「解析」选取本地文件或 Zotero 附件。有文字层的 PDF 可先试本地提取，扫描件需要 OCR。中断后可查看原任务状态并继续。
+
 ### 让 AI 助手安装（推荐）
 
-把下面这段发给 Claude Code、Codex、WorkBuddy、Cursor 等 AI 编码助手：
+把下面这段发给 Claude Code、Codex、Cursor 等 AI 编码助手：
 
 ```text
 请帮我安装并配置 sanmu-doc2md 技能：
@@ -183,7 +185,6 @@ scripts/
   zotero_sync.py                Zotero 元数据、笔记与批注同步
 ```
 
-开发测试在仓库根目录运行，见[参与贡献](https://github.com/luffysolution-svg/sanmu-skills#参与贡献)。
 
 ## 许可证
 

@@ -8,7 +8,7 @@ export const SURFACE_ID = "sanmu-paper-search";
 export const HTML_MIME = "text/html;profile=mcp-app";
 
 // @browser-shared-start
-export const SANMU_VERSION = "1.12.2";
+export const SANMU_VERSION = "1.13.0";
 
 export const STAGE_LABELS = {
   discovered: "待初筛",

@@ -158,7 +158,7 @@ const CORE_TOOLS = [
   {
     name: "manage_runs",
     description:
-      "管理与操作历史检索批次：支持按标题、DOI、作者、标签或批注跨全部本地批次查找（search），切换查看指定批次（load）、删除指定历史记录（delete）、一键清空全部历史记录（clear_all）、多批次合并去重（merge）以及前后批次增量对比（diff）。",
+      "管理与操作历史检索批次：支持按标题、DOI、作者、标签或批注跨全部本地批次查找（search），切换查看指定批次（load）、删除指定历史记录（delete）、一键清空全部历史记录（clear_all）、多批次合并去重（merge）、前后批次增量对比（diff）、查看存储占用（storage_info）和清理旧批次（prune）。",
     visibility: ["model", "app"],
     inputSchema: {
       $schema: "http://json-schema.org/draft-07/schema#",

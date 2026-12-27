@@ -1,189 +1,102 @@
-<div align="center">
-
-# sanmu-skills
-
-**三木的科研 Agent Skills 合集**
-
-文档转换 · 文献精读 · 文献检索：把实际科研中沉淀的工作方法，整理成可安装、可复用的技能。
+# 三木科研工作台 · sanmu-skills
 
 [![Release](https://img.shields.io/github/v/release/luffysolution-svg/sanmu-skills?label=release)](https://github.com/luffysolution-svg/sanmu-skills/releases/latest)
-[![自动化测试](https://github.com/luffysolution-svg/sanmu-skills/actions/workflows/tests.yml/badge.svg)](https://github.com/luffysolution-svg/sanmu-skills/actions/workflows/tests.yml)
-[![Agent Skills](https://img.shields.io/badge/Agent%20Skills-standard-orange.svg)](https://agentskills.io)
-[![MIT 许可证](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[English](https://github.com/luffysolution-svg/sanmu-skills/blob/main/README.en.md) · [安装](#安装) · [操作演示](#操作演示) · [使用指南](https://github.com/luffysolution-svg/sanmu-skills/blob/main/docs/guide.md) · [更新记录](https://github.com/luffysolution-svg/sanmu-skills/blob/main/CHANGELOG.md) · [QQ 交流群](#交流与反馈)
 
-**简体中文** · [English](README.en.md)
+用一个工作台查论文、追引文、整理 PDF 和补充材料（SI），再让助手把结论写成能回到原文核对的笔记。已有 PDF 或 Markdown 时，可以直接从转换或精读开始。
 
-[技能一览](#技能一览) · [效果图览](#效果图览) · [安装](#安装) · [使用](#使用) · [参与贡献](#参与贡献)
+**DeepSeek Harness 快速开始**　桌面端打开「插件 → 添加插件」，输入 `sanmu-skills` 并启用。在对话标题栏或右侧栏打开「三木文献检索」。第一次可以试试这句。
 
-</div>
+> 找近三年有关光催化产氢的论文，先用免密钥来源。挑出三篇值得读的，列出 DOI、入选理由和可获取的全文。先不要下载或写入 Zotero。
 
-## 技能一览
+## 操作演示
 
-| 技能 | 一句话 | 适合的请求 |
+从主题检索进入一篇论文，展开参考文献，再回到检索路径，切换到关系网络和时间轴。演示使用真实工作台和离线模拟题录，论文数据仅供演示。[单独打开动图](https://raw.githubusercontent.com/luffysolution-svg/sanmu-skills/main/docs/showcases/workbench/tour.gif)
+
+<details>
+<summary>播放操作演示，查看导航切换和图谱动效 · GIF · 3 MB</summary>
+
+![播放操作演示，查看导航切换和图谱动效](https://raw.githubusercontent.com/luffysolution-svg/sanmu-skills/main/docs/showcases/workbench/tour.gif)
+
+</details>
+
+<details>
+<summary>展开 7 张截图，逐步查看检索、阅读和图谱</summary>
+
+| 1. 选择文献源和年份 | 2. 筛选检索结果 |
+| --- | --- |
+| ![选择文献源和年份](https://raw.githubusercontent.com/luffysolution-svg/sanmu-skills/main/docs/showcases/workbench/search.png) | ![筛选检索结果](https://raw.githubusercontent.com/luffysolution-svg/sanmu-skills/main/docs/showcases/workbench/results.png) |
+
+| 3. 点标题读摘要 | 4. 沿检索路径返回上一步 |
+| --- | --- |
+| ![点标题读摘要](https://raw.githubusercontent.com/luffysolution-svg/sanmu-skills/main/docs/showcases/workbench/read.png) | ![沿检索路径返回上一步](https://raw.githubusercontent.com/luffysolution-svg/sanmu-skills/main/docs/showcases/workbench/path.png) |
+
+| 5. 查看引文关系 | 6. 按时间追踪后续研究 |
+| --- | --- |
+| ![查看引文关系](https://raw.githubusercontent.com/luffysolution-svg/sanmu-skills/main/docs/showcases/workbench/network.png) | ![按时间追踪后续研究](https://raw.githubusercontent.com/luffysolution-svg/sanmu-skills/main/docs/showcases/workbench/timeline.png) |
+
+宽屏深色模式下的阅读队列与正文
+
+![宽屏深色模式下的阅读队列与正文](https://raw.githubusercontent.com/luffysolution-svg/sanmu-skills/main/docs/showcases/workbench/desktop.png)
+
+</details>
+
+## 三个技能怎么选
+
+| 手头有什么 | 可以直接对助手说 | 使用说明 |
 | --- | --- | --- |
-| [**sanmu-doc2md**](skills/sanmu-doc2md/README.md) | 把论文、教材、课件转成保留公式、高清图表和页码来源的 Markdown 知识库 | “把这本扫描教材按章转成 Markdown”“论文转 Obsidian 笔记，公式别乱” |
-| [**sanmu-paper-reader**](skills/sanmu-paper-reader/README.md) | 精读论文和 SI，每个结论都能追回原文位置和实验条件 | “精读这篇，解释 Fig. 4”“比较这三篇的产氢性能能不能直接比” |
-| [**sanmu-paper-search**](skills/sanmu-paper-search/README.md) | 从课题、论文或作者出发找文献，如实记录查了哪里、漏了什么 | “帮我找 FLP 光热产氢的论文”“这篇被撤稿了吗”“下载它的 SI 原图” |
-
-三个技能可以单独用，也可以串起来：**检索** → 拿到 PDF / SI → **转换** → **精读**。任何一个没装，其余两个照常工作。
-
-### sanmu-doc2md
-
-- **按文档类型选路**：教材按章拆分，课件按讲次整理，论文独立成篇并与 SI 双向链接。
-- **公式和图表不走样**：全量 KaTeX 预检，图表优先取源文件原图，多面板碎图可回源重裁。
-- **错了能追回去**：保留原页页码，所有修正都写进带原值守卫的 repairs 文件，原始 OCR 不动。
-- **接上 Zotero**：同步元数据、阅读笔记和 PDF 批注，写入经官方 MCP 执行并回读确认。
-
-### sanmu-paper-reader
-
-- **五种场景**：单篇精读、跨文献比较、跨学科迁移、跨主题组织、知识库问答。
-- **证据可追溯**：每个论断记录原文位置、单位和工况，作者结论、你的解读、待验证假设分开写。
-- **材料化学检查项**：合成表征、催化电化学、DFT、光谱机理、性能比较，按论文实际内容挑选。
-- **按需增强**：图文对照、Mermaid 机理图、复现准备 SOP 草案、Benchmark 表、SI 定向检索。
-
-### sanmu-paper-search
-
-- **多源检索**：OpenAlex、Semantic Scholar、Crossref，可选 SciVerse（结构化文献、全文语义 RAG 与引文关系）、AI4Scholar（S2、Google Scholar、专利、PubMed）、Serper 和 Exa 语义补搜。
-- **期刊分区与科研辅助**：easyScholar 分区、IF、CCF 与预警标注；SciVerse Paper Schema 结构化论文剖析与复现材料包；AI4Scholar 科研绘图、矢量化和自动引文。
-- **引文扩展与作者消歧**：参考文献、施引文献、相似论文分开记录；同名作者用稳定 ID 与课题方向锚定。
-- **全文、原文切片与 SI**：Europe PMC 免 Key 获取 JATS 全文和补充材料原图包并核验撤稿与勘误；SciVerse 按 Unicode 码点偏移读取原文 Markdown 并提取正文高清原图。
-- **如实报告**：成功、零结果、截断、失败分开记录，不把“没查到”说成“不存在”。
-
-## 效果图览
-
-宽窗口并排显示阅读队列与正文。窄侧栏点标题阅读，返回后继续浏览原位置。以下使用合成题录。[检索路径](https://github.com/luffysolution-svg/sanmu-skills/raw/main/docs/development/workbench/reader/path-685.png) · [设置](https://github.com/luffysolution-svg/sanmu-skills/raw/main/docs/development/workbench/reader/settings-390.png) · [更多截图与测试条件](https://github.com/luffysolution-svg/sanmu-skills/tree/main/docs/development/workbench)
-
-![论文阅读器与阅读队列](https://github.com/luffysolution-svg/sanmu-skills/raw/main/docs/development/workbench/reader/read-1440.png)
+| 课题、作者或 DOI | “从这篇论文出发，分开列出参考文献、后续引用和相似工作，检查有没有撤稿或勘误。” | [文献检索 · sanmu-paper-search](https://github.com/luffysolution-svg/sanmu-skills/blob/main/skills/sanmu-paper-search/README.md) |
+| PDF、扫描教材或课件 | “把这篇论文和 SI 转为 Markdown，保留页码、图表和公式。先看能否在本机完成。” | [文档转换 · sanmu-doc2md](https://github.com/luffysolution-svg/sanmu-skills/blob/main/skills/sanmu-doc2md/README.md) |
+| 论文、笔记或一组实验结果 | “解释图 4，把作者的观察和推断分开。比较三篇论文的条件，标出不能直接比较的指标。” | [文献精读 · sanmu-paper-reader](https://github.com/luffysolution-svg/sanmu-skills/blob/main/skills/sanmu-paper-reader/README.md) |
 
 ## 安装
 
-完整插件包含 **3 个技能、统一 CLI 和 24 个 MCP 工具**。ZCode 和 DeepSeek Harness 内嵌同一工作台，其他终端宿主可打开浏览器工作台。需要 **Node.js ≥22.20、Python ≥3.10**，从 GitHub 安装还需 Git。下载见 [最新 Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest)。
+想用工作台、Zotero 联动和 **24 个 MCP 工具**，选完整插件。只需要助手按某种方法工作，可以单装技能。同一宿主选一种方式，避免重复加载。
 
-### 安装渠道一览
+### 完整插件
 
-| 渠道 | 安装方式 | 包含 |
+独立运行需要 Node.js ≥ 22.20 和 Python ≥ 3.10，从 Git 安装另需 Git。首次解析会在私有数据目录准备依赖。云端 OCR 会上传文档并可能产生费用，敏感文件可先用本地提取。
+
+| 客户端 | 安装方式 | 打开工作台 |
 | --- | --- | --- |
-| **Claude Code** | 一步安装，见下文 | 3 技能 + CLI + MCP + 浏览器工作台 |
-| **Codex** | 添加仓库市场后安装，可复制为一行 | 3 技能 + CLI + MCP + 浏览器工作台 |
-| **Pi ≥1.4** | `pi install git:github.com/luffysolution-svg/sanmu-skills` | 3 技能 + CLI + 原生 MCP + 浏览器工作台 |
-| **DeepSeek Harness** | 桌面端【插件 → 添加插件】输入包名 `sanmu-skills`（国内选中国大陆镜像源）；亦支持 GitHub / TGZ | 3 技能 + CLI + MCP + 完整工作台 |
-| **ZCode** | 桌面端插件市场 UI 或 Release 插件 ZIP | 3 技能 + MCP + 常驻侧栏工作台 |
-| **npm / npx skills**（通用） | 全局 `npm i -g skills` 后执行 `skills add` 或免安装直接 `npx skills add luffysolution-svg/sanmu-skills` | 技能说明与各技能脚本，可单选；不含完整宿主 MCP 安装 |
-| **腾讯 SkillHub** | [doc2md](https://skillhub.cn/skills/sanmu-doc2md) · [reader](https://skillhub.cn/skills/sanmu-paper-reader) · [search](https://skillhub.cn/skills/sanmu-paper-search) | 单个技能 |
-| **WorkBuddy** | 客户端【专家·技能·连接器 → 技能】中搜索“三木” | 单个技能 |
-| **skills.sh / SkillsMP** | [合集页面](https://skills.sh/luffysolution-svg/sanmu-skills)，使用 npx 命令安装 | 技能说明与各技能脚本 |
-| **GitHub Release** | 合集 ZIP、ZCode ZIP、各平台技能 ZIP 与完整 `.tgz` | 详见[渠道发布说明](https://github.com/luffysolution-svg/sanmu-skills/blob/main/distribution/README.md#构建产物) |
+| DeepSeek Harness | 在「添加插件」填 `sanmu-skills`，国内可选中国大陆镜像源。若发现页搜不到，可直接粘贴[固定 TGZ 地址](https://github.com/luffysolution-svg/sanmu-skills/releases/latest/download/sanmu-skills.tgz) | 对话标题栏或右侧栏 |
+| ZCode | 在插件市场添加 `luffysolution-svg/sanmu-skills`，或从 [Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest) 下载 `sanmu-paper-search-zcode-plugin-<版本>.zip`，解压后加载本地插件 | 「三木文献检索」侧栏 |
+| Claude Code | `claude plugin install sanmu-skills --marketplace luffysolution-svg/sanmu-skills` | 让助手调用 `open_panel`，打开返回的本机链接 |
+| Codex | 先添加仓库市场，再安装插件，命令见下方 | 重开会话后调用 `open_panel` |
+| Pi ≥ 1.4 | `pi install npm:sanmu-skills` | 调用 `open_panel` |
+| 浏览器 / 命令行 | `npx --yes sanmu-skills panel` | 浏览器打开本机工作台 |
 
-同一宿主选择一种安装方式即可，同时用插件和 npx 安装会重复加载技能。仓库自建 marketplace 不代表 Anthropic、OpenAI 或 ZCode 官方收录；Pi 包目录、npm 与 DSH 的包生态也不代表已通过官方商店审核。
-
-### 让助手安装
-
-> 请按当前宿主在下方选择一种安装方式。先检查已有安装和本地修改，保留配置与资料。完整插件安装后运行 `node "<安装根>/scripts/sanmu.mjs" doctor` 并报告可用工具、工作台入口和缺失依赖。凭证只检查是否配置，避免输出原值。
-
-### Claude Code
-
-一步安装：
-
-```bash
-claude plugin install sanmu-skills --marketplace luffysolution-svg/sanmu-skills
-```
-
-也保留先添加市场再安装的方式：
-
-```bash
-claude plugin marketplace add luffysolution-svg/sanmu-skills
-claude plugin install sanmu-skills@sanmu-skills
-```
-
-会话内也可使用 `/plugin install sanmu-skills --marketplace luffysolution-svg/sanmu-skills`。
-
-### Codex
-
-两步可复制为一行：
-
-```bash
-codex plugin marketplace add luffysolution-svg/sanmu-skills && codex plugin add sanmu-skills@sanmu-skills
-```
-
-需要支持 `plugin marketplace` 的新版 Codex CLI。安装后重开会话，可在 `/plugins` 中管理。
-
-### Pi
-
-```bash
-pi install git:github.com/luffysolution-svg/sanmu-skills
-```
-
-需要 **Pi ≥1.4**，通过宿主原生 `registerMcpServer` 接入完整 MCP，无需第三方桥接扩展。
-
-### DeepSeek Harness（DSH）
-
-已验证 **DSH 0.2.1-rc.3、0.2.2-rc.5、0.3.0-rc.5 与 0.4.0-rc.1** 等运行时，兼容范围见 [package.json](package.json) 的 `engines.dsh`（覆盖 `0.4.x`）。支持会话输入框草稿追加（保留已有内容且不自动发送）、离线 Markdown / 公式 / 表格 / 原图预览与一键打开文件位置。独立 Node.js 环境需 **≥22.20**，文档解析另需 Python ≥3.10。
-
-#### 桌面端安装
-
-保持旧的 `dsh-plugin-sanmu-sidebar` 禁用。在 DSH 桌面端打开 **插件（Plugins）→ 添加插件（Add Plugin）**，推荐直接输入 npm 包名：
-
-```text
-sanmu-skills
-```
-
-国内用户在下拉「安装源」中选择 **中国大陆镜像源（`registry.npmmirror.com`）** 即可高速安装。若刚发版未满 24 小时遇到 pnpm 新版本保护提示，可在确认框中放行，或显式填入版本号（如 `sanmu-skills@1.12.2`）。
-
-备选方式：也可输入 GitHub 标识或 [Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest) 中的完整 TGZ 下载地址：
-
-```text
-github:luffysolution-svg/sanmu-skills
-https://github.com/luffysolution-svg/sanmu-skills/releases/latest/download/sanmu-skills.tgz
-```
-
-安装确认后启用 `sanmu-skills`，即可直接在对话头部或右侧栏打开完整工作台。桌面端保留的 `desktop` profile 通过这个界面管理，普通 `dsh` CLI 不管理该 profile。已有的其他 profile 可使用：
-
-```bash
-# 从 npm / 中国大陆镜像源安装（推荐）
-dsh plugin --profile <已有的非desktop-profile名> add sanmu-skills
-# 备选：指定 GitHub 标识
-dsh plugin --profile <已有的非desktop-profile名> add github:luffysolution-svg/sanmu-skills
-```
-
-### ZCode
-
-在 **ZCode 桌面端插件市场 UI** 添加 `luffysolution-svg/sanmu-skills` 仓库并安装插件；也可从 [GitHub Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest) 下载 `sanmu-paper-search-zcode-plugin-<版本>.zip`，解压后通过 UI 的本地插件市场入口加载。此单独 ZIP 也包含全部 3 个技能、完整 MCP、关系图谱、Zotero 联动和文档解析工作台。普通桌面用户无需全局 `zcode` 命令，加载时选择自己实际解压的位置。
-
-### 只安装技能 / 手动安装
-
-按需选择技能，或从 `skills/` 复制单个完整目录到助手的技能目录。第三方依赖按各技能说明准备。
+**Codex** 需要支持 `plugin marketplace` 的 CLI。
 
 ```sh
-npx skills add luffysolution-svg/sanmu-skills --skill sanmu-doc2md sanmu-paper-reader sanmu-paper-search
+codex plugin marketplace add luffysolution-svg/sanmu-skills
+codex plugin add sanmu-skills@sanmu-skills
 ```
 
-### 完整包的运行环境与配置
+DeepSeek Harness 桌面端直接管理 `desktop` 配置，旧的 `dsh-plugin-sanmu-sidebar` 请保持禁用。刚发版时若安装器暂未选到新版，可按 [Release](https://github.com/luffysolution-svg/sanmu-skills/releases/latest) 标签指定 `sanmu-skills@版本号`，去掉版本前的 `v`。更多方式见[安装、升级与排错](https://github.com/luffysolution-svg/sanmu-skills/blob/main/docs/guide.md)。
 
-完整包首次文档解析会自动把 Python 第三方依赖装入**数据目录中的私有 venv**，把 KaTeX 准备到 `<数据目录>/doc2md-node/`，不写插件安装缓存或系统环境。可提前运行 `setup`；`doctor` 只读取状态，不安装依赖。
+### 只安装技能
 
-```bash
-node "<安装根>/scripts/sanmu.mjs" doctor
-node "<安装根>/scripts/sanmu.mjs" setup
+以下示例只装检索。将最后一项换成表中的技能名即可安装另外两项。单装不包含插件工作台和 MCP 服务，脚本依赖见各自的使用说明。
+
+```sh
+npx skills add luffysolution-svg/sanmu-skills --skill sanmu-paper-search
 ```
 
-`SANMU_DATA_DIR` 可显式指定数据目录，`SANMU_PYTHON` 可指定 Python 解释器；`SANMU_NO_AUTO_SETUP=1` 关闭首次使用时的自动依赖准备。若默认 PyPI / npm 官方源连接失败或超时，`setup` 会自动回退至国内 HTTPS 镜像（PyPI 清华/阿里源与 `registry.npmmirror.com`）；也可通过 `SANMU_PIP_INDEX_URL`、`SANMU_NPM_REGISTRY` 指定内网/自定义镜像，或设 `SANMU_DISABLE_MIRROR_FALLBACK=1` 关闭自动回退。API Key 仍需自行填入工作台「设置」或宿主 userenv：免费检索可不填 Key 起步，付费来源需相应账户与额度，MinerU 云端 OCR 需 `MINERU_API_TOKEN`；`local_fast` 可做本地原生提取。Zotero 写入需本机运行 **Zotero 8+** 并允许写授权；可移植 `zotero_library` 工具支持添加笔记和更新条目并回读确认，不直接写数据库。
+也可从 [skills.sh](https://skills.sh/luffysolution-svg/sanmu-skills) 或腾讯 SkillHub（[检索](https://skillhub.cn/skills/sanmu-paper-search) · [转换](https://skillhub.cn/skills/sanmu-doc2md) · [精读](https://skillhub.cn/skills/sanmu-paper-reader)）获取。第三方目录可能晚于 GitHub 更新，安装前请核对版本。
 
-## 使用
+## 交流与反馈
 
-装好后直接用自然语言描述任务，助手会自动选用对应技能：
+**三木文献检索交流群 · QQ 群号 `1139471080`**　可直接搜群号加入。
 
-> 把这份扫描教材整理成 Markdown 知识库，按章节组织，保留公式和高清图表，并完成全量校验。
+<details>
+<summary>用 QQ 扫码加入三木文献检索交流群</summary>
 
-> 精读这篇光催化论文，解释 Fig. 4 和 Fig. 5，区分实验观察和机理推断。
+<img src="https://raw.githubusercontent.com/luffysolution-svg/sanmu-skills/main/docs/showcases/qq-group.jpg" width="280" alt="用 QQ 扫码加入三木文献检索交流群 · 1139471080">
 
-> 围绕 MatterGen 这篇论文分别找参考文献、施引文献和相似研究，看看哪些已经在我的 Zotero 里。
+</details>
 
-各技能的运行环境、命令和能力边界见各自的使用指南。
+遇到问题可提交 [GitHub Issue](https://github.com/luffysolution-svg/sanmu-skills/issues)，附客户端和插件版本、复现步骤及脱敏报错。请勿公开密钥、私人批注或未发表的材料。
 
-## 参与贡献
-
-请先读[开发与测试指引](https://github.com/luffysolution-svg/sanmu-skills/blob/main/AGENTS.md)。界面改动遵循[工作台设计规范](https://github.com/luffysolution-svg/sanmu-skills/blob/main/DESIGN.md)，打包见[渠道发布说明](https://github.com/luffysolution-svg/sanmu-skills/blob/main/distribution/README.md)。
-
-## 许可证
-
-[MIT](LICENSE)
+[MIT 许可证](LICENSE) · [开发与贡献](https://github.com/luffysolution-svg/sanmu-skills/blob/main/docs/development/README.md)

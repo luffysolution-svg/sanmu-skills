@@ -1,11 +1,13 @@
 # Zotero 同步规范与操作指南
 
-本技能把 Zotero 当作**本地只读数据源**，写入只通过 Zotero 官方 MCP 工具执行，并回读确认。
+`scripts/zotero_sync.py` 通过本地 API 读取 Zotero，生成同步计划。写入由助手在授权范围内调用宿主提供的 MCP 工具执行，随后回读确认。
+
+完整插件可用 `zotero_library`。按计划将 `update_item` 或 `add_note` 传给 `action`，保留 `library` 与条目身份。更新前重新读取版本，和计划一致才传给 `expectedVersion`。新增笔记保留 `parentKey`、`markdown`、`marker`，将 `expected_html` 传入 `html`。其他工具的参数以当前宿主声明为准。
 
 ## 1. 安全模型
 
 1. **HTTP 只读**：`zotero_sync.py` 只调用 `127.0.0.1:23119` 的 GET 接口，不发送 PATCH/POST；`--apply` 表示"允许修改本地 Markdown 与生成操作计划"，不是"允许 HTTP 写库"。
-2. **写入经 MCP**：元数据、笔记由 `update_item` / `add_note` 执行；批注由 `save_highlights` 等工具执行。计划中每条操作都有库身份、版本、前置值和依赖关系；前置条件不匹配就停止。
+2. **写入经 MCP**：元数据、笔记由 `update_item` / `add_note` 执行；用 `--pull-annotations` 读取 PDF 批注和高亮，写入批注需宿主另行提供相应接口。计划中每条操作都有库身份、版本、前置值和依赖关系；前置条件不匹配就停止。
 3. **回读才算完成**：CLI 退出码 2 表示有待执行的 MCP 操作；执行后重跑同一命令，退出码 0 且字段状态为 `verified_remote_write` 才算同步完成。
 4. **三方基线**：每个文档旁保存 `.文档名.zotero-sync.json`，记录 base、pending 与文档哈希。首次同步要显式传 `--initial-direction local|remote`，因为此时还没有基线，工具无法判断哪边更新（未指定时报 `initial_direction_required`）；此后本地与远端各自修改同一字段会进入 `conflict`，不会静默覆盖。空值不会清空远端字段。
 5. **Windows 换行**：受管区域按规范化换行后的内容哈希比较，CRLF/LF 变化不会被误判为人工改区域。

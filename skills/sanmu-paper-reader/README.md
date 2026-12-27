@@ -54,6 +54,8 @@
 
 ## 安装
 
+**已装[完整插件](https://github.com/luffysolution-svg/sanmu-skills)的用户可以跳过单独安装。** 打开论文后发起精读，将主文、SI 和要核对的图号交给助手。精读摘要与个人批注分开保存。
+
 ### 让AI助手安装（推荐）
 
 复制以下指令：
@@ -155,7 +157,7 @@ python scripts/topic_tools.py read ./work/topics --root ./sources --id "<返回�
 
 Zotero只作为可选来源，不直接操作数据库，不遍历存储目录。读取与本地实测不修改文献库；写笔记或批注依用户授权执行并回读。
 
-开发者可从源码仓库根目录运行 `python -m unittest discover -s tests/sanmu-paper-reader -v`（图像回归需 PyMuPDF 与 Pillow）。测试位于根目录，不随技能安装要求执行。SOP 是基于已读原文的复现准备草案：未知用量、升温程序、校准等需标缺项与出处，经实验人员审阅后再制定执行规程。
+SOP 是基于已读原文的复现准备草案：未知用量、升温程序、校准等需标缺项与出处，经实验人员审阅后再制定执行规程。
 
 ## 验证与限制
 

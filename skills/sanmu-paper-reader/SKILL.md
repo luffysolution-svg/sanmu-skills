@@ -1,6 +1,8 @@
 ---
 name: sanmu-paper-reader
 description: 精读学术论文、补充材料（SI）和已解析的 Markdown 稿，产出带出处、单位和实验条件、能回查原文的研究笔记。适用于单篇精读和组会准备、多篇文献的结果与机理比较、跨学科方法迁移、围绕课题组织主题，以及基于个人文献库的问答；可按需生成图文对照、Mermaid 机理图、复现准备清单和性能 Benchmark 表。只要用户让你读论文、解释图表、比较文献、提炼实验参数，或者问“这篇文章到底证明了什么”，就使用本技能。材料、化学、催化、光谱、DFT 方向有专门的检查项。Evidence-grounded paper reading and comparison.
+metadata:
+  version: "1.13.0"
 ---
 
 # 文献精读
@@ -92,6 +94,12 @@ Zotero 操作走宿主提供的工具或验证过的只读导出接口，不遍�
 ## 工具
 
 完整插件安装时，三个技能和辅助脚本全部随包提供。包根目录的 `node scripts/sanmu.mjs reader <evidence|topic|si-probe|extract-si|crop|benchmark> ...` 对应下方六个脚本，自动使用私有 Python 环境并在图像操作首次使用时准备依赖；先确认本技能目录上两级存在 `scripts/sanmu.mjs`。按当前宿主提供的工具名使用文献检索、文件和 Zotero 能力。收到工作台精读交接时，先核对论文标识、主文与 SI 的实际路径和可读性。切换工作区后重新确认相对路径。只有题录或摘要时明确阅读范围，避免声称已核对全文。
+
+工作台交接按当前宿主提供的 MCP 工具处理，独立安装可直接读用户给出的文件。
+
+1. 在原工作区按 `runId` 和 `paperKey` 核对题名、DOI 与附件。若只有解析任务号，先用 `manage_doc2md` 的 `status` 确认产物。`excerpt` 只用于定位，不能据此声称已精读全文。
+2. 读长文本时用 `read_run_file` 的 `relativePath`，把返回的 `nextOffset` 作为下一次 `offset`。图表、公式和实验条件回到原页核对。分别列出主文与 SI 的已读范围。
+3. 工作台请求回填时，在笔记成功生成且论文键已确认后，用 `manage_basket` 的 `action=update_evidence`、`paperKey`、`readingNote` 保存不超过 4000 字的摘要。保留个人批注 `user_note`，不要用空摘要清除已有记录。写回失败时保留本地笔记并说明情况。
 
 核心阅读由你自己完成，不需要额外的科研技能、向量库或云端账号。单独安装技能时，辅助脚本只依赖 Python 3.10+ 标准库，图像相关功能另需 PyMuPDF 和 Pillow（`pip install -r requirements.txt`）。不必提前装：等到真用到 SI 检索、附图提取或子图裁切，脚本报缺少 `fitz` 或 `PIL` 时，再告诉用户缺什么、用来做什么，征得同意后装进虚拟环境。从本技能目录运行：
 

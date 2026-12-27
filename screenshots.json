@@ -1,8 +1,9 @@
 [
-  "docs/development/workbench/reader/read-1440.png",
-  "docs/development/workbench/results-1440.png",
-  "docs/development/workbench/search-dark-1440.png",
-  "docs/development/workbench/reader/path-685.png",
-  "docs/development/workbench/reader/graph-timeline-685.png",
-  "docs/development/workbench/reader/settings-390.png"
+  "docs/showcases/workbench/search.png",
+  "docs/showcases/workbench/results.png",
+  "docs/showcases/workbench/read.png",
+  "docs/showcases/workbench/path.png",
+  "docs/showcases/workbench/network.png",
+  "docs/showcases/workbench/timeline.png",
+  "docs/showcases/workbench/desktop.png"
 ]

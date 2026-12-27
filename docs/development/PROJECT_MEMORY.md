@@ -2,6 +2,8 @@
 
 本文记录宿主契约与发版流程。模块所有权见[架构地图](ARCHITECTURE.md)，重构决策和未决事项见[治理记录](GOVERNANCE.md)，设计与验收见[工作台规范](../../DESIGN.md)。
 
+当前维护版的本地与线上状态见[分发核验](CHANNELS.md)，面向用户的版本要点见[更新记录](../../CHANGELOG.md)。从 1.13.0 起，渠道构建产生 7 份归档和 1 份校验清单。历史发版回执保留当时数量。
+
 ## 一、项目范围
 
 三项独立技能负责文献检索、文档转换与证据精读。完整插件另提供统一 CLI、24 个 MCP 工具和离线工作台。工作台可用 `?` 查看快捷键。跨批次检索、预览边界、诊断及手动探活见[维护说明](WORKBENCH_OPERATIONS.md)。宿主按实际注册名称发现工具，DSH 的 `mcp__sanmu-paper-search__` 是其原生前缀。
@@ -47,14 +49,14 @@
 ### 单源原则（Single Source of Truth）
 1. **技能业务逻辑仅存在于 `skills/`**：严禁在宿主外壳或发布目录下维护分叉的 Python 代码。
 2. **工作台与 MCP 模块化单源、单文件分发**：业务逻辑模块维护在 `src/shared/`、`src/mcp/` 与 `src/panel/`；修改 `src/` 后运行 `python distribution/build.py sync-bundles` 确定性装配单文件 `scripts/mcp-server.mjs`、`assets/panel.html` 及 ZCode 已跟踪外壳镜像并提交。构建与 CI 只校验并分发，拒绝同版本内容漂移，且严禁将 `src/` 打入发布归档。
-3. **平台专用元数据在构建时注入**：源码 `SKILL.md` 保持标准 Agent Skills 规范；SkillHub 的 `slug`、WorkBuddy 的 `workbuddyName`（`-paid` 后缀）与展示名由 `distribution/build.py` 按 `manifest.json` 自动处理。
+3. **平台专用元数据在构建时注入**：源码 `SKILL.md` 保持标准 Agent Skills 规范，`metadata.version` 随版本同步。SkillHub 的 `slug`、顶层版本与展示名由 `distribution/build.py` 按 `manifest.json` 自动处理。
 
 ---
 
 ## 三、各宿主技术架构与挂载机制
 
 ### 1. DeepSeek Harness (DSH) 桌面端
-- **运行环境**：DSH 兼容范围以根 `package.json` 的 `engines.dsh` 为准，0.2 和 0.3 RC 的能力差异、验证版本及限制见 [DSH 适配记录](DSH.md)，Node.js `>=22.20.0`。
+- **运行环境**：DSH 兼容范围以根 `package.json` 的 `engines.dsh` 为准，0.2 至 0.4 RC 的能力差异、验证版本及限制见 [DSH 适配记录](DSH.md)，Node.js `>=22.20.0`。
   - 0.3.0-rc.5 桌面包内置 Electron 44.11.5 和 Node 24.22.3，已在隔离 Node 模式验证。
   - 关键适配：`resolveNodeInvocation` 必须将 Electron 进程环境变量设为 `ELECTRON_RUN_AS_NODE=1`，且包管理器的 `pnpm` 参数不能当成 Node 参数传给运行时。
 - **宿主与客户端配对**：
@@ -67,9 +69,10 @@
   - 原生容器使用 `iframe srcDoc` 加载该完整文档，完全保留 ZCode 相同的 DOM 结构、CSS 样式、力导向物理引擎、时间轴与全部交互。
 - **受控消息桥接（Message Bridge）**：
   - `tools/call` 经 RPC 进入宿主策略流水线。新注册表按 Agent 发现并绑定定义，批量接口读取首个结果，旧版单次接口按能力在调用前选择，禁止失败后切换签名重放。工具绑定工作区，操作不写聊天日志。
-  - `ui/insert-draft`（DSH 0.4+）：通过 `SessionInputResolver.requestDraftInitialization(..., { whenDraftExists: 'append' })` 将分析/对比/精读草稿追加写入会话输入框并聚焦，完整保护用户已有草稿、绝不自动发送；旧版或繁忙时优雅降级剪贴板。`ui/message` 保留兼容。
+  - `ui/insert-draft`（支持草稿接口的 DSH 0.4.x）：通过 `SessionInputResolver.requestDraftInitialization(..., { whenDraftExists: 'append' })` 将分析/对比/精读草稿追加写入会话输入框并聚焦，完整保护用户已有草稿、绝不自动发送；旧版或繁忙时优雅降级剪贴板。`ui/message` 保留兼容。
   - **受控文件导出与异步交互**：系统文件/目录选择器（`pick_system_path`）全平台异步非阻塞执行，支持本地 PDF 手动导入、批量多选解析与中途停止任务、RIS/BibTeX/CSV/Markdown/SVG 导出、脱敏备份恢复、单通道 API 连通测试与旧历史存储清理。
   - **上下文消费防串染原则**：会话交接（sendToChat）在 dispatch 时立即消费当前 `modelContext` snapshot 并清空，失败不恢复全局缓存，防止前一篇论文的元数据残留至下一条无关消息。
+  - **详情页**：`locale/{zh,en}.json` 的 `meta.detail` 指向包根 `README.md` 和 `README.en.md`。写入正文字符串会导致 0.3.0-rc.5 和 0.4.0-rc.1 的读取器拒绝详情。用含 `@deepseek-ai/dsh-plugin-detail` 的官方运行时复测，见 [DSH](DSH.md)。
   - **主题与字体同步**：从宿主 `document.body` 的计算样式获取主题及正文字体、代码字体，兼容新旧变量名，在动画帧后同步到 iframe。详见 [DSH 适配记录](DSH.md)。
 - **避坑红线**：
   - 曾安装的单文件旧插件 `dsh-plugin-sanmu-sidebar`（硬编码 55497 端口）必须在 profile 中保持禁用，严禁重复启用。
@@ -91,9 +94,8 @@
 - `package.json` 声明 `"pi": { "skills": ["./skills"], "extensions": ["./extensions/pi.ts"] }`。
 - `extensions/pi.ts` 调用官方 `registerMcpServer` 挂载 24 工具，支持 `pi install`。
 
-### 5. 腾讯 SkillHub & WorkBuddy
+### 5. 腾讯 SkillHub
 - **SkillHub**：三个独立单技能包（`sanmu-doc2md`、`sanmu-paper-reader`、`sanmu-paper-search`），版本与合集一致。必须排除 `LICENSE`（平台拒绝无扩展名文件），解压累计 ≤50 MiB，单包 ≤200 文件、≤10 MB。
-- **WorkBuddy**：三个月付付费技能包（`sanmu-*-paid`），必须为合法标识符（不能含空格），frontmatter 注入中英文展示名，统一 3 元/月。
 
 ---
 
@@ -102,7 +104,7 @@
 发布新版本是一项严肃的工程操作，必须严格遵循以下步骤与约束，**不得跳步**：
 
 ### 1. 发布前准备与版本号对齐
-发布版本由 `distribution/manifest.json` 的 `version` 决定。调整后运行 `python distribution/build.py sync-versions`，检查 WorkBuddy、宿主清单、带版本的市场条目、运行文件及镜像差异。该命令保留文件换行，不改 DeepSeek 固定提交索引。仅改共享源时使用 `sync-shell`。两条命令后均需校验并将生成文件纳入提交。文档中描述历史版本的段落单独核对。
+发布版本由 `distribution/manifest.json` 的 `version` 决定。调整后运行 `python distribution/build.py sync-versions`，检查三份 `SKILL.md`、doc2md 辅助包、宿主清单、带版本的市场条目、运行文件及镜像差异。该命令保留文件换行，不改 DeepSeek 固定提交索引。修改 `src/` 时使用 `sync-bundles`，只改外壳镜像的来源文件时使用 `sync-shell`。两条命令后均需校验并将生成文件纳入提交。文档中描述历史版本的段落单独核对。
 
 ### 2. Git 跟踪原则（严防静默漏包）
 `distribution/build.py` 的核心设计机制是**只打包 Git 已跟踪（tracked / staged）的文件**。
@@ -127,6 +129,8 @@ git -c core.whitespace=cr-at-eol diff --cached --check
 
 # 3. 核心分发、模块与跨宿主回归
 python -B -m unittest discover -s distribution/tests -v
+# 已安装 CLI 时在临时目录验证宿主（PowerShell 先设 $env:SANMU_TEST_HOSTS="1"）
+SANMU_TEST_HOSTS=1 python tests/harnesses/test_marketplace_hosts.py
 node --test tests/mcp/*.mjs
 node --test tests/harnesses/*.mjs
 node --test tests/zcode-paper-search/test_mcp_server.mjs tests/zcode-paper-search/test_panel.mjs
@@ -149,7 +153,7 @@ python tests/zcode-paper-search/check_workbench.py
 ```bash
 python distribution/build.py build --flat --out dist/release-<version>-<date>
 ```
-发布目录只包含 8 个 ZIP、2 个内容相同的 TGZ 和按文件名校验的 `SHA256SUMS`。必须保留固定文件名 `sanmu-skills.tgz` 供 dshmarket 跟踪。需要独立渠道目录时在另一新目录省略 `--flat`，见[归档用途](../../distribution/README.md#构建产物)。
+发布目录只包含 5 个 ZIP、2 个内容相同的 TGZ 和按文件名校验的 `SHA256SUMS`。必须保留固定文件名 `sanmu-skills.tgz` 供 dshmarket 跟踪。需要独立渠道目录时在另一新目录省略 `--flat`，见[归档用途](../../distribution/README.md#构建产物)。
 
 验证归档时，`--runtime` 指向已经准备好 Python 和 KaTeX 的隔离数据目录。在临时工作区从两个 ZIP 的 ZCode 清单启动 MCP，读取工作台，运行本地合成 PDF 解析、独立校验与阅读清单检查。
 
@@ -183,7 +187,7 @@ git tag -a v<version> -m "sanmu-skills v<version> release"
 # 先 fetch 并确认 origin/main 是当前 HEAD 的祖先，从通过检查的工作树原子推送
 git push --atomic origin HEAD:refs/heads/main refs/tags/v<version>
 
-# 平铺上传全部 11 项发布资产至 GitHub Release
+# 平铺上传全部 8 项发布资产至 GitHub Release
 gh release create v<version> <平铺资产目录>/* \
   --repo luffysolution-svg/sanmu-skills \
   --verify-tag \
@@ -193,18 +197,18 @@ gh release create v<version> <平铺资产目录>/* \
 
 ### 7. 发布后验证与 DeepSeek Harness 全生态多平台联动清单
 每次发布新版本（尤其涉及 DeepSeek Harness 插件更新）必须按以下清单逐一核对全部渠道，不得只看 GitHub Release 而遗漏国内镜像或社区插件市场：
-1. **重新下载远端资产校验**：使用 `gh release download` 将 GitHub 上的 11 项资产下载到临时目录，逐一比对 SHA-256，确保 CDN 传输无损且与 `SHA256SUMS` 100% 一致，且固定文件名 `sanmu-skills.tgz` 已更新。
+1. **重新下载远端资产校验**：使用 `gh release download` 将 GitHub 上的 8 项资产下载到临时目录，逐一比对 SHA-256，确保 CDN 传输无损且与 `SHA256SUMS` 100% 一致，且固定文件名 `sanmu-skills.tgz` 已更新。
 2. **npm 官方源 Trusted Publishing（OIDC 自动发布与 README 呈现）**：
    - 绑定关系（已在 npmjs.com 验证为 `Status: Valid`）：仓库 `luffysolution-svg/sanmu-skills`、工作流 `.github/workflows/publish-npm.yml`、权限 `Allow npm publish`；账号策略保持 `Require two-factor authentication and disallow bypass 2fa tokens`。
    - 触发与机制：创建 GitHub Release（`release: [published]`）或手动 `workflow_dispatch` 时，工作流以最小权限（`contents: read` + `id-token: write`）、Node 24（npm ≥ 11.5.1，且 `actions/setup-node` **不设置 `registry-url`**，避免生成空的 `_authToken` 干扰 OIDC）自动执行 `build.py check`、`check_npm.py`、`check_architecture.py` 及标签/版本一致性核对。
    - **README 嵌入机制**：直接 `npm publish <file>.tgz` 不会执行 `pkg.prepare()`，导致 npm Packument 缺失 `readme` 字段。工作流先构建经校验的 `sanmu-skills-<version>.tgz`，再将其解压到隔离洁净目录 `dist/npm-stage/package`（核对存在 `README.md` 且零 `src/`/`tests/` 泄漏）并执行 `npm publish dist/npm-stage/package --access public --provenance`，从而同时写入完整 `README.md`、保留 `bin.sanmu` 并生成 **SLSA v1 Sigstore Provenance** 认证。
-   - **异步扫描与核验节奏**：npm Registry 2026 异步安全扫描会先返回 `Your package is being processed`（首次建包还会短暂出现 `0.0.0-stage` 占位），约 3–4 分钟后自动将 `dist-tags.latest` 切换至新版本。发版后须核验 `Publish npm package (OIDC)` 绿灯，并查询 `https://registry.npmjs.org/sanmu-skills` 确认 `dist-tags.latest`、`readmeFilename: "README.md"`、`dist.fileCount`（119）与 `dist.attestations.provenance`；`www.npmjs.com` 前端 Readme 渲染缓存可能略晚于 Registry 刷新。
+   - **异步扫描与核验节奏**：npm Registry 2026 异步安全扫描会先返回 `Your package is being processed`（首次建包还会短暂出现 `0.0.0-stage` 占位），约 3–4 分钟后自动将 `dist-tags.latest` 切换至新版本。发版后须核验 `Publish npm package (OIDC)` 绿灯，并查询 `https://registry.npmjs.org/sanmu-skills` 确认 `dist-tags.latest`、`readmeFilename: "README.md"`、`dist.fileCount`（和本次 `check_npm.py` 的结果比对）与 `dist.attestations.provenance`；`www.npmjs.com` 前端 Readme 渲染缓存可能略晚于 Registry 刷新。
 3. **中国大陆 npm 镜像源（`registry.npmmirror.com`）与首次依赖回退**：
    - DSH 桌面端国内用户默认选「中国大陆镜像源（`registry.npmmirror.com`）」。npm 官方源生效后，必须检查 `https://registry.npmmirror.com/sanmu-skills` 的 `dist-tags.latest` 与对应 `.tgz` 能否正常下载（避免停留在旧版或 `0.0.0-stage`）；若未同步，执行 `curl -X PUT https://registry.npmmirror.com/sanmu-skills/sync` 触发刷新后复查。
    - 注意 DSH 内置 pnpm 11 的 **24 小时新版本冷却期**（`minimumReleaseAge`）：发版未满 24 小时时，`dsh plugin add sanmu-skills` 可能跳过新版，验证或引导用户即时升级时应提示精确版本号 `sanmu-skills@<version>`。
    - 运行时首次装依赖（[scripts/runtime.mjs](../../scripts/runtime.mjs)）须维持国内 HTTPS 镜像自动回退（PyPI 清华/阿里源、`registry.npmmirror.com`）及 `SANMU_PIP_INDEX_URL` / `SANMU_NPM_REGISTRY` 显式覆盖。
 4. **`awesome-dsh-plugin` / `dshmarket.com` / `dsh-plugin-catalog` 核验**：
-   - 版本与下载量由其 `scripts/probe-npm.mjs` 每日定时探测 `package.json` + npm Registry 自动刷新（无需改 YAML 提 PR）；确认 `package.json` 的 `repository` 反链、`engines.dsh`、`dsh` 字段与产物零明文 `http://` 链接均保持合规。
+   - 分开检查社区详情页正文、截图、Discover 索引中的包名与版本。详情页可用时索引仍可能缺项。版本与下载量由其 `scripts/probe-npm.mjs` 每日定时探测 `package.json` + npm Registry 自动刷新（无需改 YAML 提 PR）；确认 `package.json` 的 `repository` 反链、`engines.dsh`、`dsh` 字段与产物零明文 `http://` 链接均保持合规。
    - 详情页截图由其 `scripts/probe-screenshots.mjs` 自动读取仓库根目录 [`screenshots.json`](../../screenshots.json)（1–8 张相对路径，无前导 `/` 与 `..`）；若重命名或增删工作台截图，须同步更新 `screenshots.json` 并验证全部图片返回 HTTP 200。
 5. **`dsh-market.com` 创意工坊（`zhu1090093659/dsh-community-plugins`）版本同步**：
    - 该平台数据源为 `community.json`（已提交收录 [PR #343](https://github.com/zhu1090093659/dsh-community-plugins/pull/343)，`id: "sanmu-skills"`，分类 `knowledge / reading`），其官方 Discover 索引按精确 `<npm>@<version>` 安装，**不会自动抓取 npm 新版本**。
