@@ -26,12 +26,12 @@
       },
       "versions": [
         {
-          "version": "1.12.0",
-          "publishTimestamp": 1798344119,
+          "version": "1.12.1",
+          "publishTimestamp": 1798347301,
           "source": {
             "type": "git",
             "url": "https://github.com/luffysolution-svg/sanmu-skills.git",
-            "commit": "70bfbabad423b4981ed1cd790238f7ccd95fa3f1"
+            "commit": "5c776cf4166404b58bf240b3cb80ee9b78e6310e"
           },
           "engines": {
             "dsh": ">=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <0.5.0-0"
