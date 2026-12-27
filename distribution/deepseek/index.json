@@ -8,6 +8,19 @@
     "en": "Research skills, literature tools and document conversion.",
     "zh": "文献检索、文档转换与证据精读，完整技能与 MCP 同包安装。"
   },
+  "metadata": {
+    "labels": {
+      "zotero": {
+        "title": "Zotero"
+      },
+      "pdf": {
+        "title": "PDF"
+      },
+      "markdown": {
+        "title": "Markdown"
+      }
+    }
+  },
   "plugins": [
     {
       "name": "sanmu-skills",
@@ -20,18 +33,47 @@
         "zh": "三技能、24 个 MCP 工具与完整科研工作台；含原生侧栏、检索、OA/SI、力导向图谱与时间轴、Zotero 和 Markdown 文档解析。"
       },
       "author": "Sanmu (Wu Sen)",
-      "homepage": "https://github.com/luffysolution-svg/sanmu-skills",
+      "homepage": "https://luffysolution-svg.github.io/sanmu-skills/",
+      "icon": "https://raw.githubusercontent.com/luffysolution-svg/sanmu-skills/736ce201d820f07e52812e98606779b79c784896/assets/icon-64.png",
+      "metadata": {
+        "keywords": [
+          "pi-package",
+          "agent-skills",
+          "mcp",
+          "research",
+          "dsh",
+          "dsh-plugin",
+          "dsh-bundle",
+          "deepseek-harness",
+          "literature",
+          "literature-search",
+          "citation-graph",
+          "pdf-to-markdown",
+          "zotero",
+          "mcp-server",
+          "三木科研工作台",
+          "文献检索",
+          "引文图谱",
+          "文献精读",
+          "课件转换"
+        ],
+        "labels": [
+          "zotero",
+          "pdf",
+          "markdown"
+        ]
+      },
       "repository": {
         "url": "https://github.com/luffysolution-svg/sanmu-skills"
       },
       "versions": [
         {
-          "version": "1.13.0",
-          "publishTimestamp": 1798370997,
+          "version": "1.13.1",
+          "publishTimestamp": 1798373773,
           "source": {
             "type": "git",
             "url": "https://github.com/luffysolution-svg/sanmu-skills.git",
-            "commit": "ff77e5bc212ef1d840717ef7b570e981ee3186c8"
+            "commit": "736ce201d820f07e52812e98606779b79c784896"
           },
           "engines": {
             "dsh": ">=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <0.5.0-0"
