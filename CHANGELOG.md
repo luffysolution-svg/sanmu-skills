@@ -2,7 +2,7 @@
 
 [使用指南](docs/guide.md) · [已发布版本和下载](https://github.com/luffysolution-svg/sanmu-skills/releases)
 
-## 1.13.0 · 未发布
+## [1.13.0](https://github.com/luffysolution-svg/sanmu-skills/releases/tag/v1.13.0) · 2026-12-27
 
 - 修复 DeepSeek Harness 0.3 和 0.4 打开插件详情时无法加载 README 的问题。中文和英文界面分别读取对应的说明文件。
 - 单装文档转换技能也可直接处理带文字层的 PDF 和 PPTX，工作台复用同一提取脚本。扫描件仍需 OCR。
