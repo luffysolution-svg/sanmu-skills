@@ -18,7 +18,7 @@
 - **技能源码单源**：业务逻辑与 Python 核心只维护在 `skills/`，严禁在宿主外壳中分叉实现。
 - **页面开发**：新增、修改或复审页面时，先读根目录 [DESIGN.md](DESIGN.md)，按[项目工作台设计 Skill](.agents/skills/workbench-design/SKILL.md) 查证、复用组件、渲染和复测。提交前运行 `python tests/zcode-paper-search/check_design.py`，禁止绕过 Design Tokens。
 - **组件复用**：先检查根与外壳 package.json 和现有控件，优先复用已有库。缺少复杂交互时按[项目组件清单](.agents/skills/workbench-design/references/platform.md)核对技术栈、许可、体积和离线限制。引入前说明理由，样式映射到 DESIGN.md，验收键盘、触摸、主题与降低动效。主路径不要常驻版本号、冗余说明、嵌套卡片和低频操作。
-- **工作台与 MCP 单源**：模块化源码维护在 `src/shared/`（共享契约与错误）、`src/mcp/`（25 个无环分层模块）与 `src/panel/`（HTML 模板、编号 CSS/JS 切片）。修改 `src/` 后运行 `python distribution/build.py sync-bundles` 生成单文件 `scripts/mcp-server.mjs`、`assets/panel.html` 及 ZCode 外壳镜像并一并提交；严禁绕过 `src/` 直接手改装配产物，构建只校验与分发且不打包 `src/`。
+- **工作台与 MCP 单源**：模块化源码维护在 `src/shared/`（共享契约与错误）、`src/mcp/`（28 个无环分层模块）与 `src/panel/`（HTML 模板、编号 CSS/JS 切片）。修改 `src/` 后运行 `python distribution/build.py sync-bundles` 生成单文件 `scripts/mcp-server.mjs`、`assets/panel.html` 及 ZCode 外壳镜像并一并提交；严禁绕过 `src/` 直接手改装配产物，构建只校验与分发且不打包 `src/`。
 - **DeepSeek Harness 原生 1:1 对齐机制**：
   - Host 适配器：`distribution/zcode/sanmu-paper-search/scripts/dsh-plugin.mjs`。
   - Client 适配器：`scripts/dsh-client.js`（独立外壳为 `distribution/zcode/sanmu-paper-search/scripts/dsh-client.js`）。
@@ -32,7 +32,7 @@
 ## 3. 测试与发布
 
 - 测试从仓库根运行。完整命令与顺序见[项目记忆第四节](docs/development/PROJECT_MEMORY.md)。日常至少跑 `python distribution/build.py check`、`python tests/architecture/check_architecture.py` 和本次涉及的套件。新增运行文件先纳入 Git，再构建。修改宿主时检查[隔离安装测试](tests/harnesses/test_marketplace_hosts.py)及 [DSH 矩阵](docs/development/DSH.md)。
-- 修改版本只改 `distribution/manifest.json` 的 `version`，执行 `python distribution/build.py sync-versions`。正式发版用 `build --flat`，核对 11 个文件。先提交源码，按完整 SHA 生成 DeepSeek 索引并单独提交。按发布手册原子推送分支与注解标签，上传后回下载验证哈希及远端 CI。未经授权不对外发布。
+- 修改版本只改 `distribution/manifest.json` 的 `version`，执行 `python distribution/build.py sync-versions`。正式发版用 `build --flat`，核对 11 个文件。先提交源码，按完整 SHA 生成 DeepSeek 索引并单独提交。按发布手册原子推送分支与注解标签，创建 GitHub Release 上传 11 项资产后回下载验证哈希及远端 CI。发布 GitHub Release 会自动触发 `.github/workflows/publish-npm.yml` 通过 **npm Trusted Publishing（GitHub Actions OIDC，免 Token、免手动 2FA）** 解压洁净目录发布（写入网页端 `README.md` 并附带 SLSA v1 Provenance），发版后须核验该工作流绿灯及 `https://registry.npmjs.org/sanmu-skills` 的 `dist-tags.latest`。未经授权不对外发布。
 
 ## 4. 红线约束
 

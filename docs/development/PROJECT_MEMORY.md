@@ -193,19 +193,23 @@ gh release create v<version> <平铺资产目录>/* \
 
 ### 7. 发布后验证与 npm OIDC 自动发布
 1. **重新下载远端资产校验**：使用 `gh release download` 将 GitHub 上的资产下载到临时目录，逐一比对 SHA-256，确保 CDN 传输无损且与 `SHA256SUMS` 100% 一致。
-2. **npm Trusted Publishing（OIDC 自动发布）**：创建 GitHub Release 后，`.github/workflows/publish-npm.yml` 会通过 GitHub Actions OIDC（无需 npm Token 与手动 2FA）自动校验产物、从已验 `.tgz` 解压干净目录（确保 npmjs.com 完整渲染 `README.md`）并携 Sigstore Provenance 自动发布至官方 npm Registry。发布后核验 `Publish npm package (OIDC)` 工作流绿灯及线上 `dist-tags.latest`。
-3. **远端 CI 检查**：核验 GitHub Actions（Ubuntu / Windows 离线测试与构建工作流）全部成功。
+2. **npm Trusted Publishing（OIDC 自动发布与 README 呈现）**：
+   - 绑定关系（已在 npmjs.com 验证为 `Status: Valid`）：仓库 `luffysolution-svg/sanmu-skills`、工作流 `.github/workflows/publish-npm.yml`、权限 `Allow npm publish`；账号策略保持 `Require two-factor authentication and disallow bypass 2fa tokens`。
+   - 触发与机制：创建 GitHub Release（`release: [published]`）或手动 `workflow_dispatch` 时，工作流以最小权限（`contents: read` + `id-token: write`）、Node 24（npm ≥ 11.5.1，且 `actions/setup-node` **不设置 `registry-url`**，避免生成空的 `_authToken` 干扰 OIDC）自动执行 `build.py check`、`check_npm.py`、`check_architecture.py` 及标签/版本一致性核对。
+   - **README 嵌入机制**：直接 `npm publish <file>.tgz` 不会执行 `pkg.prepare()`，导致 npm Packument 缺失 `readme` 字段。工作流先构建经校验的 `sanmu-skills-<version>.tgz`，再将其解压到隔离洁净目录 `dist/npm-stage/package`（核对存在 `README.md` 且零 `src/`/`tests/` 泄漏）并执行 `npm publish dist/npm-stage/package --access public --provenance`，从而同时写入完整 `README.md`、保留 `bin.sanmu` 并生成 **SLSA v1 Sigstore Provenance** 认证。
+   - **异步扫描与核验节奏**：npm Registry 2026 异步安全扫描会先返回 `Your package is being processed`（首次建包还会短暂出现 `0.0.0-stage` 占位），约 3–4 分钟后自动将 `dist-tags.latest` 切换至新版本。发版后须核验 `Publish npm package (OIDC)` 绿灯，并查询 `https://registry.npmjs.org/sanmu-skills` 确认 `dist-tags.latest`、`readmeFilename: "README.md"`、`dist.fileCount`（119）与 `dist.attestations.provenance`；`www.npmjs.com` 前端 Readme 渲染缓存可能略晚于 Registry 刷新。
+3. **远端 CI 检查**：核验 GitHub Actions（`Distribution packages`、`Offline regression tests`、`Publish npm package (OIDC)`）全部成功。
 4. **本地维护记录**：在当前维护仓库记录资产校验与平台审核结果。
 
 ### 8. 国内分发与社区收录历史
 
-以下按 2026-11-02 的本地发布记录整理，未重新查询渠道。核验新版本时分别查社区目录、实际安装源和发布回执，避免把旧包当作最新版。
+以下记录按历次真实发布回执维护。核验新版本时分别查社区目录、实际安装源和发布回执，避免把旧包当作最新版。
 
-| 渠道 | 当时的记录 | 后续核验 |
+| 渠道 | 实测记录 | 后续核验 |
 | --- | --- | --- |
-| DeepSeek 社区 | [社区目录 PR #11139](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/11139) 已合并。在线目录已有条目，本机查询的 `dsh-plugin-catalog@2026.1101.13517` 仍未包含 | 记录用户实际加载的目录来源与版本，区分目录收录、搜索可见和安装成功 |
+| DeepSeek 社区 (`dsh-market` / `dsh-plugin-catalog`) | [社区目录 PR #11139](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/11139) 已合并（`data/plugins/luffysolution-svg__sanmu-skills.yml`）。`v1.12.0` 起已消除产物明文 `http://arxiv.org/` 告警并将 `engines.dsh` 放宽至 `<0.5.0-0` | `awesome-dsh-plugin/scripts/probe-npm.mjs` 会按 `package.json` 的包名与仓库反链自动发现 npm 版本与下载量，并将包纳入 `dsh-plugin-catalog`（无需额外改 YAML） |
 | 广州 COS | `v1.10.3` 的 `sanmu-skills-1.10.3.tgz` 原包共 833509 字节。匿名下载返回 200，SHA-256 为 `b7a169d464e4f148a7fc0cea71a1f3a171a876d148da0349edb58517119b54cc`，与当时的 GitHub 原包一致 | 当时采用公开读、独立版本路径和不可变缓存，未开启 CDN 或全球加速。新版本另建对象，先确认流量预算与告警。原始地址和操作记录保留在本机私有备份 |
-| npm | `2026-12-27` 已通过 Web Auth 2FA 首次发布 `sanmu-skills@1.12.0`（119 文件，SHA-256 与 GitHub Release `sanmu-skills-1.12.0.tgz` 一致），并在 npmjs.com 绑定 GitHub Actions Trusted Publisher（`luffysolution-svg/sanmu-skills` · `publish-npm.yml` · `Allow npm publish`） | 后续版本在发布 GitHub Release 时由 `.github/workflows/publish-npm.yml` 自动 OIDC 无感发布并附带 Provenance 与网页端 README，发版后回查 `https://registry.npmjs.org/sanmu-skills` |
+| npm (`sanmu-skills`) | `2026-12-27 UTC` 经 Web Auth 2FA 首次发布 `1.12.0`（119 文件，SHA-256 `a4892fd8b901507c677f1043c8c7b4ff19722e783db47880fe891bd65bf150d5` 与 GitHub Release 一致），并完成 GitHub Actions Trusted Publisher 绑定；同日 `v1.12.1`（源码 `5c776cf`，索引 `140fc93`）经 GitHub Release 自动触发 [OIDC Run #52059651700](https://github.com/luffysolution-svg/sanmu-skills/actions/runs/52059651700) 22 秒零手动 2FA 发布成功，Trusted Publisher 转为 `Status: Valid`，SLSA v1 Provenance 透明日志 `logIndex=4595526358`，Registry Packument 已写入完整 `README.md`（186 行 / 7,753 字符，119 文件） | 后续发版无需手动 `npm publish` 或创建 Bypass-2FA Token；创建 GitHub Release 后核验 `Publish npm package (OIDC)` 绿灯及 `https://registry.npmjs.org/sanmu-skills` 的 `dist-tags.latest`、`readmeFilename` 与 `attestations` |
 
 ---
 
