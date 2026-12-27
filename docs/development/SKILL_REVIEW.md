@@ -1,6 +1,6 @@
 # 单技能安装与指令审查
 
-以 [Agent Skills 规范](https://agentskills.io/specification) 中的目录、`description`、`compatibility`、`metadata` 与按需加载规则为依据。对照版本为 `ad5132d`。1.13.0 在本地更新，旧版本的发行附件不随工作树变化。
+以 [Agent Skills 规范](https://agentskills.io/specification) 中的目录、`description`、`compatibility`、`metadata` 与按需加载规则为依据。对照版本为 `ad5132d`。[1.13.0 发布回执](CHANNELS.md)记录各渠道实际版本。旧版本的发行附件不随工作树变化。
 
 ## 用户第一次使用时的判断
 
